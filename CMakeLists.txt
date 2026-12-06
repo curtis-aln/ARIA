@@ -176,7 +176,11 @@ add_executable(ProjectARIA
  "src/entities/genome/gene.h" 
  "src/entities/genome/helpers.h" 
   
- "src/entities/genome/gene_info.h" 
+ "src/entities/genome/gene_info.h"
+ 
+ src/simulation/imgui/tabs/organism/cells_springs/cell_growth_details.cpp
+ src/simulation/imgui/tabs/organism/cells_springs/cell_growth_plot.cpp
+
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_common.h" 
  "src/simulation/imgui/tabs/organism/genomes/genes_inspector.cpp" 
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_util.cpp" 

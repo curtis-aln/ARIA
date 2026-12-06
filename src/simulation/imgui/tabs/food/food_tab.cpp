@@ -204,10 +204,14 @@ namespace
 		{
 			ImGui::Indent();
 			slider_float(ctx, "constant", FoodManagerSettings::spawn_proportionality_constant,
-				0.f, 0.01f, "%.4f", CommandType::SetMitosisConstant);
+				0.f, 0.01f, "%.5f", CommandType::SetMitosisConstant,
+				"Per-food, per-frame reproduction chance, scaled by how empty the world is (log scale).",
+				ImGuiSliderFlags_Logarithmic);
+
 			slider_float(ctx, "child distance", FoodSettings::food_offspring_spawn_distance,
 				0.f, 500.f, "%.0f", CommandType::SetFoodSpawnDist,
 				"Offspring appear within this distance of the parent.");
+
 			ImGui::Unindent();
 		}
 

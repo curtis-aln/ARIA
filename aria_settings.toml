@@ -17,7 +17,7 @@ max_iterations = 0 # simulation ends after this many iterations, 0 = infinite
 
 # ── World ────────────────────────────────────────────────────────────────
 [world]
-bounds_radius               = 72000
+bounds_radius               = 50000
 border_repulsion_magnitude  = 0.000000085
 updating_threads = 16
 tick_sim_multiplier = 1
@@ -37,6 +37,7 @@ birth_grid_max_capacity               = 4
 # ── Cell Manager ─────────────────────────────────────────────────────────
 [cell_manager]
 max_cells                = 20000  # maximum number of cells in the simulation
+max_cell_matter = 20000 # maximum number of cell matter in the simulation
 initial_protozoa            = 300  # seeds to create the initial population of cells  
 auto_reset_on_extinction    = true
 speed_energy_tax = 0.4 # The Tax for not traveling fast enough
@@ -84,7 +85,7 @@ food_max_alpha                = 200.0
 food_random_spawn_per_frame = 1
 food_random_spawn_chance = 0.18
 
-spawn_proportionality_constant = 0.0022
+spawn_proportionality_constant = 0.0009
 
 death_age_chance               = 0.01
 
@@ -98,16 +99,16 @@ vibration_strength             = 203.0
 
 # ── Food ─────────────────────────────────────────────────────────────────
 [food]
-reproductive_cooldown          = 400
+reproductive_cooldown          = 800
 nutrient_reproductive_threshold = 0.99 # ratio
 
 initial_nutrients             = 20.0
 final_nutrients                = 110.0
-nutrient_development_time       = 1000
+nutrient_development_time       = 1600
 
 spawn_immunity = 20
 
-death_age                     = 2500.0
+death_age                     = 3600.0
 
 nutrients_to_mass_scale = 1.1
 

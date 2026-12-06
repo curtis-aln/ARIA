@@ -7,6 +7,7 @@
 
 #include "../genome/cell_genome.h"
 #include "../genome/tendon_genome.h"
+#include "../growth/growth.h"
 
 
 #include "cell_settings.h"
@@ -21,6 +22,34 @@
 
 // Each organism consists of cells which work together via tendons
 // Each cell has their own radius and drag  coefficient, as well as cosmetic factors such as color
+
+namespace bite
+{
+
+	// Strength of a bite as a multiplier on CellSettings::bite_amount.
+	//   energy_frac : cell energy / max energy, 0..1
+	//   mass        : the cell's current mass
+	//   mass_diff   : cell mass - food mass (negative = food is heavier than the cell)
+	// Can exceed 1 for big, energetic cells. Reaches 0 when the food is too heavy to bite.
+	[[nodiscard]] inline float force(const float energy_frac, const float mass, const float mass_diff)
+	{
+		using S = CellSettings;
+
+		const float energy_factor = S::bite_energy_floor
+			+ (1.f - S::bite_energy_floor) * std::clamp(energy_frac, 0.f, 1.f);
+
+		const float mass_factor = std::pow(
+			std::max(mass, 0.f) / std::max(S::bite_reference_mass, 0.001f),
+			S::bite_mass_exponent);
+
+		// 1 when the cell is at least as heavy as the food, falling linearly to 0
+		// once the food is `bite_size_tolerance` heavier
+		const float size_factor = std::clamp(1.f + mass_diff / std::max(S::bite_size_tolerance, 0.001f),
+			0.f, 1.f);
+
+		return energy_factor * mass_factor * size_factor;
+	}
+}
 
 
 struct Cell : public CellGenome, CellSettings
@@ -41,6 +70,8 @@ private:
 
 	float mass_curve_ceiling = get<Mass>();
 	float growth_rate = get<InitialGrowthRate>();
+	growth::TickReport last_growth_{};     // what the most recent grow() call decided, for the debug UI
+	float total_growth_energy_ = 0.f;      // lifetime energy spent on growth
 
 public:
 	uint32_t id_ = 0;        // The unique identifier for this cell
@@ -115,10 +146,19 @@ public:
 	[[nodiscard]] sf::Vector2f get_pos_nearby(const Body* body, const float range) const;
 	[[nodiscard]] float calculate_sin_output() const;
 
+	[[nodiscard]] float energy_fraction() const
+	{
+		return max_energy > 0.f ? std::clamp(energy / max_energy, 0.f, 1.f) : 0.f;
+	}
+
 	bool should_try_connect_to_others() const;
 
 	[[nodiscard]] float get_integrity() const { return integrity; }
 	[[nodiscard]] float get_energy() const { return energy; }
+	[[nodiscard]] float get_mass_ceiling() const { return mass_curve_ceiling; }
+	[[nodiscard]] float get_growth_rate() const { return growth_rate; }
+	[[nodiscard]] const growth::TickReport& last_growth() const { return last_growth_; }
+	[[nodiscard]] float total_growth_energy() const { return total_growth_energy_; }
 
 	// ------------ Data setters ------------
 	void kill(bool force = false)
@@ -138,13 +178,13 @@ public:
 	void update_organics(bool immune, bool drag_energy_loss, bool old_age_death);
 
 	[[nodiscard]] bool eat(const float nutrients);
-	
+
 	void create_offspring(Body* this_body, Cell* child, Body* child_body, const bool mutate);
 	void set_init_mass_curve_ceiling();
 	static bool consume_food_check(const sf::Vector2f& cell_pos, const sf::Vector2f& food_pos, const float combined_rad);
 
 	void recreate();
-	void set_max_energy_nut_integrity();
+	void set_max_energy_nut_integrity(float current_mass);
 	void turn_off_reproduction();
 
 	// reproductive
@@ -176,7 +216,7 @@ private:
 	void check_death();       // returns true (and sets dead_) if energy or integrity hit 0
 	void update_reproduction_flag();
 
-	
+
 
 	void process_nutrients();
 	void repair_integrity();

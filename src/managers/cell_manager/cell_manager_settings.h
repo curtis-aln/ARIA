@@ -3,6 +3,7 @@
 struct CellManagerSettings
 {
 	inline static unsigned max_cells;
+	inline static unsigned max_cell_matter;
 	inline static unsigned initial_protozoa; // seeds spawned at the start of the simulation
 	inline static bool auto_reset_on_extinction;
 

@@ -1,5 +1,6 @@
 #include "../graphs/plot_utils.h"
 #include "organism_tab.h"
+#include "plot_common.h"
 #include <algorithm>
 #include <cstdio>
 #include <entities/body/body.h>
@@ -82,6 +83,7 @@ void OrganismTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 
 	record_energy_history(snap);
 	rebuild_ordering(protozoa);
+	//record_growth_history(protozoa);   // after rebuild_ordering: needs the resolved m_sel_cell_idx_
 
 	ImGui::BeginChild("OV_panel", { 240.f, -1.f }, false);
 	draw_overview(snap, ctx, protozoa);
@@ -498,12 +500,7 @@ void OrganismTab::draw_wave_panel(ImGuiContext& ctx, const char* child_id, const
 	ImGui::BeginChild(child_id, { 500, -1.f }, true);
 	ImGui::TextDisabled("%s", description);
 
-	ImPlot::PushStyleColor(ImPlotCol_FrameBg, { 0.f, 0.f, 0.f, 0.f });
-	ImPlot::PushStyleColor(ImPlotCol_PlotBg, { 0.f, 0.f, 0.f, 0.f });
-	ImPlot::PushStyleColor(ImPlotCol_PlotBorder, { 0.f, 0.f, 0.f, 0.f });
-	ImPlot::PushStyleColor(ImPlotCol_AxisGrid, { 1.f, 1.f, 1.f, 0.07f });
-	ImPlot::PushStyleColor(ImPlotCol_AxisText, { 0.55f, 0.58f, 0.65f, 1.f });
-	ImPlot::PushStyleVar(ImPlotStyleVar_PlotBorderSize, 0.f);
+	const TransparentPlotStyleScope plot_style;   // pops at the end of the function; only ImPlot plots are affected
 
 	constexpr ImPlotFlags pf = ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect |
 		ImPlotFlags_NoMouseText | ImPlotFlags_NoLegend | ImPlotFlags_NoInputs;
@@ -555,8 +552,6 @@ void OrganismTab::draw_wave_panel(ImGuiContext& ctx, const char* child_id, const
 		}
 		ImPlot::EndPlot();
 	}
-	ImPlot::PopStyleVar(1);
-	ImPlot::PopStyleColor(5);
 
 	// ── Readout ───────────────────────────────────────────────────────────
 	const double model_v = wave_at(now);

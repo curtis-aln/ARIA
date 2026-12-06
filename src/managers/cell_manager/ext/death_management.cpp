@@ -121,9 +121,12 @@ void CellManager::apply_cell_death_requests()
 {
 	for (cell_idx cell_id : cell_death_requests_)
 	{
-		sf::Vector2f pos = get_cell_pos(cell_id);
-		Cell* cell = all_cells_.at(cell_id);
-		matter_birth_requests.push_back({ pos, cell->inner_color(), cell->outer_color() });
+		if (all_cell_matter_.size() + matter_birth_requests.size() < CellManagerSettings::max_cell_matter)
+		{
+			sf::Vector2f pos = get_cell_pos(cell_id);
+			Cell* cell = all_cells_.at(cell_id);
+			matter_birth_requests.push_back({ pos, cell->inner_color(), cell->outer_color() });
+		}
 		remove_cell(cell_id);
 	}
 	cell_death_requests_.clear();

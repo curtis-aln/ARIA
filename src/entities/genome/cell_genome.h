@@ -76,7 +76,7 @@ private:
 			
 			// Mass genes
 			make_gene({ .limits = { 25.f, 75.f },             .spawn = { 25.f, 75.f } }),           // Mass
-			make_gene({ .limits = { 0.001f, 0.1f },           .spawn = { 0.01f, 0.4f } }),           // InitialGrowthRate
+			make_gene({ .limits = { 0.001f, 0.1f },           .spawn = { 0.01f, 0.1f } }),           // InitialGrowthRate
 			make_gene({ .limits = { 0.f, .01f },               .spawn = { 0.00001f, 0.0002f } }),           // GrowthDecay
 		};
 	}

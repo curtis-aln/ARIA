@@ -36,18 +36,17 @@ void Cell::recreate()
 
 	new_connections_made = uint8_t(0);
 
-	
+
 
 	repro_timer_ = 0;
 
 	nearby_food_ids_size_ = 0;
 
 	randomize();
-	tendon_genome.randomize();   // <-- clears stale genome from recycled pool slot
+	tendon_genome.randomize();
 
-	mass_curve_ceiling = get<Mass>();
-	growth_rate = get<InitialGrowthRate>();
-	set_max_energy_nut_integrity();
+	set_init_mass_curve_ceiling();
+	set_max_energy_nut_integrity(mass_curve_ceiling);
 
 	reproduce_ = false;
 	dead_ = false;
@@ -110,13 +109,15 @@ void Cell::create_offspring(Body* this_body, Cell* child, Body* child_body, cons
 
 	child->phase_ = phase_; // newborn starts in step with its parent
 
-	child->set_max_energy_nut_integrity();
+	child->set_max_energy_nut_integrity(child_body->get_mass());
 }
 
 void Cell::set_init_mass_curve_ceiling()
 {
 	mass_curve_ceiling = get<Mass>();
 	growth_rate = get<InitialGrowthRate>();
+	last_growth_ = {};
+	total_growth_energy_ = 0.f;
 }
 
 void Cell::turn_off_reproduction()
@@ -163,7 +164,7 @@ void Cell::update_statistics()
 	if (repro_timer_ != UINT16_MAX)         repro_timer_++;
 }
 
-float Cell::drag_coeff() const 
+float Cell::drag_coeff() const
 {
 	return CellSettings::drag_min + sinwave_current_value_ * (CellSettings::drag_max - CellSettings::drag_min);
 }
@@ -232,24 +233,21 @@ void Cell::update_reproduction_flag()
 
 void Cell::grow(Body* body)
 {
-	static const float growth_cost = .3f;
-	static const float rate_cap = 2.f;
-
-	float mass = body->get_mass();
-
 	mass_curve_ceiling += growth_rate;
 	growth_rate = std::max(0.f, growth_rate - get<GrowthDecay>());
 
-	float wanted = mass_curve_ceiling - mass;
-	float affordable = energy / growth_cost;
-	float delta_mass = std::max(0.f, std::min({ wanted, rate_cap, affordable }));
+
+	last_growth_ = growth::resolve(mass_curve_ceiling - body->get_mass(), growth_rate_cap, energy / growth_cost);
+	const float delta_mass = last_growth_.delta_mass;
 
 	if (delta_mass > 0)
 	{
+		const float cost = delta_mass * growth_cost;
 		body->add_mass(delta_mass);
-		energy -= delta_mass * growth_cost;
+		energy -= cost;
+		total_growth_energy_ += cost;
 
-		set_max_energy_nut_integrity();
+		set_max_energy_nut_integrity(body->get_mass());
 		body->set_radius();
 	}
 }
@@ -261,7 +259,7 @@ void Cell::process_nutrients()
 	const float energy_capacity = max_energy - energy;
 
 	// no nutrients to convert or no room for energy
-	if (nutrients_ <= 0.f || energy_capacity <= 0.f) 
+	if (nutrients_ <= 0.f || energy_capacity <= 0.f)
 		return;
 
 	// Convert nutrients to energy, but don't exceed the conversion rate or the energy capacity
@@ -294,11 +292,11 @@ void Cell::flush_deltas()
 }
 
 // This function sets the maximum energy, nutrients, and integrity of the cell based on its mass. It is called whenever the cell's mass changes (e.g., when it grows or shrinks).
-void Cell::set_max_energy_nut_integrity()
+void Cell::set_max_energy_nut_integrity(float current_mass)
 {
-	max_nutrients = get<Mass>() * mass_to_max_nutrients;
-	max_integrity = get<Mass>() * mass_to_max_integrity;
-	max_energy = get<Mass>() * mass_to_max_energy;
+	max_nutrients = current_mass * mass_to_max_nutrients;
+	max_integrity = current_mass * mass_to_max_integrity;
+	max_energy = current_mass * mass_to_max_energy;
 }
 
 bool Cell::eat(const float nutrients)
@@ -319,7 +317,7 @@ void Cell::atrophy()
 {
 	if (energy > 0.f) // if the cell has no energy, it dies
 		return;
-	
+
 	static constexpr float atrophy_rate = 0.3f; // how much integrity is lost for every 1 energy lost
 
 	integrity -= atrophy_rate;

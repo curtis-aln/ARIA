@@ -54,6 +54,7 @@ static void load_world_settings(toml::table& tbl)
 static void load_cell_manager_settings(toml::table& tbl)
 {
     REQUIRE(CellManagerSettings::max_cells, tbl["cell_manager"]["max_cells"]);
+    REQUIRE(CellManagerSettings::max_cell_matter, tbl["cell_manager"]["max_cell_matter"]);
     REQUIRE(CellManagerSettings::initial_protozoa, tbl["cell_manager"]["initial_protozoa"]);
     REQUIRE(CellManagerSettings::auto_reset_on_extinction, tbl["cell_manager"]["auto_reset_on_extinction"]); 
 	REQUIRE(CellManagerSettings::speed_energy_tax, tbl["cell_manager"]["speed_energy_tax"]);

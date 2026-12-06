@@ -1,6 +1,6 @@
 #pragma once
 
-struct Bite { Cell* cell; obj_idx food_id; };
+struct Bite { Cell* cell; obj_idx food_id; float force = 1.f; };
 
 struct alignas(64) BiteResolution
 {

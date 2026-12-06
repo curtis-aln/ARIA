@@ -27,6 +27,7 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 	const float current_friction = c.calculate_sin_output();
 
 	// ── Stats ─────────────────────────────────────────────────────────────
+	bool growth_tab_open = false;   // decides what the right-hand panel shows
 	ImGui::BeginChild("CL_stat", spring_cell_box_size, true);
 
 	if (ImGui::BeginTabBar("##cell_detail_tabs"))
@@ -41,11 +42,23 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 			draw_cell_detail_body_tab(ctx, c, body);
 			ImGui::EndTabItem();
 		}
+		if (ImGui::BeginTabItem("Growth"))
+		{
+			growth_tab_open = true;
+			draw_cell_detail_growth_tab(c, body);
+			ImGui::EndTabItem();
+		}
 		ImGui::EndTabBar();
 	}
 
 	ImGui::EndChild();
 	ImGui::SameLine();
+
+	if (growth_tab_open)
+	{
+		draw_growth_panel(c, body);
+		return;
+	}
 
 	// ── Sin wave ───────────────────────────────────────────────────────────
 	const Range amp_lim = c.limits<G::Amplitude>();

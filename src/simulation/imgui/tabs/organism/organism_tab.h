@@ -1,6 +1,7 @@
 #pragma once
 #include "../i_tab.h"
 #include "energy/energy_history.h"
+#include "cells_springs/growth_history.h"
 #include <cstdint>
 #include <entities/body/body.h>
 #include <entities/cell/cell.h>
@@ -83,6 +84,7 @@ static constexpr float k_starve_frac = 0.15f;   // energy below this fraction of
 static constexpr float k_damaged_frac = 0.30f;   // integrity below this fraction      -> Damaged
 
 static constexpr int   k_energy_windows[] = { 300, 1000, 3000 };   // history window, in ticks
+static constexpr int   k_growth_windows[] = { 300, 1000, 3000, 0 };   // Growth tab history window, in ticks; 0 = all recorded, projected out to the plateau
 static constexpr int   k_trend_window = 120;     // samples used for slope / trend arrows / ETAs
 static constexpr float k_trend_eps = 0.003f;  // |change per 100 ticks| (fraction of max) below which a trend reads as flat
 
@@ -195,7 +197,8 @@ inline void draw_compass(ImDrawList* dl, const ImVec2 c, const float r, const fl
 }
 
 // Rounded stat bar: name left, value right, gloss strip, red pulsing outline below `pulse_below`.
-inline void stat_bar(const char* name, const float value, const float max_value, const ImVec4& col, const float pulse_below = 0.f)
+inline void stat_bar(const char* name, const float value, const float max_value, const ImVec4& col, const float pulse_below = 0.f,
+	const char* value_fmt = "%.0f / %.0f")
 {
 	constexpr float h = 18.f;
 	const float w = ImGui::GetContentRegionAvail().x;
@@ -223,7 +226,7 @@ inline void stat_bar(const char* name, const float value, const float max_value,
 		dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 22), 5.f);
 
 	char val[32];
-	snprintf(val, sizeof val, "%.0f / %.0f", value, max_value);
+	snprintf(val, sizeof val, value_fmt, value, max_value);
 	const float ty = p0.y + (h - ImGui::GetTextLineHeight()) * 0.5f;
 	const auto shadowed = [&](const ImVec2 p, const char* s)
 		{
@@ -283,6 +286,10 @@ private:
 	int   m_cell_view_ = 0;                  // 0 auto, 1 cards, 2 heat-strip
 	int   m_strip_metric_ = 0;               // 0 energy, 1 nutrients, 2 integrity
 
+	// ── Growth sub-tab state ──────────────────────────────────────────────
+	GrowthHistory m_growth_history_;         // samples of the selected cell only, see record_growth_history()
+	int           m_growth_window_ = 1;      // index into k_growth_windows
+
 	// ── ID helpers ────────────────────────────────────────────────────────
 	static uint32_t cell_key(const Cell& c) { return c.id_; }   // switch to body_id_ if springs reference that
 	static uint32_t spring_key(const Tendon& s) { return static_cast<uint32_t>(s.id_); }
@@ -318,4 +325,7 @@ private:
 
 	void draw_cell_detail_cell_tab(const Cell& c, int period, float wave_min, float wave_max, float current_friction);
 	void draw_cell_detail_body_tab(ImGuiContext& ctx, const Cell& c, const Body& body);
+	void draw_cell_detail_growth_tab(const Cell& c, const Body& body);
+	void draw_growth_panel(const Cell& c, const Body& body);                   // right-hand plots, shown instead of the friction wave
+	void record_growth_history(const OrganismTracker& tracker);                // called every frame from draw(), whatever tab is open
 };

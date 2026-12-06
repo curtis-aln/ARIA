@@ -311,9 +311,9 @@ private:
 			for (const Bite& b : br)
 			{
 				Food* food = food_vector_->at(b.food_id);
-				const float take = std::min({ CellSettings::bite_amount,
-											  food->nutrients,
-											  b.cell->max_nutrients - b.cell->nutrients_ });
+				const float take = std::min({ CellSettings::bite_amount * b.force,
+							  food->nutrients,
+							  b.cell->max_nutrients - b.cell->nutrients_ });
 				if (take <= 0.f)
 					continue;
 

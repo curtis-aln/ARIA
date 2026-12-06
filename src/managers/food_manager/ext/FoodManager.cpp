@@ -212,7 +212,7 @@ void FoodManager::handle_food_manager_event(SimCommand& cmd)
 		break;
 
 	case  CommandType::SetFoodDeathAge:
-		FoodSettings::death_age = cmd.float_val;
+		FoodSettings::death_age = cmd.int_val;
 		break;
 
 	case  CommandType::SetFoodDeathChance:
