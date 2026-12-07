@@ -47,14 +47,9 @@ void GraphsTab::draw_population_tab(const SimSnapshot& snap)
 
     if (ImPlot::BeginPlot("##pop", { -1.f, -1.f }, pf))
     {
-        const bool any_y2 = m_show_cell_matter_ || m_show_springs_;
-
         ImPlot::SetupAxes(nullptr, nullptr,
             ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_NoTickMarks,
             ImPlotAxisFlags_AutoFit | ImPlotAxisFlags_NoTickMarks);
-        if (any_y2) // matter/springs have a different scale, so they get their own axis
-            ImPlot::SetupAxis(ImAxis_Y2, nullptr, ImPlotAxisFlags_AutoFit | ImPlotAxisFlags_Opposite |
-                ImPlotAxisFlags_NoGridLines | ImPlotAxisFlags_NoTickMarks);
         ImPlot::SetupAxisLimits(ImAxis_X1, x_min, x_max, ImGuiCond_Always);
 
         size_t begin = 0, count = 0;
@@ -82,9 +77,8 @@ void GraphsTab::draw_population_tab(const SimSnapshot& snap)
             }
 
             auto plot_series = [&](const char* name, const std::vector<float>& ys,
-                ImVec4 col, ImAxis yax, bool fill)
+                ImVec4 col, bool fill)
                 {
-                    ImPlot::SetAxes(ImAxis_X1, yax);
                     const float* y = ys.data() + begin;
                     if (fill && m_show_fill_ && !m_show_bands_)
                     {
@@ -96,13 +90,11 @@ void GraphsTab::draw_population_tab(const SimSnapshot& snap)
                     ImPlot::PlotLine(name, t, y, n);
                 };
 
-            if (m_show_total_)       plot_series("Total", history.total, kTotal, ImAxis_Y1, false);
-            if (m_show_food_)        plot_series("Food", history.food, kFood, ImAxis_Y1, true);
-            if (m_show_protozoa_)    plot_series("Protozoa", history.protozoa, kProto, ImAxis_Y1, true);
-            if (m_show_cell_matter_) plot_series("Cell matter", history.cell_matter, kMatter, ImAxis_Y2, false);
-            if (m_show_springs_)     plot_series("Springs", history.springs, kSprings, ImAxis_Y2, false);
-
-            ImPlot::SetAxes(ImAxis_X1, ImAxis_Y1);
+            if (m_show_total_)       plot_series("Total", history.total, kTotal, false);
+            if (m_show_food_)        plot_series("Food", history.food, kFood, true);
+            if (m_show_protozoa_)    plot_series("Protozoa", history.protozoa, kProto, true);
+            if (m_show_cell_matter_) plot_series("Cell matter", history.cell_matter, kMatter, false);
+            if (m_show_springs_)     plot_series("Springs", history.springs, kSprings, false);
 
             // Extinction threshold
             {
@@ -112,9 +104,17 @@ void GraphsTab::draw_population_tab(const SimSnapshot& snap)
                 ImPlot::PlotLine("##ext", tx, ty, 2);
             }
 
+            // Top of the visible data, across every shown series (all share Y1 now)
             float y_top = k_extinction_threshold;
             for (int i = 0; i < n; ++i)
-                y_top = std::max(y_top, history.total[begin + i]);
+            {
+                const size_t j = begin + i;
+                if (m_show_total_)       y_top = std::max(y_top, history.total[j]);
+                if (m_show_protozoa_)    y_top = std::max(y_top, history.protozoa[j]);
+                if (m_show_food_)        y_top = std::max(y_top, history.food[j]);
+                if (m_show_cell_matter_) y_top = std::max(y_top, history.cell_matter[j]);
+                if (m_show_springs_)     y_top = std::max(y_top, history.springs[j]);
+            }
 
             if (m_show_events_)
                 draw_event_markers(snap, x_min, x_max, y_top);
