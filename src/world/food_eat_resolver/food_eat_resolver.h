@@ -91,11 +91,18 @@ class FoodEatResolver : private FoodResolutionSettings
 			const float rel_rad = food_body->get_radius() + body->get_radius();
 			const float dist_sq = (food_body->get_pos() - body->get_pos()).lengthSquared();
 
-			if (dist_sq < rel_rad * rel_rad + 1.f)
-			{
-				resolution.add({ cell, static_cast<obj_idx>(food_id) });
-				return; // a cell can only eat once per pass anyway
-			}
+			if (dist_sq >= rel_rad * rel_rad + 1.f)
+				continue;
+
+			const float f = bite::force(cell->energy_fraction(),
+				body->get_mass(),
+				food_body->get_mass());
+
+			if (f < CellSettings::bite_min_force)
+				continue; // too heavy or too weak: try the next candidate
+
+			resolution.add({ cell, static_cast<obj_idx>(food_id), f });
+			return;
 		}
 	}
 

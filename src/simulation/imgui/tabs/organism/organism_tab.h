@@ -15,6 +15,8 @@
 #include <vector>
 #include <cmath>
 
+#include "cells_springs/death_history.h"   // with the other includes
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Genes tab: view state (everything else is read from the snapshot each frame)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -289,6 +291,13 @@ private:
 	// ── Growth sub-tab state ──────────────────────────────────────────────
 	GrowthHistory m_growth_history_;         // samples of the selected cell only, see record_growth_history()
 	int           m_growth_window_ = 1;      // index into k_growth_windows
+
+	DeathHistory m_death_history_;
+
+	// with the other declarations
+	void draw_cell_detail_death_tab(const Cell& c);
+	void draw_death_panel(const Cell& c);                        // right-hand plots, shown instead of the friction wave
+	void record_death_history(const OrganismTracker& tracker);   // called every frame from draw()
 
 	// ── ID helpers ────────────────────────────────────────────────────────
 	static uint32_t cell_key(const Cell& c) { return c.id_; }   // switch to body_id_ if springs reference that

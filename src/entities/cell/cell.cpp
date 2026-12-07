@@ -36,7 +36,7 @@ void Cell::recreate()
 
 	new_connections_made = uint8_t(0);
 
-
+	old_age_cost_mult = 1.f;
 
 	repro_timer_ = 0;
 
@@ -178,7 +178,7 @@ void Cell::update_organics(bool immune, bool friction_energy_loss, bool old_age_
 	if (immune)
 		apply_immunity();
 	if (friction_energy_loss)
-		apply_passive_decay();
+		apply_drag_energy_loss();
 	if (old_age_death)
 		apply_old_age_decay();
 
@@ -195,23 +195,24 @@ void Cell::update_organics(bool immune, bool friction_energy_loss, bool old_age_
 
 void Cell::apply_immunity()
 {
-	integrity = max_integrity; // was hardcoded 100.f — desyncs if max_integrity is ever tuned
+	integrity = max_integrity;
 }
 
-void Cell::apply_passive_decay()
+void Cell::apply_drag_energy_loss()
 {
 	/* when a cell grips onto the world it costs energy */
-	delta_energy -= sinwave_current_value_ * friction_energy_loss_const;
+	const float cost = sinwave_current_value_ * friction_energy_loss_const;
+	delta_energy -= cost * old_age_cost_mult;
 }
 
 void Cell::apply_old_age_decay()
 {
 	/* when a cell reaches its maximum age, it starts to decay based on how far past its death age it is */
-	if (internal_clock_ <= death_age_threshold)
+	if (internal_clock_ <= old_age_threshold)
 		return;
 
-	const float ticks_over = static_cast<float>(internal_clock_ - death_age_threshold);
-	delta_integrity -= death_integrity_rate * (1.f + ticks_over * death_decay_growth);
+	const float ticks_over = static_cast<float>(internal_clock_ - old_age_threshold);
+	old_age_cost_mult = 1.f + ticks_over * old_age_decay_growth_rate;
 }
 
 
@@ -321,4 +322,11 @@ void Cell::atrophy()
 	static constexpr float atrophy_rate = 0.3f; // how much integrity is lost for every 1 energy lost
 
 	integrity -= atrophy_rate;
+}
+
+float Cell::old_age_cost_mult_at(const uint32_t age)
+{
+	if (age <= static_cast<uint32_t>(old_age_threshold))
+		return 1.f;
+	return 1.f + static_cast<float>(age - old_age_threshold) * old_age_decay_growth_rate;
 }

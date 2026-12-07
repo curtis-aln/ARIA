@@ -29,9 +29,9 @@ namespace bite
 	// Strength of a bite as a multiplier on CellSettings::bite_amount.
 	//   energy_frac : cell energy / max energy, 0..1
 	//   mass        : the cell's current mass
-	//   mass_diff   : cell mass - food mass (negative = food is heavier than the cell)
+	//   food_mass   : the food's current mass
 	// Can exceed 1 for big, energetic cells. Reaches 0 when the food is too heavy to bite.
-	[[nodiscard]] inline float force(const float energy_frac, const float mass, const float mass_diff)
+	[[nodiscard]] inline float force(const float energy_frac, const float mass, const float food_mass)
 	{
 		using S = CellSettings;
 
@@ -44,7 +44,9 @@ namespace bite
 
 		// 1 when the cell is at least as heavy as the food, falling linearly to 0
 		// once the food is `bite_size_tolerance` heavier
-		const float size_factor = std::clamp(1.f + mass_diff / std::max(S::bite_size_tolerance, 0.001f),
+		const float ratio = food_mass / std::max(mass, 0.001f);
+		const float size_factor = std::clamp(
+			(S::bite_ratio_max - ratio) / std::max(S::bite_ratio_max - S::bite_ratio_free, 0.001f),
 			0.f, 1.f);
 
 		return energy_factor * mass_factor * size_factor;
@@ -59,6 +61,7 @@ struct Cell : public CellGenome, CellSettings
 	float max_nutrients;
 	float max_integrity;
 	float max_energy;
+
 
 private:
 	bool reproduce_ = false; // signals to the protozoa manager that this cell needs an offspring index set
@@ -107,6 +110,8 @@ public:
 
 	// This keeps track of how many connections this cell has made as a newborn so we can limit it
 	uint8_t new_connections_made = 0;
+
+	float old_age_cost_mult = 1; // initially 100%
 
 
 public:
@@ -207,10 +212,13 @@ public:
 
 	void grow(Body* body);
 
+	[[nodiscard]] static float old_age_cost_mult_at(uint32_t age);
+	[[nodiscard]] static float age_of_full_decay();
+
 private:
 	// ------------ Organics sub-steps, run in this order by update_organics ------------
 	void apply_immunity();
-	void apply_passive_decay();
+	void apply_drag_energy_loss();
 	void apply_old_age_decay();
 	void flush_deltas();
 	void check_death();       // returns true (and sets dead_) if energy or integrity hit 0

@@ -84,6 +84,7 @@ void OrganismTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 	record_energy_history(snap);
 	rebuild_ordering(protozoa);
 	//record_growth_history(protozoa);   // after rebuild_ordering: needs the resolved m_sel_cell_idx_
+	record_death_history(protozoa);
 
 	ImGui::BeginChild("OV_panel", { 240.f, -1.f }, false);
 	draw_overview(snap, ctx, protozoa);

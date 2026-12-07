@@ -28,6 +28,7 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 
 	// ── Stats ─────────────────────────────────────────────────────────────
 	bool growth_tab_open = false;   // decides what the right-hand panel shows
+	bool death_tab_open = false;
 	ImGui::BeginChild("CL_stat", spring_cell_box_size, true);
 
 	if (ImGui::BeginTabBar("##cell_detail_tabs"))
@@ -48,6 +49,14 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 			draw_cell_detail_growth_tab(c, body);
 			ImGui::EndTabItem();
 		}
+
+		if (ImGui::BeginTabItem("Death"))
+		{
+			death_tab_open = true;
+			draw_cell_detail_death_tab(c);
+			ImGui::EndTabItem();
+		}
+
 		ImGui::EndTabBar();
 	}
 
@@ -59,6 +68,8 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 		draw_growth_panel(c, body);
 		return;
 	}
+
+	if (death_tab_open) { draw_death_panel(c); return; }
 
 	// ── Sin wave ───────────────────────────────────────────────────────────
 	const Range amp_lim = c.limits<G::Amplitude>();
