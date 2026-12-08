@@ -218,7 +218,7 @@ public:
 private:
 	// ------------ Organics sub-steps, run in this order by update_organics ------------
 	void apply_immunity();
-	void apply_drag_energy_loss();
+	void apply_drag_energy_loss(const bool old_age_decay);
 	void apply_old_age_decay();
 	void flush_deltas();
 	void check_death();       // returns true (and sets dead_) if energy or integrity hit 0
@@ -228,8 +228,6 @@ private:
 
 	void process_nutrients();
 	void repair_integrity();
-
-	void atrophy();
 
 	sf::Vector2f get_pos_nearby_min_max(const sf::Vector2f parent_pos, float min_radius, float max_mass);
 

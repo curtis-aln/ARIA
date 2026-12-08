@@ -1,13 +1,17 @@
 #include "cell.h"
+#include "cell_settings.h"
+#include "tendon_links.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <entities/body/body.h>
+#include <entities/growth/growth.h>
 #include <random>
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/System/Vector2.hpp>
-#include <Utils/random.h>
+#include <Utils/fast_funcs.h>
 #include <Utils/oscillator.h>
+#include <Utils/random.h>
 
 
 void Cell::recreate()
@@ -169,28 +173,38 @@ float Cell::drag_coeff() const
 	return CellSettings::drag_min + sinwave_current_value_ * (CellSettings::drag_max - CellSettings::drag_min);
 }
 
-void Cell::update_organics(bool immune, bool friction_energy_loss, bool old_age_death)
+void Cell::update_organics(bool immune, bool friction_energy_loss, bool old_age_decay)
 {
 	phase_ = osc::wrap_two_pi(phase_ + get<Frequency>());
 	sinwave_current_value_ = calculate_sin_output();
 	cell_calculated_drag_ = drag_coeff();
 
+	// If the cell has been marked with immunity, its integrity can never drain
 	if (immune)
 		apply_immunity();
-	if (friction_energy_loss)
-		apply_drag_energy_loss();
-	if (old_age_death)
+
+	// If the cell is old enough, it will start to decay
+	if (old_age_decay)
 		apply_old_age_decay();
 
+	// If the cell is gripping onto the world, it costs energy
+	if (friction_energy_loss)
+		apply_drag_energy_loss(old_age_decay);
+
+	// This turns the nutrient's collected into energy.
 	process_nutrients();
 
-	check_death();
-
-	repair_integrity();
+	// This checks if the cell is ready to reproduce
 	update_reproduction_flag();
-	atrophy();
 
+	// Converting energy into integrity only if the cell is damaged
+	repair_integrity();
+
+	// This applies the accumulated changes to energy and integrity
 	flush_deltas();
+
+	// This checks if the should die
+	check_death();
 }
 
 void Cell::apply_immunity()
@@ -198,16 +212,21 @@ void Cell::apply_immunity()
 	integrity = max_integrity;
 }
 
-void Cell::apply_drag_energy_loss()
+void Cell::apply_drag_energy_loss(const bool old_age_decay)
 {
 	/* when a cell grips onto the world it costs energy */
 	const float cost = sinwave_current_value_ * friction_energy_loss_const;
-	delta_energy -= cost * old_age_cost_mult;
+
+	// we only apply the old age multiplier if the cell is old enough to be decaying
+	const float old_age_mult = old_age_decay ? old_age_cost_mult : 1.f;
+
+	delta_energy -= cost * old_age_mult;
 }
 
 void Cell::apply_old_age_decay()
 {
-	/* when a cell reaches its maximum age, it starts to decay based on how far past its death age it is */
+	/* In order to accurately create an old age death effect, we can make the cell's movement more costly as it ages, this encorages reproduction and
+	also encorages older cells to slow down to preserve their life. This variable is multiplied by the drag cost */
 	if (internal_clock_ <= old_age_threshold)
 		return;
 
@@ -241,16 +260,20 @@ void Cell::grow(Body* body)
 	last_growth_ = growth::resolve(mass_curve_ceiling - body->get_mass(), growth_rate_cap, energy / growth_cost);
 	const float delta_mass = last_growth_.delta_mass;
 
-	if (delta_mass > 0)
-	{
-		const float cost = delta_mass * growth_cost;
-		body->add_mass(delta_mass);
-		energy -= cost;
-		total_growth_energy_ += cost;
+	if (delta_mass < 0)
+		return;
 
-		set_max_energy_nut_integrity(body->get_mass());
-		body->set_radius();
-	}
+	const float cost = delta_mass * growth_cost;
+	body->add_mass(delta_mass);
+	delta_energy -= cost;
+	total_growth_energy_ += cost;
+
+	set_max_energy_nut_integrity(body->get_mass());
+	body->set_radius();
+
+	const float old_max_integrity = max_integrity;
+	set_max_energy_nut_integrity(body->get_mass());
+	integrity += (max_integrity - old_max_integrity);   // growth isn't damage
 }
 
 // ------------------------------------- ENERGY , NUTRIENTS, INTEGRITY -------------------------------------
@@ -272,25 +295,46 @@ void Cell::process_nutrients()
 void Cell::repair_integrity()
 {
 	/* convert energy to integrity */
-	if (integrity >= max_integrity || energy < energy_repair_rate)
+	constexpr float repair_efficiency = 1.0f;
+
+	// Count damage and growth already queued this tick, so we repair what is actually missing
+	const float missing = max_integrity - (integrity + delta_integrity);
+	if (missing <= 0.f)
 		return;
 
-	delta_energy -= energy_repair_rate;
-	delta_integrity += energy_repair_rate;
+	// Energy we can really spend: current energy minus costs already queued this tick (drag, growth, ...)
+	const float available = energy + delta_energy;
+	if (available <= 0.f)
+		return;
+
+	// Spend the repair rate, but never more than the damage needs or the energy we have
+	const float spend = std::min({ energy_repair_rate, missing / repair_efficiency, available });
+
+	delta_energy -= spend;
+	delta_integrity += spend * repair_efficiency;
 }
 
 // Applies accumulated change_energy()/change_integrity() calls from this tick
 // (tendons, impulse damage, etc.) in one clamped step.
 void Cell::flush_deltas()
 {
-	energy = std::clamp(energy + delta_energy, 0.f, max_energy);
+	static float deficit_damage_rate = 0.3f; // integrity lost per 1 energy of unpaid debt
+
+	// Energy: costs that exceed what the cell has become integrity damage instead of vanishing
+	const float next_energy = energy + delta_energy;
+	if (next_energy < 0.f)
+		delta_integrity += next_energy * deficit_damage_rate; // next_energy is negative, so this is damage
+
+	energy = std::clamp(next_energy, 0.f, max_energy);
 	delta_energy = 0.f;
 
+	// Integrity: damage, repair and growth were all summed first, so only the net result is clamped
 	integrity = std::clamp(integrity + delta_integrity, 0.f, max_integrity);
 	delta_integrity = 0.f;
 
 	nutrients_ = std::clamp(nutrients_, 0.f, max_nutrients);
 }
+
 
 // This function sets the maximum energy, nutrients, and integrity of the cell based on its mass. It is called whenever the cell's mass changes (e.g., when it grows or shrinks).
 void Cell::set_max_energy_nut_integrity(float current_mass)
@@ -312,16 +356,6 @@ bool Cell::eat(const float nutrients)
 	++total_food_eaten_;
 
 	return true;
-}
-
-void Cell::atrophy()
-{
-	if (energy > 0.f) // if the cell has no energy, it dies
-		return;
-
-	static constexpr float atrophy_rate = 0.3f; // how much integrity is lost for every 1 energy lost
-
-	integrity -= atrophy_rate;
 }
 
 float Cell::old_age_cost_mult_at(const uint32_t age)
