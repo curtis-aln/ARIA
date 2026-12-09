@@ -202,6 +202,19 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 		CellMatterSettings::max_time_to_live = cmd.int_val;
 		break;
 
+	case CommandType::SetCellMatterDragCoefficient:
+		CellMatterSettings::drag_coefficient = cmd.int_val;
+		break;
+
+	case CommandType::SetCellMatterSpawnChance:
+		CellMatterSettings::spawn_chance = cmd.float_val;
+		break;
+
+	case CommandType::ClearCellMatter:
+		clear_cell_matter();
+		break;
+
+
 	case CommandType::SetTendonAmplitude:
 		//if (selected_protozoa)
 		//{

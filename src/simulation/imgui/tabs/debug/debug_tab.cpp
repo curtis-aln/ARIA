@@ -132,12 +132,7 @@ void DebugTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 
 	toggle(snap, ctx, "friction energy loss", &CellManagerToggles::friction_energy_loss);
 
-	// Sets the Lifetime of cell matter
-	int lifetime = CellMatterSettings::max_time_to_live;
-	if (ImGui::SliderInt("##cell_matter_lifetime", &lifetime, 0, 120000, "cell matter lifetime %d"))
-		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterLifetime, .int_val = lifetime });
-	
-	
+	draw_cell_matter_settings(snap, ctx);
 
 	ImGui::Spacing();
 	toggle(snap, ctx, "easy reproduction", &CellManagerToggles::easy_reproduction);
@@ -167,4 +162,50 @@ void DebugTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 	draw_post_fx_ui();
 
 	ImGui::EndChild();
+}
+
+void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, ImGuiContext& ctx)
+{
+	// Shows a tooltip for the item drawn just before it
+	const auto tooltip = [](const char* text)
+		{
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("%s", text);
+		};
+
+	toggle(snap, ctx, "cell matter", &CellManagerToggles::enable_cell_matter);
+	tooltip("When a cell dies it leaves cell matter behind: a drifting remnant that other cells can feed on.");
+
+	// Outside the if, so leftover matter can still be cleared after the feature is turned off
+	if (ImGui::Button("Clear cell matter", { -1.f, 0.f }))
+		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::ClearCellMatter });
+	tooltip("Removes all cell matter currently in the world.");
+
+	if (!ctx.cell_toggles.enable_cell_matter)
+		return;
+
+	ImGui::Indent();
+
+	// Lifetime of cell matter, in ticks
+	int lifetime = CellMatterSettings::max_time_to_live;
+	ImGui::SetNextItemWidth(-1.f);
+	if (ImGui::SliderInt("##cell_matter_lifetime", &lifetime, 0, 120000, "lifetime %d"))
+		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterLifetime, .int_val = lifetime });
+	tooltip("How many ticks a piece of cell matter lasts before it decays away.");
+
+	// Drag coefficient
+	float drag_coeff = CellMatterSettings::drag_coefficient;
+	ImGui::SetNextItemWidth(-1.f);
+	if (ImGui::SliderFloat("##cell_matter_drag_coefficient", &drag_coeff, 0.f, 1.f, "drag coefficient %.2f"))
+		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterDragCoefficient, .float_val = drag_coeff });
+	tooltip("How strongly the world slows cell matter down. 0 = it glides freely, 1 = it stops almost immediately.");
+
+	// Spawn chance
+	float spawn_chance = CellMatterSettings::spawn_chance;
+	ImGui::SetNextItemWidth(-1.f);
+	if (ImGui::SliderFloat("##cell_matter_spawn_chance", &spawn_chance, 0.f, 1.f, "spawn chance %.2f"))
+		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterSpawnChance, .float_val = spawn_chance });
+	tooltip("Chance that a dying cell leaves cell matter behind. 0 = never, 1 = always.");
+
+	ImGui::Unindent();
 }

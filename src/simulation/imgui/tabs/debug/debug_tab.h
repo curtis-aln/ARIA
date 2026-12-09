@@ -11,4 +11,9 @@ public:
 	const char* label() const override { return "Debug"; }
 	void        draw(const SimSnapshot& snap, ImGuiContext& ctx)   override;
 
+	
+
+
+private:
+	void draw_cell_matter_settings(const SimSnapshot& snap, ImGuiContext& ctx);
 };

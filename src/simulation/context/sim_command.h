@@ -91,6 +91,9 @@ enum class CommandType
 	SetMaxImpulseDamage,          // set the maximum impulse damage of the cell manager
 
 	SetCellMatterLifetime,        // set the lifetime of cell matter
+	SetCellMatterDragCoefficient, // set the drag coefficient of cell matter
+	SetCellMatterSpawnChance, // set the spawn chance of cell matter
+	ClearCellMatter, // clear all cell matter from the simulation
 
 	SetTendonGene,
 	SetCellGene,

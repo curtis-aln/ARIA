@@ -26,7 +26,7 @@ namespace body_curve
 	constexpr float mass_lo = 50.f;
 	constexpr float mass_hi = 150.f;
 	constexpr float radius_lo = 55.f;   // keep the radii in step with CellGeneticConstraints::radius
-	constexpr float radius_hi = 135.f;
+	constexpr float radius_hi = 235.f;
 	constexpr float radius_min = 20.f;  // floor so light cells don't shrink to nothing: set to your smallest real cell radius
 
 	static_assert(mass_lo > 0.f && mass_hi > mass_lo, "mass anchors must be positive and increasing");

@@ -236,6 +236,9 @@ private: // only functions this class can access
 	void try_connect_newborn_cell(Cell* cell);
 
 
+	void clear_cell_matter();
+
+
 
 	// birth - tendons
 	int32_t create_tendon(const uint32_t cell_a_id, const uint32_t cell_b_id);

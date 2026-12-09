@@ -119,18 +119,29 @@ void CellManager::remove_tendon(uint32_t tendon_id)
 // ---------------------------- Apply death requests ----------------------------
 void CellManager::apply_cell_death_requests()
 {
+	// quick cell matter check
+	if (!toggles_.enable_cell_matter && all_cell_matter_.size() > 0)
+	{
+		clear_cell_matter();
+	}
+
 	for (cell_idx cell_id : cell_death_requests_)
 	{
-		if (all_cell_matter_.size() + matter_birth_requests.size() < CellManagerSettings::max_cell_matter)
+		// checking to see if we will turn this cell into a cell matter
+		const int cell_matter_count = all_cell_matter_.size() + matter_birth_requests.size();
+		if (toggles_.enable_cell_matter && cell_matter_count < max_cell_matter && Random::rand01_float() < CellMatterSettings::spawn_chance)
 		{
 			sf::Vector2f pos = get_cell_pos(cell_id);
 			Cell* cell = all_cells_.at(cell_id);
 			matter_birth_requests.push_back({ pos, cell->inner_color(), cell->outer_color() });
 		}
+		
+		// removing the cell from the world
 		remove_cell(cell_id);
 	}
 	cell_death_requests_.clear();
 }
+
 
 void CellManager::apply_matter_death_requests()
 {

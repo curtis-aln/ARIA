@@ -92,6 +92,8 @@ struct CellManagerToggles
 
 	bool show_cell_bounding_boxes = false;
 	bool show_nearby = false;
+
+	bool enable_cell_matter = true; // whether to enable cell matter (for debugging)
 };
 
 struct FoodToggles

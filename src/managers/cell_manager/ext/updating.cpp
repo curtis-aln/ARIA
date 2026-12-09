@@ -24,6 +24,14 @@ bool CellManager::deselect_cell()
 	return true;
 }
 
+void CellManager::clear_cell_matter()
+{
+	for (CellMatter* matter : all_cell_matter_)
+	{
+		remove_cell_matter(matter->id_);
+	}
+}
+
 
 void CellManager::add_new_cells_to_grid()
 {
