@@ -19,4 +19,7 @@ struct CellMatterSettings
 
 	inline static constexpr float color_transition_frames = 300.f;
 	inline static constexpr float inv_color_transition_frames = 1.f / color_transition_frames; // avoid per-frame division
+
+	inline static uint16_t fade_out_frames = 600;           // ticks spent fading/shrinking after max_time_to_live
+	inline static float    decay_end_mass_fraction = 0.1f;  // fraction of desired mass left when it finally disappears
 };

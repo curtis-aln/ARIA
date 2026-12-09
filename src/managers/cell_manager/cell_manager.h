@@ -68,6 +68,7 @@ struct BirthRequest
 struct MatterBirthRequest
 {
 	sf::Vector2f position;
+	float mass;
 	sf::Color inner_color;
 	sf::Color  outer_color;
 };

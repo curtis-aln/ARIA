@@ -219,25 +219,34 @@ void CellManager::create_weak_offspring(uint32_t parent_id)
 
 void CellManager::apply_matter_birth_requests()
 {
+	/* Creating new cell matter objects from the birth requests */
 	for (const MatterBirthRequest& req : matter_birth_requests)
 	{
+		// creating the body for the cell matter
 		Body* body = bodies_->emplace(true, true);
 		if (body == nullptr)
 			continue;
-		body->reset();
-		body->set_mass(0.1f);
-		body->set_radius();
-		body->set_pos(req.position);
 
+		// creating the cell matter object
 		CellMatter* cell_matter = all_cell_matter_.emplace(true, true); // TODO create a creation Function;
 		if (cell_matter == nullptr)
 		{
+			bodies_->remove(body); // if we couldnt create the cell matter, we need to remove the body we just created to avoid memory leaks
 			std::cerr << "[ERROR]: Failed to create cell matter during initialization. Max cell matter reached.\n";
 			continue;
 		}
 
+		// preparing the body and cell matter for use
+		body->reset();
 		cell_matter->reset_cell_matter();
-		cell_matter->cell_to_matter(body, req.inner_color, req.outer_color);
+
+		body->set_mass(req.mass);
+		body->set_radius();
+		body->set_pos(req.position);
+		
+		cell_matter->set_cell_matter_properties(req.inner_color, req.outer_color);
+		cell_matter->body_id_ = body->id_;
+		cell_matter->start_mass_ = req.mass;
 	}
 
 	matter_birth_requests.clear();
