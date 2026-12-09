@@ -43,8 +43,10 @@ void World::reset_world()
 	cell_manager_.reset_cell_manager();
 
 	// Resetting the world information and Statistics
-	statistics_ = WorldStatistics{};
+	statistics_.reset();
 	world_toggles = WorldToggles{};
+
+	m_history_.reset();
 }
 
 bool World::handle_mouse_click(const sf::Vector2f mouse_position)

@@ -154,6 +154,24 @@ struct WorldStatistics
 
 	float tracked_generation_ = 0.f;
 	float frames_since_last_gen_change_ = 0.f;
+
+	void reset()
+	{	
+		frames_per_generation = -1.f;
+		tracked_generation = 0.f;
+		frames_since_last_gen_change = 0.f;
+
+		iterations_ = 0;
+		iterations_per_second = 0;
+
+		highlighted_cells = 0;
+		highlighted_food = 0;
+
+		gen_data.clear();
+
+		tracked_generation_ = 0.f;
+		frames_since_last_gen_change_ = 0.f;
+	}
 };
 
 
@@ -198,6 +216,39 @@ struct CellManagerStatistics
 	int deaths_this_window = 0;
 	int births_this_window = 0;
 
+	void reset()
+	{
+		min_speed = 0.f;
+		longest_lived_ever = 0;
+		total_deaths = 0;
+		cell_count = 0;
+		cell_matter_count = 0;
+		tendon_count = 0;
+		peak_protozoa_ever = 0;
+		highest_generation_ever = 0;
+		most_offspring_ever = 0;
+		container_size_read = 0;
+		average_generation = 0.f;
+		average_cells_per_protozoa = 0.f;
+		average_offspring_count = 0.f;
+		average_mutation_strength = 0.f;
+		average_energy = 0.f;
+		average_tendon_count = 0.f;
+		energy_efficiency = 0.f;
+		average_lifetime = 0.f;
+		tendon_breaking_length = 0.f;
+		tendon_breaking_force = 0.f;
+		tendon_work_const = 0.f;
+		tendon_damage_threshold = 0.f;
+		births_per_hundered_frames = 0.f;
+		deaths_per_hundered_frames = 0.f;
+		non_repro_deaths_per_hundered_frames = 0.f;
+		infant_mortality_rate = 0.f;
+		infant_deaths_this_window = 0;
+		non_repro_deaths_this_window = 0;
+		deaths_this_window = 0;
+		births_this_window = 0;
+	}
 };
 
 

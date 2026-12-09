@@ -221,7 +221,7 @@ void SimulationTab::draw_mouse_options(const SimSnapshot& snap, ImGuiContext& ct
 	tip("How strongly the tool acts each tick. Higher values affect more, or push harder.");
 
 	synced_slider(ctx, "##radius", m_mouse_radius_, snap.world_stats.mouse_radius,
-		200.f, 10000.f, "Radius %.0f", CommandSection::WorldEvent, CommandType::SetInfluenceRadius,
+		200.f, 100000.f, "Radius %.0f", CommandSection::WorldEvent, CommandType::SetInfluenceRadius,
 		"Size of the circle around the cursor that the tool affects, in world units.");
 
 	ImGui::Spacing();

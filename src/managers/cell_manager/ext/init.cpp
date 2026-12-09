@@ -71,6 +71,8 @@ void CellManager::reset_cell_manager()
 	distribution_.clear();
 	selected_cell_id_ = -1;
 
+	statistics_.reset();
+
 	for (Cell* cell : all_cells_)
 		bodies_->remove(cell->body_id_);
 	all_cells_.clear();

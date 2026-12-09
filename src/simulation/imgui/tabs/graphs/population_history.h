@@ -216,6 +216,24 @@ struct PopulationHistory
 
     size_t size() const { return time.size(); }
 
+    void reset()
+    {
+		time.clear();
+		protozoa.clear();
+		food.clear();
+		total.clear();
+		avg_gen.clear();
+		cell_matter.clear();
+		springs.clear();
+		min_gen.clear();
+		max_gen.clear();
+		gen_distribution.clear();
+		misc = {};
+		events.clear();
+
+		m_frame_counter_ = 0;
+    }
+
 private:
     uint64_t m_frame_counter_ = 0; // raw sim ticks seen; only every k_frame_stride'th is recorded
 
