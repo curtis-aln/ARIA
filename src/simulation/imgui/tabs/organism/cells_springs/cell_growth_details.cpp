@@ -3,24 +3,13 @@
 #include <entities/genome/gene_info.h>
 
 
+using namespace org_ui;
 using namespace growth_ui;
 
 namespace
 {
-	// ── Header: title on the left, status pill on the right ──────────────────
-	void draw_status_header(const View& v)
-	{
-		const Status status = status_of(v);
-		const ImVec2 line = ImGui::GetCursorScreenPos();
-		const ImVec2 pill_right_mid = { line.x + ImGui::GetContentRegionAvail().x, line.y + ImGui::GetTextLineHeight() * 0.5f };
-		draw_pill(ImGui::GetWindowDrawList(), pill_right_mid, status.text, status.color);
-
-		ImGui::TextDisabled("Cell growth");
-		ImGui::Spacing();
-	}
-
 	// ── Progress: mass and ceiling against the plateau, rate against where it started ──
-	void draw_progress_bars(const View& v)
+	void draw_progress_bars(const GrowthView& v)
 	{
 		stat_bar("Mass", v.mass, v.bar_scale, col_mass, 0.f, "%.1f / %.1f");
 		stat_bar("Ceiling", v.ceiling, v.bar_scale, col_ceiling, 0.f, "%.1f / %.1f");
@@ -37,7 +26,7 @@ namespace
 	}
 
 	// ── Last tick: the three things growth is the minimum of, with the winner marked ──
-	void draw_last_tick(const View& v)
+	void draw_last_tick(const GrowthView& v)
 	{
 		section("Last tick");
 
@@ -59,7 +48,7 @@ namespace
 	}
 
 	// ── Schedule: where the ceiling is heading ───────────────────────────────
-	void draw_schedule(const Cell& c, const View& v)
+	void draw_schedule(const Cell& c, const GrowthView& v)
 	{
 		section("Schedule");
 
@@ -115,7 +104,7 @@ namespace
 	}
 
 	// ── Energy: what growth has cost, and whether capacities follow the body ──
-	void draw_energy_section(const View& v)
+	void draw_energy_section(const GrowthView& v)
 	{
 		section("Energy");
 
@@ -152,9 +141,9 @@ namespace
 // ── Cell detail: "Growth" sub-tab: growth schedule and what is limiting it ──
 void OrganismTab::draw_cell_detail_growth_tab(const Cell& c, const Body& body)
 {
-	const View view = make_view(c, body);
+	const GrowthView view = make_growth_view(c, body);
 
-	draw_status_header(view);
+	draw_status_header("Cell growth", status_of(view));
 	draw_progress_bars(view);
 	draw_last_tick(view);
 	draw_schedule(c, view);

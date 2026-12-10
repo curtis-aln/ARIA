@@ -1,13 +1,14 @@
-// Cell detail: "Growth" sub-tab, right-hand panel (replaces the friction wave while the tab is open),
-// plus the per-frame recorder that feeds it. Top plot: mass and ceiling, history then projection to the
-// plateau. Bottom plot: how fast the ceiling rises per tick against how fast mass actually gains.
+// Cell detail: "Growth" sub-tab, right-hand panel (replaces the friction wave while the tab is open), plus the
+// per-frame recorder that feeds it. Top plot: mass and ceiling, history then projection to the plateau.
+// Bottom plot: how fast the ceiling rises per tick against how fast mass actually gains.
 #include "growth_ui_common.h"
-#include "../plot_common.h"
+#include "../../../misc/plot_common.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 
+using namespace org_ui;
 using namespace growth_ui;
 
 namespace
@@ -17,9 +18,6 @@ namespace
 	constexpr float  k_max_projection = 20000.f; // ticks shown past "now" in the All view
 	constexpr float  k_future_share = 0.25f;     // fixed windows show this fraction of the window as projection
 	constexpr float  k_mass_plot_share = 0.60f;  // of the panel's free height
-
-	constexpr ImPlotFlags k_plot_flags = ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect |
-		ImPlotFlags_NoMouseText | ImPlotFlags_NoLegend | ImPlotFlags_NoInputs;
 
 	// ── Visible slice of the recorded history ────────────────────────────────
 	// Flat arrays inside the selected window, oldest first, in the layout ImPlot wants.
@@ -35,21 +33,15 @@ namespace
 
 		float mass_ceiling_lo = FLT_MAX, mass_ceiling_hi = -FLT_MAX;   // y extent of the top plot
 		float rate_hi = 0.f, gain_lo = 0.f, gain_hi = 0.f;             // y extent of the bottom plot
-
-		// The arrays are overwritten up to `count`, so only the bookkeeping needs resetting
-		void reset()
-		{
-			count = 0;
-			mass_ceiling_lo = FLT_MAX;
-			mass_ceiling_hi = -FLT_MAX;
-			rate_hi = gain_lo = gain_hi = 0.f;
-		}
 	};
 
 	// window_ticks <= 0 means everything recorded.
 	void gather_visible(const GrowthHistory& history, const float now, const float window_ticks, VisibleGrowth& out)
 	{
-		out.reset();
+		out.count = 0;
+		out.mass_ceiling_lo = FLT_MAX;
+		out.mass_ceiling_hi = -FLT_MAX;
+		out.rate_hi = out.gain_lo = out.gain_hi = 0.f;
 		if (history.empty())
 			return;
 
@@ -91,7 +83,7 @@ namespace
 		float rate[k_projection_points];
 	};
 
-	void fill_projection(const View& v, const float now, const float horizon_ticks, Projection& out)
+	void fill_projection(const GrowthView& v, const float now, const float horizon_ticks, Projection& out)
 	{
 		for (int i = 0; i < k_projection_points; ++i)
 		{
@@ -111,55 +103,16 @@ namespace
 		return { lo, std::max(static_cast<double>(now) + horizon_ticks, lo + k_min_span) };
 	}
 
-	// ── Plot pieces ──────────────────────────────────────────────────────────
-	ImVec4 faded(const ImVec4& colour, const float alpha) { return { colour.x, colour.y, colour.z, alpha }; }
-
-	// Horizontal reference line across the whole x range.
-	void plot_hline(const char* id, const XRange& x, const double y, const ImVec4& colour)
-	{
-		const double xs[2] = { x.lo, x.hi }, ys[2] = { y, y };
-		ImPlot::SetNextLineStyle(colour, 1.f);
-		ImPlot::PlotLine(id, xs, ys, 2);
-	}
-
-	void plot_now_line(const float now)
-	{
-		const double now_x = now;
-		ImPlot::SetNextLineStyle({ 1.f, 1.f, 1.f, 0.30f }, 1.f);
-		ImPlot::PlotInfLines("##now", &now_x, 1);
-	}
-
-	void plot_now_marker(const char* id, const float now, const float y, const ImVec4& colour)
-	{
-		const double now_x = now, now_y = y;
-		ImPlot::SetNextMarkerStyle(ImPlotMarker_Circle, 4.f, colour, IMPLOT_AUTO, colour);
-		ImPlot::PlotScatter(id, &now_x, &now_y, 1);
-	}
-
 	// Snaps to the sample nearest the mouse, draws a guide line, and lists every recorded value.
 	// Must be called inside an active BeginPlot / EndPlot pair.
 	void draw_hover_readout(const VisibleGrowth& data, const float now)
 	{
-		const double mouse_x = ImPlot::GetPlotMousePos().x;
-
-		int    nearest = 0;
-		double nearest_distance = DBL_MAX;
-		for (int i = 0; i < data.count; ++i)
-		{
-			const double distance = std::abs(static_cast<double>(data.age[i]) - mouse_x);
-			if (distance < nearest_distance)
-			{
-				nearest_distance = distance;
-				nearest = i;
-			}
-		}
-
-		const double guide_x = data.age[nearest];
-		ImPlot::SetNextLineStyle({ 1.f, 1.f, 1.f, 0.40f }, 1.f);
-		ImPlot::PlotInfLines("##hover", &guide_x, 1);
+		const int nearest = nearest_sorted_index(data.count, ImPlot::GetPlotMousePos().x,
+			[&](const int i) { return static_cast<double>(data.age[i]); });
+		plot_vline("##hover", data.age[nearest], k_plot_hover_colour);
 
 		ImGui::BeginTooltip();
-		ImGui::TextDisabled("age %.0f  (%.0f fr ago)", data.age[nearest], now - data.age[nearest]);
+		ImGui::TextDisabled("age %.0f  (%.0f ticks ago)", data.age[nearest], now - data.age[nearest]);
 		ImGui::TextColored(col_mass, "mass     %.2f", data.mass[nearest]);
 		ImGui::TextColored(col_ceiling, "ceiling  %.2f", data.ceiling[nearest]);
 		ImGui::TextColored(col_ceiling, "rate     %.4f / tick", data.rate[nearest]);
@@ -170,7 +123,7 @@ namespace
 	}
 
 	// ── Top plot: mass and ceiling ───────────────────────────────────────────
-	void draw_mass_plot(const View& v, const VisibleGrowth& data, const Projection& projection,
+	void draw_mass_plot(const GrowthView& v, const VisibleGrowth& data, const Projection& projection,
 		const XRange& x, const float now, const float height)
 	{
 		const double last_projected = projection.ceiling[k_projection_points - 1];
@@ -180,7 +133,7 @@ namespace
 		lo -= margin;
 		hi += margin;
 
-		if (!ImPlot::BeginPlot("##growth_mass", { -1.f, height }, k_plot_flags))
+		if (!ImPlot::BeginPlot("##growth_mass", { -1.f, height }, k_embedded_plot_flags))
 			return;
 
 		ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks | ImPlotAxisFlags_NoTickLabels, ImPlotAxisFlags_NoTickMarks);
@@ -188,7 +141,7 @@ namespace
 		ImPlot::SetupAxisLimits(ImAxis_Y1, lo, hi, ImGuiCond_Always);
 
 		if (std::isfinite(v.plateau_mass))
-			plot_hline("##plateau", x, v.plateau_mass, faded(col_ceiling, 0.25f));
+			plot_hline("##plateau", x.lo, x.hi, v.plateau_mass, faded(col_ceiling, 0.25f));
 
 		ImPlot::SetNextLineStyle(faded(col_ceiling, 0.50f), 1.5f);
 		ImPlot::PlotLine("##projected", projection.age, projection.ceiling, k_projection_points);
@@ -204,9 +157,9 @@ namespace
 			ImPlot::PlotLine("##mass", data.age, data.mass, data.count);
 		}
 
-		plot_now_line(now);
-		plot_now_marker("##ceiling_now", now, v.ceiling, col_ceiling);
-		plot_now_marker("##mass_now", now, v.mass, col_mass);
+		plot_vline("##now", now, k_plot_now_colour);
+		plot_dot("##ceiling_now", now, v.ceiling, col_ceiling);
+		plot_dot("##mass_now", now, v.mass, col_mass);
 
 		if (data.count > 0 && ImPlot::IsPlotHovered())
 			draw_hover_readout(data, now);
@@ -215,23 +168,22 @@ namespace
 	}
 
 	// ── Bottom plot: ceiling rise per tick vs mass actually gained ───────────
-	void draw_rate_plot(const View& v, const VisibleGrowth& data, const Projection& projection,
+	void draw_rate_plot(const GrowthView& v, const VisibleGrowth& data, const Projection& projection,
 		const XRange& x, const float now)
 	{
 		const double top = std::max({ static_cast<double>(data.rate_hi), static_cast<double>(data.gain_hi),
 			static_cast<double>(v.rate), 1e-3 }) * 1.15;
 		const double bottom = std::min(0.0, static_cast<double>(data.gain_lo)) * 1.15;
 
-		if (!ImPlot::BeginPlot("##growth_rate", { -1.f, -1.f }, k_plot_flags))
+		if (!ImPlot::BeginPlot("##growth_rate", { -1.f, -1.f }, k_embedded_plot_flags))
 			return;
 
 		ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks, ImPlotAxisFlags_NoTickMarks);
 		ImPlot::SetupAxisLimits(ImAxis_X1, x.lo, x.hi, ImGuiCond_Always);
 		ImPlot::SetupAxisLimits(ImAxis_Y1, bottom, top, ImGuiCond_Always);
 
-		// Only drawn when it is on scale, i.e. when it is actually close to binding
-		if (v.rate_cap <= top)
-			plot_hline("##cap", x, v.rate_cap, { 1.f, 1.f, 1.f, 0.30f });
+		if (v.rate_cap <= top)   // only drawn when it is on scale, i.e. actually close to binding
+			plot_hline("##cap", x.lo, x.hi, v.rate_cap, k_plot_now_colour);
 
 		ImPlot::SetNextLineStyle(faded(col_ceiling, 0.50f), 1.5f);
 		ImPlot::PlotLine("##rate_projected", projection.age, projection.rate, k_projection_points);
@@ -248,7 +200,7 @@ namespace
 			ImPlot::PlotLine("##gain", data.age + 1, data.gain + 1, data.count - 1);
 		}
 
-		plot_now_line(now);
+		plot_vline("##now", now, k_plot_now_colour);
 		ImPlot::EndPlot();
 	}
 }
@@ -276,7 +228,7 @@ void OrganismTab::record_growth_history(const OrganismTracker& tracker)
 // ─────────────────────────────────────────────────────────────────────────────
 void OrganismTab::draw_growth_panel(const Cell& c, const Body& body)
 {
-	const View  view = make_view(c, body);
+	const GrowthView view = make_growth_view(c, body);
 	const float now = static_cast<float>(c.internal_clock_);
 	const int   window = k_growth_windows[m_growth_window_];
 	const float horizon = window > 0
@@ -290,37 +242,24 @@ void OrganismTab::draw_growth_panel(const Cell& c, const Body& body)
 	fill_projection(view, now, horizon, projection);
 	const XRange x_range = compute_x_range(visible, now, horizon);
 
-	ImGui::BeginChild("CL_growth_plot", { 500.f, -1.f }, true);
+	const PlotPanel panel("CL_growth_plot");
 
 	ImGui::TextDisabled("Growth  mass vs ceiling");
-	ImGui::SameLine(ImGui::GetWindowWidth() - 76.f - ImGui::GetStyle().WindowPadding.x);
+	ImGui::SameLine(ImGui::GetWindowWidth() - k_window_combo_w - ImGui::GetStyle().WindowPadding.x);
 	draw_window_combo(m_growth_window_, k_growth_windows);
+	draw_legend({ { "mass", col_mass },{ "ceiling", col_ceiling },{ "projected", faded(col_ceiling, 0.55f) } },
+		"(solid = recorded while selected)");
 
-	ImGui::TextColored(col_mass, "mass");
-	ImGui::SameLine();
-	ImGui::TextColored(col_ceiling, "ceiling");
-	ImGui::SameLine();
-	ImGui::TextColored(faded(col_ceiling, 0.55f), "projected");
-	ImGui::SameLine();
-	ImGui::TextDisabled("(solid = recorded while selected)");
-
-	const float line_height = ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
-	const float mass_plot_height = std::max(60.f, (ImGui::GetContentRegionAvail().y - line_height) * k_mass_plot_share);
-
-	const TransparentPlotStyleScope plot_style;
+	const float mass_plot_height = upper_plot_height(k_mass_plot_share);
 	if (ImPlot::BeginAlignedPlots("##growth_plots"))
 	{
 		draw_mass_plot(view, visible, projection, x_range, now, mass_plot_height);
 
-		ImGui::TextColored(col_mass, "gained / tick");
-		ImGui::SameLine();
-		ImGui::TextColored(col_ceiling, "ceiling rise / tick");
-		ImGui::SameLine();
-		ImGui::TextDisabled("rate cap %.2f", view.rate_cap);
+		char cap_note[24];
+		std::snprintf(cap_note, sizeof cap_note, "rate cap %.2f", view.rate_cap);
+		draw_legend({ { "gained / tick", col_mass },{ "ceiling rise / tick", col_ceiling } }, cap_note);
 
 		draw_rate_plot(view, visible, projection, x_range, now);
 		ImPlot::EndAlignedPlots();
 	}
-
-	ImGui::EndChild();
 }

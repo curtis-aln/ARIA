@@ -52,7 +52,7 @@ enum class CommandType
 	SetMinSpeed,               // set the minimum speed of protozoa
 	SetDeltaMinSpeed,          // set the delta minimum speed of protozoa
 
-	SetRadius,              // set radius of selected cell
+	SetMass,              // set radius of selected cell
 	SetAmplitude,           // set amplitude of selected cell
 	SetFrequency,           // set frequency of selected cell
 	SetOffset,              // set offset of selected cell

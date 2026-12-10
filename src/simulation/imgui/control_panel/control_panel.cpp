@@ -122,6 +122,13 @@ void ControlPanel::draw_header()
 // ─────────────────────────────────────────────────────────────────────────────
 void ControlPanel::draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx)
 {
+	// Child panels are drawn on top of the window background, so their own alpha has to follow the opacity slider too.
+	// (The pop-out window has no slider, so it keeps the theme's value.)
+	ImVec4 child_bg = ImGui::GetStyleColorVec4(ImGuiCol_ChildBg);
+	if (!m_popped_out_)
+		child_bg.w *= m_bg_alpha_;
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, child_bg);
+
 	ImGui::Spacing();
 
 	if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_DrawSelectedOverline))
@@ -144,6 +151,7 @@ void ControlPanel::draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx)
 	}
 
 	m_pending_tab_label_ = nullptr; // one-shot: consume the request
+	ImGui::PopStyleColor();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

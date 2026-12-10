@@ -10,7 +10,7 @@
 #include <simulation/imgui/misc/popup_warning.h>
 
 // Horizontal progress bar with a colour override and an overlay string.
-static void colored_bar(const float fraction, const ImVec4& color,
+inline void colored_bar(const float fraction, const ImVec4& color,
     const char* overlay, const ImVec2 size = { -1.f, 10.f })
 {
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
@@ -19,25 +19,25 @@ static void colored_bar(const float fraction, const ImVec4& color,
 }
 
 
-static void labeled_bar(const char* prefix, const float fraction,
-    const ImVec4& color, const char* overlay, float k_summary_bar_height)
+inline void labeled_bar(const char* prefix, const float fraction,
+    const ImVec4& color, const char* overlay, float bar_height)
 {
     ImGui::TextDisabled("%s", prefix);
     ImGui::SameLine();
-    colored_bar(fraction, color, overlay, { -1.f, k_summary_bar_height });
+    colored_bar(fraction, color, overlay, { -1.f, bar_height });
 }
 
 // One cycle of sin(f*t + phase) is 2*pi/f frames
-static int safe_time_period(const float frequency, int k_max_wave_buf)
+inline int safe_time_period(const float frequency, int max_period)
 {
     constexpr float two_pi = 6.28318530718f;
     if (std::abs(frequency) < 1e-6f) return 120;
-    return std::clamp(static_cast<int>(std::lround(two_pi / std::abs(frequency))), 1, k_max_wave_buf);
+    return std::clamp(static_cast<int>(std::lround(two_pi / std::abs(frequency))), 1, max_period);
 }
 
 // Analytical min/max of A*sin(...)+D clamped to [lo, hi].
 // sin ranges over [-1, 1] so the wave spans [D-|A|, D+|A|].
-static void wave_range(const float A, const float D, const float lo, const float hi,
+inline void wave_range(const float A, const float D, const float lo, const float hi,
     float& out_min, float& out_max)
 {
     out_min = std::clamp(D - std::abs(A), lo, hi);
@@ -45,14 +45,14 @@ static void wave_range(const float A, const float D, const float lo, const float
 }
 
 // Green-to-red gradient: green at f=1, red at f=0.
-static ImVec4 fraction_color(const float f)
+inline ImVec4 fraction_color(const float f)
 {
     return f > 0.5f ? ImVec4{ 2.f * (1.f - f), 1.f, 0.2f, 1.f }
     : ImVec4{ 1.f, 2.f * f,     0.2f, 1.f };
 }
 
 // Same as colored_bar; kept so existing callers still compile.
-static void colored_progress(const float fraction, const ImVec4 color,
+inline void colored_progress(const float fraction, const ImVec4 color,
     const char* label, const ImVec2 size = { -1.f, 10.f })
 {
     colored_bar(fraction, color, label, size);
@@ -210,32 +210,29 @@ struct ITab
     // one slider per CommandType in a panel.
 
     static bool cmd_slider_float(ImGuiContext& ctx, const CommandSection section, const char* label,
-        const float live, const float lo, float hi, const char* fmt, const CommandType type,
+        const float live, const float lo, const float hi, const char* fmt, const CommandType type,
         const char* tip_text = nullptr, const ImGuiSliderFlags flags = 0, const float scale = 1.f)
     {
-        hi = std::max(hi, lo);
-
         ImGui::PushID(static_cast<int>(type));
         if (label && *label)
             row_label(label, tip_text);
-        ImGui::SetNextItemWidth(-FLT_MIN);
 
-        float v = held_or(live * scale);
-        const bool changed = ImGui::SliderFloat("##v", &v, lo, hi, fmt, flags | ImGuiSliderFlags_AlwaysClamp);
-
-        if (changed)
-        {
-            hold(v);
-            SimCommand cmd;
-            cmd.section = section;
-            cmd.type = type;
-            cmd.float_val = v / scale;
-            ctx.push(cmd);
-        }
-        else if (ImGui::IsItemActive())
-            hold(v);
-
+        const bool changed = float_slider_core(ctx, { .section = section, .type = type }, live, lo, hi, fmt, flags, scale, -FLT_MIN);
         tip(tip_text);
+        ImGui::PopID();
+        return changed;
+    }
+
+    // Unlabelled slider for one parameter of one particular cell or tendon: the command carries
+    // `target_idx` (SimCommand::cell_tendon_idx). `width` lets several sit side by side on a row.
+    static bool cmd_slider_float_at(ImGuiContext& ctx, const CommandSection section, const int target_idx,
+        const float live, const float lo, const float hi, const char* fmt, const CommandType type,
+        const float width = -FLT_MIN)
+    {
+        ImGui::PushID(static_cast<int>(type));
+        SimCommand cmd{ .section = section, .type = type };
+        cmd.cell_tendon_idx = target_idx;
+        const bool changed = float_slider_core(ctx, cmd, live, lo, hi, fmt, 0, 1.f, width);
         ImGui::PopID();
         return changed;
     }
@@ -397,9 +394,29 @@ struct ITab
             cmd.float_val = val;
             ctx.push(cmd);
         }
-    };
+    }
 
 private:
+    // Slider body shared by the float command sliders; call inside the caller's PushID scope.
+    static bool float_slider_core(ImGuiContext& ctx, SimCommand cmd, const float live, const float lo, float hi,
+        const char* fmt, const ImGuiSliderFlags flags, const float scale, const float width)
+    {
+        hi = std::max(hi, lo);
+        ImGui::SetNextItemWidth(width);
+
+        float v = held_or(live * scale);
+        const bool changed = ImGui::SliderFloat("##v", &v, lo, hi, fmt, flags | ImGuiSliderFlags_AlwaysClamp);
+        if (changed)
+        {
+            hold(v);
+            cmd.float_val = v / scale;
+            ctx.push(cmd);
+        }
+        else if (ImGui::IsItemActive())
+            hold(v);
+        return changed;
+    }
+
     // Shared checkbox+shortcut logic for the toggle() overloads.
     // Returns the updated struct only if the checkbox was actually clicked,
     // so callers can tell "no change" apart from "changed to false".

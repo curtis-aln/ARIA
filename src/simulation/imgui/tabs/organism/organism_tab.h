@@ -1,7 +1,9 @@
 #pragma once
 #include "../i_tab.h"
 #include "energy/energy_history.h"
+#include "cells_springs/death_history.h"
 #include "cells_springs/growth_history.h"
+#include "organism_ui.h"
 #include <cstdint>
 #include <entities/body/body.h>
 #include <entities/cell/cell.h>
@@ -14,8 +16,6 @@
 #include <limits>
 #include <vector>
 #include <cmath>
-
-#include "cells_springs/death_history.h"   // with the other includes
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Genes tab: view state (everything else is read from the snapshot each frame)
@@ -37,30 +37,6 @@ struct GenesTabState
 };
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Energy tab: palette
-// ─────────────────────────────────────────────────────────────────────────────
-inline static constexpr ImVec4 k_en_col_energy_line = { 0.35f, 0.85f, 0.40f, 1.f };
-inline static constexpr ImVec4 k_en_col_nutrients = { 0.20f, 0.60f, 1.00f, 1.f };
-inline static constexpr ImVec4 k_en_col_integrity = { 0.85f, 0.80f, 0.25f, 1.f };
-inline static constexpr ImVec4 k_en_col_cell_band = { 0.70f, 0.72f, 0.85f, 1.f };
-
-inline static constexpr ImVec4 k_en_col_card_bg = { 0.13f, 0.14f, 0.17f, 1.f };
-inline static constexpr ImVec4 k_en_col_card_border = { 0.28f, 0.30f, 0.37f, 1.f };
-inline static constexpr ImVec4 k_en_col_cell_bg = { 0.18f, 0.19f, 0.23f, 1.f };
-inline static constexpr ImVec4 k_en_col_dim = { 0.55f, 0.58f, 0.65f, 1.f };
-
-inline static constexpr ImVec4 k_en_col_good = { 0.30f, 0.85f, 0.35f, 1.f };
-inline static constexpr ImVec4 k_en_col_bad = { 0.90f, 0.30f, 0.30f, 1.f };
-inline static constexpr ImVec4 k_en_col_warn = { 1.00f, 0.75f, 0.20f, 1.f };
-
-// Cell state colours (left accent stripe + badge)
-inline static constexpr ImVec4 k_en_state_ok = { 0.45f, 0.47f, 0.52f, 1.f };
-inline static constexpr ImVec4 k_en_state_starving = { 0.90f, 0.25f, 0.25f, 1.f };
-inline static constexpr ImVec4 k_en_state_damaged = { 0.95f, 0.55f, 0.20f, 1.f };
-inline static constexpr ImVec4 k_en_state_ready = { 0.30f, 0.85f, 0.35f, 1.f };
-inline static constexpr ImVec4 k_en_state_digesting = { 0.65f, 0.50f, 0.95f, 1.f };
-inline static constexpr ImVec4 k_en_state_immortal = { 0.35f, 0.85f, 0.85f, 1.f };
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Energy tab: layout + behaviour constants
@@ -122,9 +98,6 @@ inline static constexpr float  no_actual_value = std::numeric_limits<float>::qui
 // Hard cap on sinwave buffer to prevent OOM when frequency is near zero.
 static constexpr int k_max_wave_buf = 2048;
 
-// Design constants
-inline static constexpr ImVec4 nutrients_bar_col = { 0.35f, 0.75f, 0.35f, 1.f };
-inline static constexpr ImVec4 integrity_bar_col = { 0.80f, 0.50f, 0.00f, 1.f }; // orange
 
 inline static constexpr ImVec4 selector_color = { 0.2f, 0.2f, 0.8f, 1.0f };
 inline static constexpr ImVec2 spring_cell_box_size = { 300.f, -1.f };
@@ -140,106 +113,16 @@ struct WaveParam
 	CommandType type;
 };
 
-inline constexpr float k_speed_ref = 0.5f;   // speed at which the compass arrow reaches ~76% of its radius; tune to your sim
 
-inline ImU32 col32(const ImVec4& c, const float a) { return ImGui::ColorConvertFloat4ToU32({ c.x, c.y, c.z, a }); }
+// Which sub-tab of the cell detail view is open; decides what the right-hand panel shows.
+enum class CellDetailTab : uint8_t { Cell, Body, Growth, Death };
 
-inline bool hover_rect(const ImVec2 a, const ImVec2 b) { return ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(a, b); }
-
-// Rounded status chip, right-aligned to `right_mid`.
-inline void draw_pill(ImDrawList* dl, const ImVec2 right_mid, const char* text, const ImVec4& col)
+// A WaveParam read straight from a gene of a cell or tendon genome.
+template <size_t Gene, typename Genome>
+[[nodiscard]] WaveParam wave_param(const Genome& genome, const char* fmt, const CommandType type)
 {
-	const ImVec2 ts = ImGui::CalcTextSize(text);
-	constexpr float padx = 7.f;
-	const float h = ts.y + 4.f;
-	const ImVec2 p0 = { right_mid.x - ts.x - padx * 2.f, right_mid.y - h * 0.5f };
-	const ImVec2 p1 = { right_mid.x, right_mid.y + h * 0.5f };
-	dl->AddRectFilled(p0, p1, col32(col, 0.22f), h * 0.5f);
-	dl->AddRect(p0, p1, col32(col, 0.80f), h * 0.5f, 0, 1.f);
-	dl->AddText({ p0.x + padx, p0.y + 2.f }, col32(col, 1.f), text);
-}
-
-// Dark tile: big number, dim label underneath, inset accent bar on the left.
-inline void draw_tile(ImDrawList* dl, const ImVec2 p0, const ImVec2 size, const char* value, const char* label, const ImVec4& accent)
-{
-	const ImVec2 p1 = { p0.x + size.x, p0.y + size.y };
-	dl->AddRectFilled(p0, p1, IM_COL32(26, 28, 34, 255), 5.f);
-	dl->AddRectFilled({ p0.x + 4.f, p0.y + 7.f }, { p0.x + 7.f, p1.y - 7.f }, col32(accent, 1.f), 1.5f);
-	ImFont* font = ImGui::GetFont();
-	const float fs = ImGui::GetFontSize();
-	dl->AddText(font, fs * 1.35f, { p0.x + 13.f, p0.y + 3.f }, IM_COL32(232, 236, 246, 255), value);
-	dl->AddText({ p0.x + 13.f, p0.y + 3.f + fs * 1.35f }, IM_COL32(135, 141, 158, 255), label);
-}
-
-// Velocity compass: arrow points where the organism is heading (screen space, +y down), length = speed.
-inline void draw_compass(ImDrawList* dl, const ImVec2 c, const float r, const float vx, const float vy, const float speed)
-{
-	dl->AddCircleFilled(c, r, IM_COL32(26, 28, 34, 255), 40);
-	dl->AddCircle(c, r * 0.5f, IM_COL32(255, 255, 255, 16), 32, 1.f);
-	dl->AddLine({ c.x - r, c.y }, { c.x + r, c.y }, IM_COL32(255, 255, 255, 16));
-	dl->AddLine({ c.x, c.y - r }, { c.x, c.y + r }, IM_COL32(255, 255, 255, 16));
-	dl->AddCircle(c, r, IM_COL32(255, 255, 255, 45), 40, 1.f);
-
-	const float mag = std::sqrt(vx * vx + vy * vy);
-	const float t = std::tanh(speed / k_speed_ref);
-	const float len = (r - 5.f) * t;
-	if (mag > 1e-6f && len > 2.f)
-	{
-		const ImVec2 d = { vx / mag, vy / mag };
-		const ImVec2 n = { -d.y, d.x };
-		const ImU32 col = IM_COL32(static_cast<int>(100 + 30 * t), static_cast<int>(150 + 85 * t), static_cast<int>(210 + 45 * t), 255);
-		const float head = std::min(7.f, len * 0.7f);
-		const ImVec2 tip = { c.x + d.x * len, c.y + d.y * len };
-		const ImVec2 base = { tip.x - d.x * head, tip.y - d.y * head };
-		dl->AddLine(c, base, col, 2.5f);
-		dl->AddTriangleFilled(tip, { base.x + n.x * head * 0.55f, base.y + n.y * head * 0.55f },
-			{ base.x - n.x * head * 0.55f, base.y - n.y * head * 0.55f }, col);
-	}
-	dl->AddCircleFilled(c, 2.5f, IM_COL32(220, 228, 245, 255), 12);
-}
-
-// Rounded stat bar: name left, value right, gloss strip, red pulsing outline below `pulse_below`.
-inline void stat_bar(const char* name, const float value, const float max_value, const ImVec4& col, const float pulse_below = 0.f,
-	const char* value_fmt = "%.0f / %.0f")
-{
-	constexpr float h = 18.f;
-	const float w = ImGui::GetContentRegionAvail().x;
-	const ImVec2 p0 = ImGui::GetCursorScreenPos(), p1 = { p0.x + w, p0.y + h };
-	ImGui::Dummy({ w, h });
-
-	const float f = max_value > 0.f ? std::clamp(value / max_value, 0.f, 1.f) : 0.f;
-	ImDrawList* dl = ImGui::GetWindowDrawList();
-
-	dl->AddRectFilled(p0, p1, IM_COL32(26, 28, 34, 255), 5.f);
-	if (f > 0.f)
-	{
-		const float fx = p0.x + w * f;
-		dl->AddRectFilled(p0, { fx, p1.y }, col32(col, 0.90f), 5.f);
-		dl->AddRectFilled({ p0.x + 2.f, p0.y + 2.f }, { std::max(p0.x + 2.f, fx - 2.f), p0.y + h * 0.42f },
-			IM_COL32(255, 255, 255, 30), 3.f);   // gloss
-	}
-
-	if (f < pulse_below)
-	{
-		const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetTime()) * 6.f);
-		dl->AddRect(p0, p1, IM_COL32(255, 70, 70, static_cast<int>(70 + 150 * pulse)), 5.f, 0, 1.5f);
-	}
-	else
-		dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 22), 5.f);
-
-	char val[32];
-	snprintf(val, sizeof val, value_fmt, value, max_value);
-	const float ty = p0.y + (h - ImGui::GetTextLineHeight()) * 0.5f;
-	const auto shadowed = [&](const ImVec2 p, const char* s)
-		{
-			dl->AddText({ p.x + 1.f, p.y + 1.f }, IM_COL32(0, 0, 0, 170), s);
-			dl->AddText(p, IM_COL32(240, 243, 250, 255), s);
-		};
-	shadowed({ p0.x + 7.f, ty }, name);
-	shadowed({ p1.x - 6.f - ImGui::CalcTextSize(val).x, ty }, val);
-
-	if (hover_rect(p0, p1))
-		ImGui::SetTooltip("%s  %.1f%%", name, f * 100.f);
+	const Range limits = genome.template limits<Gene>();
+	return { genome.template get<Gene>(), limits.min, limits.max, fmt, type };
 }
 
 class OrganismTab : public ITab
@@ -291,13 +174,8 @@ private:
 	// ── Growth sub-tab state ──────────────────────────────────────────────
 	GrowthHistory m_growth_history_;         // samples of the selected cell only, see record_growth_history()
 	int           m_growth_window_ = 1;      // index into k_growth_windows
+	DeathHistory  m_death_history_;        // vitals of the selected cell only, see record_death_history()
 
-	DeathHistory m_death_history_;
-
-	// with the other declarations
-	void draw_cell_detail_death_tab(const Cell& c);
-	void draw_death_panel(const Cell& c);                        // right-hand plots, shown instead of the friction wave
-	void record_death_history(const OrganismTracker& tracker);   // called every frame from draw()
 
 	// ── ID helpers ────────────────────────────────────────────────────────
 	static uint32_t cell_key(const Cell& c) { return c.id_; }   // switch to body_id_ if springs reference that
@@ -321,7 +199,9 @@ private:
 		const WaveParam& offset, const WaveParam& vertical_shift);
 
 	void draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body& body);
-	void draw_spring_detail(ImGuiContext& ctx, const OrganismTracker& p, const Tendon& s, int spring_rel);
+	CellDetailTab draw_cell_detail_stats(ImGuiContext& ctx, const Cell& c, const Body& body);   // left panel; returns the open sub-tab
+	void draw_cell_friction_panel(ImGuiContext& ctx, const Cell& c);                            // right panel for the Cell and Body sub-tabs
+	void draw_spring_detail(ImGuiContext& ctx, const Tendon& s, int spring_rel);
 	void draw_energy_tab(ImGuiContext& ctx, const SimSnapshot& snap);
 	void record_energy_history(const SimSnapshot& snap);   // called every frame from draw(), whatever tab is open
 	void draw_energy_gauges(const EnergyStats& st, const OrganismTracker& t);
@@ -332,9 +212,13 @@ private:
 	static void draw_energy_constants();
 	void Brain();
 
-	void draw_cell_detail_cell_tab(const Cell& c, int period, float wave_min, float wave_max, float current_friction);
+	void draw_cell_detail_cell_tab(const Cell& c);
 	void draw_cell_detail_body_tab(ImGuiContext& ctx, const Cell& c, const Body& body);
 	void draw_cell_detail_growth_tab(const Cell& c, const Body& body);
 	void draw_growth_panel(const Cell& c, const Body& body);                   // right-hand plots, shown instead of the friction wave
 	void record_growth_history(const OrganismTracker& tracker);                // called every frame from draw(), whatever tab is open
+
+	void draw_cell_detail_death_tab(const Cell& c);
+	void draw_death_panel(const Cell& c);                                      // right-hand plots, shown instead of the friction wave
+	void record_death_history(const OrganismTracker& tracker);                 // called every frame from draw(), whatever tab is open
 };

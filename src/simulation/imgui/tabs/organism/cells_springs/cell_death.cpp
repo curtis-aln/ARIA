@@ -1,33 +1,60 @@
-// Cell detail: "Death" sub-tab. Left-hand panel tracks the old-age decay (the friction cost multiplier, what it
-// costs per tick, and the vitals it eventually drains); the right-hand panel plots the multiplier curve and the vitals.
-#include "growth_ui_common.h"     // palette + row/section/tile helpers, shared with the Growth tab
-#include "../plot_common.h"
+// Cell detail: "Death" sub-tab. Left: where the cell is in old age and what it costs per tick.
+// Right: the friction-cost multiplier curve and the vitals it drains.
+#include "../organism_tab.h"
+#include "../../../misc/plot_common.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
-using namespace growth_ui;
+using namespace org_ui;
 
 namespace
 {
-	constexpr ImPlotFlags k_plot_flags = ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect |
-		ImPlotFlags_NoMouseText | ImPlotFlags_NoLegend | ImPlotFlags_NoInputs;
 	constexpr float k_mult_plot_share = 0.50f;   // of the panel's free height
+	constexpr int   k_curve_points = 96;
 
 	constexpr ImVec4 col_mult = k_en_col_warn;
 	constexpr ImVec4 col_energy = k_en_col_energy_line;
 	constexpr ImVec4 col_integrity = k_en_col_integrity;
 
+	// First age at which the cost multiplier reaches x2, found by bisecting the real curve (assumes it never
+	// falls with age). The upper bound is found by doubling from the onset; infinite if the multiplier is
+	// still below x2 at k_max_search_age.
+	float age_where_cost_doubles()
+	{
+		constexpr uint32_t k_max_search_age = 1u << 30;
+		constexpr float    k_target = 2.f;
+
+		uint32_t lo = 0;
+		uint32_t hi = std::max(1u, static_cast<uint32_t>(CellSettings::old_age_threshold));
+		while (Cell::old_age_cost_mult_at(hi) < k_target)
+		{
+			if (hi >= k_max_search_age)
+				return INFINITY;
+			lo = hi;
+			hi = std::min(hi * 2u, k_max_search_age);
+		}
+
+		while (lo < hi)
+		{
+			const uint32_t mid = lo + (hi - lo) / 2;
+			if (Cell::old_age_cost_mult_at(mid) >= k_target) hi = mid;
+			else                                             lo = mid + 1;
+		}
+		return static_cast<float>(lo);
+	}
+
 	// ── View model: everything the tab shows, gathered once per frame ────────
 	struct DeathView
 	{
 		float age = 0.f;
-		float onset = 0.f;             // old_age_threshold
+		float onset = 0.f;             // CellSettings::old_age_threshold
 		float rate = 0.f;              // extra friction-cost multiplier gained per tick past onset
+		float age_at_double = INFINITY;
 
 		float cost_mult = 1.f;         // Cell::old_age_cost_mult as stored on the cell
 		float friction_base = 0.f;     // sine output * friction_energy_loss_const
-		float friction_paid = 0.f;     // base * cost_mult, what apply_drag_energy_loss charges
+		float friction_paid = 0.f;     // base * cost_mult: what apply_drag_energy_loss charges
 		float extra = 0.f;             // paid - base: the part that is purely old age
 
 		float energy = 0.f, max_energy = 0.f;
@@ -44,6 +71,7 @@ namespace
 		v.age = static_cast<float>(c.internal_clock_);
 		v.onset = static_cast<float>(CellSettings::old_age_threshold);
 		v.rate = CellSettings::old_age_decay_growth_rate;
+		v.age_at_double = age_where_cost_doubles();
 
 		v.cost_mult = c.old_age_cost_mult;
 		v.friction_base = c.sinwave_current_value_ * CellSettings::friction_energy_loss_const;
@@ -63,42 +91,28 @@ namespace
 
 	Status death_status(const DeathView& v)
 	{
-		if (v.energy_is_nan)    return { "ENERGY NaN", k_en_col_bad };
-		if (v.immortal)         return { "IMMORTAL", k_en_state_immortal };
-		if (!v.alive)           return { "DEAD", k_en_col_bad };
-		if (v.energy <= 0.f)    return { "ATROPHYING", k_en_col_bad };
-		if (v.age <= v.onset)   return { "YOUNG", k_en_col_good };
+		if (v.energy_is_nan)  return { "ENERGY NaN", k_en_col_bad };
+		if (v.immortal)       return { "IMMORTAL", k_en_state_immortal };
+		if (!v.alive)         return { "DEAD", k_en_col_bad };
+		if (v.energy <= 0.f)  return { "ATROPHYING", k_en_col_bad };
+		if (v.age <= v.onset) return { "YOUNG", k_en_col_good };
 		return { "AGEING", k_en_col_warn };
 	}
 
 	// x range shared by both plots: birth to well past onset, and always past "now"
-	float plot_x_hi(const DeathView& v)
-	{
-		return std::max({ v.onset * 2.f, v.age * 1.25f, 100.f });
-	}
+	float plot_x_hi(const DeathView& v) { return std::max({ v.onset * 2.f, v.age * 1.25f, 100.f }); }
 
-	// ── Left panel pieces ────────────────────────────────────────────────────
-	void draw_death_header(const DeathView& v)
-	{
-		const Status status = death_status(v);
-		const ImVec2 line = ImGui::GetCursorScreenPos();
-		const ImVec2 pill_right_mid = { line.x + ImGui::GetContentRegionAvail().x, line.y + ImGui::GetTextLineHeight() * 0.5f };
-		draw_pill(ImGui::GetWindowDrawList(), pill_right_mid, status.text, status.color);
-
-		ImGui::TextDisabled("Old age");
-		ImGui::Spacing();
-	}
-
+	// ── Left panel ───────────────────────────────────────────────────────────
 	void draw_death_bars(const DeathView& v)
 	{
-		stat_bar("Age", v.age, v.onset, col_ceiling, 0.f, "%.0f / %.0f onset");
-		stat_bar("Energy", v.energy, v.max_energy, col_energy, 0.15f, "%.0f / %.0f");
-		stat_bar("Integrity", v.integrity, v.max_integrity, col_integrity, 0.15f, "%.0f / %.0f");
+		stat_bar("Age", v.age, v.onset, k_col_schedule, 0.f, "%.0f / %.0f onset");
+		stat_bar("Energy", v.energy, v.max_energy, col_energy, 0.15f);
+		stat_bar("Integrity", v.integrity, v.max_integrity, col_integrity, 0.15f);
 		ImGui::Spacing();
 
 		const ImVec4 mult_col = v.cost_mult > 3.f ? k_en_col_bad : (v.cost_mult > 1.01f ? k_en_col_warn : k_en_col_dim);
-		const TileSpec to_double = v.rate > 0.f
-			? make_tile("age at x2", k_en_col_dim, "%.0f", v.onset + 1.f / v.rate)
+		const TileSpec to_double = std::isfinite(v.age_at_double)
+			? make_tile("age at x2", k_en_col_dim, "%.0f", v.age_at_double)
 			: make_tile("age at x2", k_en_col_warn, "never");
 
 		draw_tile_row({
@@ -128,19 +142,18 @@ namespace
 		row("Base", "%.4f / tick", v.friction_base);
 		row("Paid", v.cost_mult > 1.01f ? k_en_col_warn : ImGui::GetStyleColorVec4(ImGuiCol_Text), "%.4f / tick", v.friction_paid);
 		ImGui::SetItemTooltip("Base = sine output * friction_energy_loss_const.\n"
-			"Paid = base * old_age_cost_mult. The extra is linear in ticks past onset, so it only bites if rate * time gets large.");
+			"Paid = base * old_age_cost_mult. The extra grows with ticks past onset, so it only bites once rate * time gets large.");
 
 		if (v.energy_is_nan)
 			row("Warning", k_en_col_bad, "energy is not finite");
 	}
 }
 
-// ── Cell detail: "Death" sub-tab: how far through old age the cell is and what it is costing ──
 void OrganismTab::draw_cell_detail_death_tab(const Cell& c)
 {
 	const DeathView view = make_death_view(c);
 
-	draw_death_header(view);
+	draw_status_header("Old age", death_status(view));
 	draw_death_bars(view);
 	draw_death_schedule(view);
 	draw_death_cost(view);
@@ -151,121 +164,108 @@ void OrganismTab::draw_cell_detail_death_tab(const Cell& c)
 // ─────────────────────────────────────────────────────────────────────────────
 namespace
 {
-	struct VisibleVitals
-	{
-		float age[DeathHistory::capacity];
-		float energy[DeathHistory::capacity];
-		float integrity[DeathHistory::capacity];
-		int   count = 0;
-	};
-
-	void gather_vitals(const DeathHistory& history, VisibleVitals& out)
-	{
-		out.count = history.size();
-		for (int i = 0; i < out.count; ++i)
-		{
-			const DeathSample& s = history.at(i);
-			out.age[i] = s.age;
-			out.energy[i] = s.energy;
-			out.integrity[i] = s.integrity;
-		}
-	}
-
-	void vline(const char* id, const double x, const ImVec4& colour)
-	{
-		ImPlot::SetNextLineStyle(colour, 1.f);
-		ImPlot::PlotInfLines(id, &x, 1);
-	}
-
-	// Top plot: the cost multiplier curve. Drawn analytically (Cell::old_age_cost_mult_at), so it covers the
-	// whole life even though the vitals history below only starts when the cell was selected.
+	// Top plot: the cost multiplier, sampled from the real function (Cell::old_age_cost_mult_at) so it covers
+	// the whole life even though the vitals history below only starts when the cell was selected.
 	void draw_mult_plot(const DeathView& v, const float x_hi, const float height)
 	{
-		if (!ImPlot::BeginPlot("##death_mult", { -1.f, height }, k_plot_flags))
-			return;
-
-		const double top = std::max(static_cast<double>(Cell::old_age_cost_mult_at(static_cast<uint32_t>(x_hi))),
-			static_cast<double>(v.cost_mult));
+		double age[k_curve_points], mult[k_curve_points];
+		double top = v.cost_mult;
+		for (int i = 0; i < k_curve_points; ++i)
+		{
+			age[i] = static_cast<double>(x_hi) * i / (k_curve_points - 1);
+			mult[i] = Cell::old_age_cost_mult_at(static_cast<uint32_t>(age[i]));
+			top = std::max(top, mult[i]);
+		}
 		const double margin = std::max(top - 1.0, 0.1) * 0.06;
+
+		if (!ImPlot::BeginPlot("##death_mult", { -1.f, height }, k_embedded_plot_flags))
+			return;
 
 		ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks | ImPlotAxisFlags_NoTickLabels, ImPlotAxisFlags_NoTickMarks);
 		ImPlot::SetupAxisLimits(ImAxis_X1, 0.0, x_hi, ImGuiCond_Always);
 		ImPlot::SetupAxisLimits(ImAxis_Y1, 1.0 - margin, top + margin, ImGuiCond_Always);
 
-		const double xs[3] = { 0.0, v.onset, x_hi };
-		const double ys[3] = { 1.0, 1.0, static_cast<double>(Cell::old_age_cost_mult_at(static_cast<uint32_t>(x_hi))) };
-
 		ImPlot::SetNextFillStyle(col_mult, 0.10f);
-		ImPlot::PlotShaded("##mult_fill", xs, ys, 3, 1.0);
+		ImPlot::PlotShaded("##mult_fill", age, mult, k_curve_points, 1.0);
 		ImPlot::SetNextLineStyle(col_mult, 2.f);
-		ImPlot::PlotLine("##mult", xs, ys, 3);
+		ImPlot::PlotLine("##mult", age, mult, k_curve_points);
 
-		vline("##onset", v.onset, { 1.f, 1.f, 1.f, 0.18f });
-		vline("##now", v.age, { 1.f, 1.f, 1.f, 0.30f });
-
-		const double now_x = v.age, now_y = v.cost_mult;
-		ImPlot::SetNextMarkerStyle(ImPlotMarker_Circle, 4.f, col_mult, IMPLOT_AUTO, col_mult);
-		ImPlot::PlotScatter("##mult_now", &now_x, &now_y, 1);
+		plot_vline("##onset", v.onset, k_plot_ref_colour);
+		plot_vline("##now", v.age, k_plot_now_colour);
+		plot_dot("##mult_now", v.age, v.cost_mult, col_mult);
 
 		if (ImPlot::IsPlotHovered())
 		{
-			const double mx = std::max(0.0, ImPlot::GetPlotMousePos().x);
-			vline("##hover", mx, { 1.f, 1.f, 1.f, 0.40f });
+			const double mouse_age = std::max(0.0, ImPlot::GetPlotMousePos().x);
+			plot_vline("##hover", mouse_age, k_plot_hover_colour);
 
 			ImGui::BeginTooltip();
-			ImGui::TextDisabled("age %.0f", mx);
-			ImGui::TextColored(col_mult, "friction cost  x%.2f", Cell::old_age_cost_mult_at(static_cast<uint32_t>(mx)));
+			ImGui::TextDisabled("age %.0f", mouse_age);
+			ImGui::TextColored(col_mult, "friction cost  x%.2f", Cell::old_age_cost_mult_at(static_cast<uint32_t>(mouse_age)));
 			ImGui::EndTooltip();
 		}
-
 		ImPlot::EndPlot();
 	}
 
-	// Bottom plot: what the decay does to the cell's reserves, recorded while the cell is selected.
-	void draw_vitals_plot(const DeathView& v, const VisibleVitals& data, const float x_hi)
+	// One recorded series, read straight out of the ring buffer (no per-frame copy).
+	struct VitalSeries
 	{
-		if (!ImPlot::BeginPlot("##death_vitals", { -1.f, -1.f }, k_plot_flags))
+		const DeathHistory* history;
+		float DeathSample::* field;
+	};
+
+	ImPlotPoint vital_point(const int i, void* user)
+	{
+		const auto& series = *static_cast<const VitalSeries*>(user);
+		const DeathSample& sample = series.history->at(i);
+		return { sample.age, sample.*series.field };
+	}
+
+	ImPlotPoint vital_baseline(const int i, void* user)
+	{
+		return { static_cast<const VitalSeries*>(user)->history->at(i).age, 0.0 };
+	}
+
+	// Bottom plot: what the decay does to the cell's reserves, recorded while the cell is selected.
+	void draw_vitals_plot(const DeathView& v, const DeathHistory& history, const float x_hi)
+	{
+		if (!ImPlot::BeginPlot("##death_vitals", { -1.f, -1.f }, k_embedded_plot_flags))
 			return;
 
 		ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks, ImPlotAxisFlags_NoTickMarks);
 		ImPlot::SetupAxisLimits(ImAxis_X1, 0.0, x_hi, ImGuiCond_Always);
 		ImPlot::SetupAxisLimits(ImAxis_Y1, -0.03, 1.08, ImGuiCond_Always);
 
-		if (data.count > 1)
+		if (history.size() > 1)
 		{
-			ImPlot::SetNextFillStyle(col_energy, 0.12f);
-			ImPlot::PlotShaded("##energy_fill", data.age, data.energy, data.count, 0.0);
-			ImPlot::SetNextLineStyle(col_energy, 2.f);
-			ImPlot::PlotLine("##energy", data.age, data.energy, data.count);
+			VitalSeries energy{ &history, &DeathSample::energy };
+			VitalSeries integrity{ &history, &DeathSample::integrity };
 
+			ImPlot::SetNextFillStyle(col_energy, 0.12f);
+			ImPlot::PlotShadedG("##energy_fill", vital_point, &energy, vital_baseline, &energy, history.size());
+			ImPlot::SetNextLineStyle(col_energy, 2.f);
+			ImPlot::PlotLineG("##energy", vital_point, &energy, history.size());
 			ImPlot::SetNextLineStyle(col_integrity, 2.f);
-			ImPlot::PlotLine("##integrity", data.age, data.integrity, data.count);
+			ImPlot::PlotLineG("##integrity", vital_point, &integrity, history.size());
 		}
 
-		vline("##onset", v.onset, { 1.f, 1.f, 1.f, 0.18f });
-		vline("##now", v.age, { 1.f, 1.f, 1.f, 0.30f });
+		plot_vline("##onset", v.onset, k_plot_ref_colour);
+		plot_vline("##now", v.age, k_plot_now_colour);
 
-		if (data.count > 0 && ImPlot::IsPlotHovered())
+		if (!history.empty() && ImPlot::IsPlotHovered())
 		{
-			const double mx = ImPlot::GetPlotMousePos().x;
-			int nearest = 0;
-			double best = 1e30;
-			for (int i = 0; i < data.count; ++i)
-			{
-				const double d = std::abs(static_cast<double>(data.age[i]) - mx);
-				if (d < best) { best = d; nearest = i; }
-			}
-			vline("##hover", data.age[nearest], { 1.f, 1.f, 1.f, 0.40f });
+			const int nearest = nearest_sorted_index(history.size(), ImPlot::GetPlotMousePos().x,
+				[&](const int i) { return static_cast<double>(history.at(i).age); });
+			const DeathSample& sample = history.at(nearest);
+			plot_vline("##hover", sample.age, k_plot_hover_colour);
 
-			const float mult = Cell::old_age_cost_mult_at(static_cast<uint32_t>(data.age[nearest]));
 			ImGui::BeginTooltip();
-			ImGui::TextDisabled("age %.0f  (%.0f fr ago)", data.age[nearest], v.age - data.age[nearest]);
-			ImGui::TextColored(col_energy, "energy     %.1f%%", data.energy[nearest] * 100.f);
-			ImGui::TextColored(col_integrity, "integrity  %.1f%%", data.integrity[nearest] * 100.f);
-			ImGui::TextColored(col_mult, "cost mult  x%.2f", mult);
+			ImGui::TextDisabled("age %.0f  (%.0f ticks ago)", sample.age, v.age - sample.age);
+			ImGui::TextColored(col_energy, "energy     %.1f%%", sample.energy * 100.f);
+			ImGui::TextColored(col_integrity, "integrity  %.1f%%", sample.integrity * 100.f);
+			ImGui::TextColored(col_mult, "cost mult  x%.2f", Cell::old_age_cost_mult_at(static_cast<uint32_t>(sample.age)));
 			ImGui::EndTooltip();
 		}
-
 		ImPlot::EndPlot();
 	}
 }
@@ -275,35 +275,19 @@ void OrganismTab::draw_death_panel(const Cell& c)
 	const DeathView view = make_death_view(c);
 	const float x_hi = plot_x_hi(view);
 
-	static VisibleVitals visible;   // static: the buffers are large
-	gather_vitals(m_death_history_, visible);
-
-	ImGui::BeginChild("CL_death_plot", { 500.f, -1.f }, true);
+	const PlotPanel panel("CL_death_plot");
 
 	ImGui::TextDisabled("Old age  friction cost multiplier vs age");
-	ImGui::TextColored(col_mult, "cost multiplier");
-	ImGui::SameLine();
-	ImGui::TextDisabled("(whole life; faint line = onset)");
+	draw_legend({ { "cost multiplier", col_mult } }, "(whole life; faint line = onset)");
 
-	const float line_height = ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemSpacing.y;
-	const float mult_height = std::max(60.f, (ImGui::GetContentRegionAvail().y - line_height) * k_mult_plot_share);
-
-	const TransparentPlotStyleScope plot_style;
+	const float mult_height = upper_plot_height(k_mult_plot_share);
 	if (ImPlot::BeginAlignedPlots("##death_plots"))
 	{
 		draw_mult_plot(view, x_hi, mult_height);
-
-		ImGui::TextColored(col_energy, "energy");
-		ImGui::SameLine();
-		ImGui::TextColored(col_integrity, "integrity");
-		ImGui::SameLine();
-		ImGui::TextDisabled("(solid = recorded while selected)");
-
-		draw_vitals_plot(view, visible, x_hi);
+		draw_legend({ { "energy", col_energy },{ "integrity", col_integrity } }, "(solid = recorded while selected)");
+		draw_vitals_plot(view, m_death_history_, x_hi);
 		ImPlot::EndAlignedPlots();
 	}
-
-	ImGui::EndChild();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -316,6 +300,6 @@ void OrganismTab::record_death_history(const OrganismTracker& tracker)
 		return;
 
 	const Cell& cell = tracker.cells[idx];
-	const float integrity_frac = cell.max_integrity > 0.f ? std::clamp(cell.get_integrity() / cell.max_integrity, 0.f, 1.f) : 0.f;
-	m_death_history_.record(cell.id_, { static_cast<float>(cell.internal_clock_), cell.energy_fraction(), integrity_frac });
+	const float integrity_fraction = cell.max_integrity > 0.f ? std::clamp(cell.get_integrity() / cell.max_integrity, 0.f, 1.f) : 0.f;
+	m_death_history_.record(cell.id_, { static_cast<float>(cell.internal_clock_), cell.energy_fraction(), integrity_fraction });
 }

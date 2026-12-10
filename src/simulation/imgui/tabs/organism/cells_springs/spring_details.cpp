@@ -1,98 +1,80 @@
+// Spring (tendon) detail view: left-hand stats and tuning panel, wave panel on the right.
 #include "../organism_tab.h"
 #include <algorithm>
-#include <cstdio>
 
-void OrganismTab::draw_spring_detail(ImGuiContext& ctx, const OrganismTracker& p, const Tendon& s, const int spring_rel)
+using namespace org_ui;
+
+namespace
 {
-    using G = TendonGenome;
-	const float freq = s.genome.get<G::Frequency>();
-	const float amp = s.genome.get<G::Amplitude>();
-	const float shift = s.genome.get<G::VerticalShift>();
-	const float offset = s.genome.get<G::Offset>();
+	using G = TendonGenome;
 
-    const float spring_const = s.genome.get<G::SpringConst>();
-    const float damping = s.genome.get<G::Damping>();
+	void draw_spring_state(const Tendon& s)
+	{
+		float ratio_min, ratio_max;
+		wave_range(s.genome.get<G::Amplitude>(), s.genome.get<G::VerticalShift>(), 0.f, 1.f, ratio_min, ratio_max);
 
-    const Range amp_lim = s.genome.limits<G::Amplitude>();
-    const Range freq_lim = s.genome.limits<G::Frequency>();
-    const Range offset_lim = s.genome.limits<G::Offset>();
-    const Range shift_lim = s.genome.limits<G::VerticalShift>();
-    const Range spring_lim = s.genome.limits<G::SpringConst>();
-    const Range damp_lim = s.genome.limits<G::Damping>();
+		section("State");
+		row("Age", "%u ticks", s.internal_clock_);
+		row("Length", "%.1f (rest %.1f)", s.current_length, s.rest_length);
+		row("Stretch", "%+.2f", s.current_length - s.rest_length);
+		row("Rest range", "%.1f - %.1f", ratio_min * s.maximum_extension, ratio_max * s.maximum_extension);
+		row("Mutation", "%.4f", s.genome.mean_mutation_strength());
+	}
 
-    const int period = safe_time_period(freq, k_max_wave_buf);
-    float ratio_min, ratio_max;
-    wave_range(amp, shift, 0.f, 1.f, ratio_min, ratio_max);
-    const float break_len = s.spring_break_length_factor * s.maximum_extension;
+	void draw_spring_forces(const Tendon& s)
+	{
+		section("Forces");
+		row("Spring", "%.2f", s.spring_force);
+		row("Damping", "%.2f", s.damping_force);
+		row("Total", "%.2f", s.spring_force + s.damping_force);
+	}
 
-    ImGui::BeginChild("SL_stat", spring_cell_box_size, true);
+	void draw_spring_bars(const Tendon& s)
+	{
+		ImGui::Spacing();
+		stat_bar("Stress", s.stress * 100.f, 100.f, k_col_schedule, 0.f, "%.0f%%");
+		stat_bar("Length", s.current_length, s.spring_break_length_factor * s.maximum_extension, k_col_schedule, 0.f, "%.0f / %.0f");
+	}
 
-    const int ra = relative_cell_index(s.cell_A_id), rb = relative_cell_index(s.cell_B_id);
-    ImGui::TextDisabled("Tendon %d", spring_rel);
-    ImGui::Text("Cell %d -> Cell %d", ra, rb);
+	void draw_spring_tuning(ImGuiContext& ctx, const Tendon& s)
+	{
+		const Range spring_limits = s.genome.limits<G::SpringConst>();
+		const Range damping_limits = s.genome.limits<G::Damping>();
 
-    ImGui::Spacing();
-    ImGui::TextDisabled("Absolute IDs");
-    ImGui::Separator();
-    ImGui::Text("Tendon  %u", static_cast<unsigned>(s.id_));
-    ImGui::Text("Cell A  %u", static_cast<unsigned>(s.cell_A_id));
-    ImGui::Text("Cell B  %u", static_cast<unsigned>(s.cell_B_id));
+		section("Physical");
+		ITab::cmd_slider_float(ctx, CommandSection::CellManagerEvent, "", s.genome.get<G::SpringConst>(),
+			spring_limits.min, spring_limits.max, "Tendon constant = %.3f", CommandType::SetTendonConst);
+		ITab::cmd_slider_float(ctx, CommandSection::CellManagerEvent, "", s.genome.get<G::Damping>(),
+			damping_limits.min, damping_limits.max, "Damping         = %.3f", CommandType::SetDampingConst);
+	}
+}
 
-    ImGui::Spacing();
-    ImGui::TextDisabled("State");
-    ImGui::Separator();
-    ImGui::Text("age: %u", s.internal_clock_);
-    ImGui::Text("Rest L:  %.1f, Real L: %.1f", s.rest_length, s.current_length);
-    ImGui::Text("Stretch:  %.2f", s.current_length - s.rest_length);
-    ImGui::Text("Period        %d frames", period);
-    ImGui::Text("Rest range    %.1f - %.1f", ratio_min * s.maximum_extension, ratio_max * s.maximum_extension);
-    ImGui::Text("Mutation Strength    %.4f", s.genome.mean_mutation_strength());
+void OrganismTab::draw_spring_detail(ImGuiContext& ctx, const Tendon& s, const int spring_rel)
+{
+	ImGui::BeginChild("SL_stat", spring_cell_box_size, true);
 
-    ImGui::Spacing();
-    ImGui::TextDisabled("Forces");
-    ImGui::Text("Tendon Force %.2f", s.spring_force);
-    ImGui::Text("Damping Force %.2f", s.damping_force);
-    ImGui::Text("Total Force %.2f", s.spring_force + s.damping_force);
+	ImGui::TextDisabled("Tendon %d", spring_rel);
+	ImGui::Text("Cell %d -> Cell %d", relative_cell_index(s.cell_A_id), relative_cell_index(s.cell_B_id));
 
-    auto bar_with_label = [](float frac, const char* text)
-        {
-            const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
-            const float label_w = ImGui::CalcTextSize("Length 0000 / 0000").x;
-            ImGui::ProgressBar(std::clamp(frac, 0.f, 1.f), { -(label_w + spacing), 8.f }, "");
-            ImGui::SameLine(0.f, spacing);
-            ImGui::TextUnformatted(text);
-        };
+	section("Absolute ids");
+	row("Tendon", "%u", static_cast<unsigned>(s.id_));
+	row("Cell A", "%u", static_cast<unsigned>(s.cell_A_id));
+	row("Cell B", "%u", static_cast<unsigned>(s.cell_B_id));
 
-    char buf[40];
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, { 0.4f, 0.8f, 1.f, 1.f });
-    snprintf(buf, sizeof buf, "Stress %.0f%%", s.stress * 100.f);
-    bar_with_label(s.stress, buf);
-    snprintf(buf, sizeof buf, "Length %.0f / %.0f", s.current_length, break_len);
-    bar_with_label(s.current_length / break_len, buf);
-    ImGui::PopStyleColor();
+	draw_spring_state(s);
+	draw_spring_forces(s);
+	draw_spring_bars(s);
+	draw_spring_tuning(ctx, s);
 
-    ImGui::Spacing();
-    ImGui::TextDisabled("Physical");
-    ImGui::SetNextItemWidth(-1.f);
-    slider_float_cmd(ctx, "##sk", spring_const,
-        spring_lim.min, spring_lim.max,
-        "Tendon constant = %.3f", CommandSection::CellManagerEvent, CommandType::SetTendonConst);
+	ImGui::EndChild();
+	ImGui::SameLine();
 
-    ImGui::SetNextItemWidth(-1.f);
-    slider_float_cmd(ctx, "##sd", damping,
-        damp_lim.min, damp_lim.max,
-        "Damping         = %.3f", CommandSection::CellManagerEvent, CommandType::SetDampingConst);
-
-    ImGui::EndChild();
-    ImGui::SameLine();
-
-    // The leading minus signs on .min were removed: they made offset/shift sliders degenerate.
-    draw_wave_panel(ctx, "SL_wave",
-        "Extension  amplitude * sin(frequency * t + phase) + shift  [0, 1]",
-        static_cast<double>(s.internal_clock_), s.id_, "Extension",
-        std::clamp(s.extension_ratio, 0.f, 1.f), extension_wave_col,
-        { amp,    amp_lim.min,    amp_lim.max,    "Amplitude = %.3f", CommandType::SetTendonAmplitude },
-        { freq,   freq_lim.min,   freq_lim.max,   "Frequency = %.5f", CommandType::SetTendonFrequency },
-        { offset, offset_lim.min, offset_lim.max, "Phase     = %.3f", CommandType::SetTendonOffset },
-        { shift,  shift_lim.min,  shift_lim.max,  "Shift     = %.3f", CommandType::SetTendonVerticalShift });
+	draw_wave_panel(ctx, "SL_wave",
+		"Extension  amplitude * sin(frequency * t + phase) + shift  [0, 1]",
+		static_cast<double>(s.internal_clock_), s.id_, "Extension",
+		std::clamp(s.extension_ratio, 0.f, 1.f), extension_wave_col,
+		wave_param<G::Amplitude>(s.genome, "Amplitude = %.3f", CommandType::SetTendonAmplitude),
+		wave_param<G::Frequency>(s.genome, "Frequency = %.5f", CommandType::SetTendonFrequency),
+		wave_param<G::Offset>(s.genome, "Phase     = %.3f", CommandType::SetTendonOffset),
+		wave_param<G::VerticalShift>(s.genome, "Shift     = %.3f", CommandType::SetTendonVerticalShift));
 }

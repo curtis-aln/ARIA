@@ -208,6 +208,9 @@ public:
 private: // only functions this class can access
 	// Utility
 
+	bool is_protozoa_selected();
+
+
 	template<typename T>
 	void gather_objects_in_radius(FixedSpan<cell_idx, uint16_t>& indexes, const o_vector<T>& objects, const sf::Vector2f& position, const float radius);
 

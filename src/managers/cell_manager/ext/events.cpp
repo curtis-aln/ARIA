@@ -116,14 +116,21 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 		statistics_.min_speed = cmd.float_val;
 		break;
 
-	case CommandType::SetRadius:
-		//    if (selected_protozoa)
-		//        selected_protozoa->get_cells()[cmd.cell_spring_idx].radius = cmd.float_val;
+	case CommandType::SetMass:
+		if (is_protozoa_selected())
+		{
+			Cell* cell = all_cells_.at(protozoa_tracker_.original_selected_cell_id);
+			Body* body = bodies_->at(cell->body_id_);
+			body->set_mass(cmd.float_val);
+		}
 		break;
 
 	case CommandType::SetAmplitude:
-		//    if (selected_protozoa)
-		//        selected_protozoa->get_cells()[cmd.cell_spring_idx].amplitude = cmd.float_val;
+		if (is_protozoa_selected())
+		{
+			Cell* cell = all_cells_.at(protozoa_tracker_.original_selected_cell_id);
+			// todo
+		}
 		break;
 
 	case CommandType::SetFrequency:
@@ -284,9 +291,14 @@ void CellManager::mutate_selected_protozoa()
 	}
 }
 
+bool CellManager::is_protozoa_selected()
+{
+	return selected_cell_id_ != -1 && protozoa_tracker_.is_active;
+}
+
 void CellManager::inject_selected_protozoa(bool is_energy, float amount)
 {
-	if (selected_cell_id_ == -1 || protozoa_tracker_.is_active == false)
+	if (is_protozoa_selected() == false)
 		return;
 
 	const float per_cell = amount / protozoa_tracker_.cells.size();
