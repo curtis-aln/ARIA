@@ -2,55 +2,50 @@
 #include "stat_row.h"
 #include <imgui.h>
 
-void GraphsTab::draw_stat_panels(const SimSnapshot& snap)
+void GraphsTab::draw_stats_sidebar(const SimSnapshot& snap, const float width, const float height)
 {
-    const float avail_h = ImGui::GetContentRegionAvail().y;
-    const float panel_h = avail_h;
+    const CellManagerStatistics& cells = snap.cell_manager_stats;
+    const WorldStatistics& world = snap.world_stats;
+    const int food_count = snap.food_manager_stats.food_count;
 
-    // ── Population ────────────────────────────────────────────────────────────
-    ImGui::BeginChild("ST_pop", { -1.f, panel_h }, true);
-    ImGui::TextDisabled("Population");
-    ImGui::Separator();
-    const int  p = snap.cell_manager_stats.cell_count;
-    const int  f = snap.food_manager_stats.food_count;
-	const int  m = snap.cell_manager_stats.cell_matter_count;
-	const int  s = snap.cell_manager_stats.tendon_count;
+    const TabPanel panel("Statistics", width, height);
 
-    const bool risk = p <= 10;
-    StatRow::draw("Cells", "%d", p);
-    StatRow::draw("Food", "%d", f);
-    StatRow::draw("Matter", "%d", m);
-    StatRow::draw("Springs", "%d", s);
-    StatRow::draw("Total", "%d", p + f + m + s);
-    StatRow::draw_warn("Ext. risk", risk, "%s", risk ? "YES" : "no");
-    StatRow::draw("Peak ever", "%d", snap.cell_manager_stats.peak_protozoa_ever);
+    // ── Population ────────────────────────────────────────────────────────
+    StatRow::section("Population");
+    const bool extinction_risk = cells.cell_count <= static_cast<int>(k_extinction_threshold);
+    StatRow::draw("Cells", "%d", cells.cell_count);
+    StatRow::draw("Food", "%d", food_count);
+    StatRow::draw("Matter", "%d", cells.cell_matter_count);
+    StatRow::draw("Springs", "%d", cells.tendon_count);
+    StatRow::draw("Total", "%d", cells.cell_count + food_count + cells.cell_matter_count + cells.tendon_count);
+    StatRow::draw_warn("Ext. risk", extinction_risk, "%s", extinction_risk ? "YES" : "no");
+    StatRow::draw("Peak ever", "%d", cells.peak_protozoa_ever);
 
-    // ── Vitals ────────────────────────────────────────────────────────────────
-    ImGui::TextDisabled("Vitals");
-    ImGui::Separator();
-    StatRow::draw("Avg lifetime", "%.1f fr", snap.cell_manager_stats.average_lifetime);
-    StatRow::draw("Longest Lifetime", "%d fr", snap.cell_manager_stats.longest_lived_ever);
-    StatRow::draw("Births /100f", "%.1f", snap.cell_manager_stats.births_per_hundered_frames);
-    StatRow::draw("Deaths /100f", "%.1f", snap.cell_manager_stats.deaths_per_hundered_frames);
-    StatRow::draw("Non-repro. deaths /100f", "%.1f", snap.cell_manager_stats.non_repro_deaths_per_hundered_frames);
-    StatRow::draw("Infant mortality", "%.1f%%", snap.cell_manager_stats.infant_mortality_rate * 100.f);
+    // ── Vitals ────────────────────────────────────────────────────────────
+    StatRow::section("Vitals");
+    StatRow::draw("Avg lifetime", "%.1f fr", cells.average_lifetime);
+    StatRow::draw("Longest lifetime", "%d fr", cells.longest_lived_ever);
+    StatRow::draw("Births /100f", "%.1f", cells.births_per_hundered_frames);
+    StatRow::draw("Deaths /100f", "%.1f", cells.deaths_per_hundered_frames);
+    StatRow::draw("Non-repro. deaths /100f", "%.1f", cells.non_repro_deaths_per_hundered_frames);
+    StatRow::draw("Infant mortality", "%.1f%%", cells.infant_mortality_rate * 100.f);
 
-    // ── Genetics ──────────────────────────────────────────────────────────────
-    ImGui::TextDisabled("Genetics");
-    ImGui::Separator();
-    StatRow::draw("Avg generation", "%.2f", snap.cell_manager_stats.average_generation);
-    StatRow::draw("Highest gen ever", "%d", snap.cell_manager_stats.highest_generation_ever);
-    StatRow::draw("Most offspring", "%d", snap.cell_manager_stats.most_offspring_ever);
-    StatRow::draw("Frames / gen", "%.0f", snap.world_stats.frames_per_generation);
-    StatRow::draw("Avg mut strength", "%.4f", snap.cell_manager_stats.average_mutation_strength);
+    // ── Genetics ──────────────────────────────────────────────────────────
+    StatRow::section("Genetics");
+    StatRow::draw("Avg generation", "%.2f", cells.average_generation);
+    StatRow::draw("Highest gen ever", "%u", cells.highest_generation_ever);
+    StatRow::draw("Most offspring", "%d", cells.most_offspring_ever);
+    if (world.frames_per_generation < 0.f)   // negative = not measured yet
+        StatRow::draw("Frames / gen", "%s", "n/a");
+    else
+        StatRow::draw("Frames / gen", "%.0f", world.frames_per_generation);
+    StatRow::draw("Avg mut strength", "%.4f", cells.average_mutation_strength);
 
-    // ── Morphology ────────────────────────────────────────────────────────────
-    ImGui::TextDisabled("Morphology");
-    ImGui::Separator();
-    StatRow::draw("Avg cells", "%.2f", snap.cell_manager_stats.average_cells_per_protozoa);
-    StatRow::draw("Avg springs", "%.2f", snap.cell_manager_stats.average_tendon_count);
-    StatRow::draw("Avg offspring", "%.2f", snap.cell_manager_stats.average_offspring_count);
-    StatRow::draw("Avg energy", "%.1f", snap.cell_manager_stats.average_energy);
-    StatRow::draw("Energy ratio", "%.3f", snap.cell_manager_stats.energy_efficiency);
-    ImGui::EndChild();
+    // ── Morphology ────────────────────────────────────────────────────────
+    StatRow::section("Morphology");
+    StatRow::draw("Avg cells", "%.2f", cells.average_cells_per_protozoa);
+    StatRow::draw("Avg springs", "%.2f", cells.average_tendon_count);
+    StatRow::draw("Avg offspring", "%.2f", cells.average_offspring_count);
+    StatRow::draw("Avg energy", "%.1f", cells.average_energy);
+    StatRow::draw("Energy ratio", "%.3f", cells.energy_efficiency);
 }

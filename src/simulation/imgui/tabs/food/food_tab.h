@@ -9,5 +9,8 @@ public:
     void        draw(const SimSnapshot& snap, ImGuiContext& ctx)   override;
 
 private:
-
+    void draw_spawning(const SimSnapshot& snap, ImGuiContext& ctx, float w, float h);
+    void draw_growth(const SimSnapshot& snap, ImGuiContext& ctx, float w, float h);
+    void draw_motion(const SimSnapshot& snap, ImGuiContext& ctx, float w, float h);
+    void draw_pheromones(const SimSnapshot& snap, ImGuiContext& ctx, float w, float h);
 };

@@ -8,16 +8,18 @@ public:
     const char* label() const override { return "Graphs"; }
     void        draw(const SimSnapshot& snap, ImGuiContext& ctx)   override;
 
-    void draw_stat_panels(const SimSnapshot& snap);
-
 private:
     // ── Shared toolbar state ──────────────────────────────────────────────
-    
     static constexpr float k_scroll_window_min = 900.f;      // ~15s @ 60fps
-    static constexpr float k_scroll_window_max = 1000000.f; 
-    float m_scroll_window_ = 40000.f;                        
+    static constexpr float k_scroll_window_max = 1000000.f;
+    float m_scroll_window_ = 40000.f;
     bool  m_recording_ = false;
     float m_record_start_ = 0.f;
+
+    static constexpr float k_window_slider_w = 400.f;
+    static constexpr float k_toolbar_gap = 16.f;
+    static constexpr const char* k_export_path = "population_export.csv";
+    bool m_export_failed_ = false;
 
     static constexpr float k_left_panel_frac = 0.04f; // fraction of available width
     static constexpr float k_left_panel_min = 260.f;
@@ -75,7 +77,10 @@ private:
     bool m_refit_misc_ = false;
 
     // ── Private draw helpers ──────────────────────────────────────────────
+    void draw_stats_sidebar(const SimSnapshot& snapshot, float width, float height);
     void draw_shared_toolbar(const SimSnapshot& snapshot);
+    void draw_record_button(float live_frame);
+    void draw_export_button(const PopulationHistory& history);
     void draw_population_tab(const SimSnapshot& snapshot);
     void draw_event_markers(const SimSnapshot& snapshot, float x_min, float x_max, float y_top);
     void draw_record_region(float x_max, float y_top);

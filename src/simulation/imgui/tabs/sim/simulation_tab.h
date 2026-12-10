@@ -19,22 +19,18 @@ private:
     float       m_speed_ = 1.f;
 
 
-    int   m_mouse_mode_ = -1; 
-    bool  m_cells_       = true;
-    bool  m_food_        = false;
-    bool  m_remove_cells_    = true;
-    bool  m_remove_food_     = false;
-	bool  m_show_influence_radius_ = false;
-
-    int m_mouse_intensity_ = 1;
-    float m_mouse_radius_    = 100.f;
+    int   m_mouse_mode_ = -1;
+    bool  m_cells_ = true;
+    bool  m_food_ = false;
+    bool  m_remove_cells_ = true;
+    bool  m_remove_food_ = false;
+    bool  m_show_influence_radius_ = false;
 
     float m_spring_breaking_force_ = SpringSettings::spring_break_force;
     float m_spring_breaking_length_ = SpringSettings::spring_break_length_factor;
     float m_spring_work_const_ = SpringSettings::spring_work_const;
 
     int   m_camera_lock_ = 0;
-    float m_zoom_slider_ = 1.f;
     float m_camera_friction_ = 0.98f;
     float m_ui_scale_ = 100.f;
 

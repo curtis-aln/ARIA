@@ -1,7 +1,12 @@
 #pragma once
 #include "../../context/sim_snapshot.h"
 #include "../../context/sim_command.h"
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <optional>
+#include <type_traits>
+#include <imgui.h>
 #include <simulation/imgui/misc/popup_warning.h>
 
 // Horizontal progress bar with a colour override and an overlay string.
@@ -46,13 +51,70 @@ static ImVec4 fraction_color(const float f)
     : ImVec4{ 1.f, 2.f * f,     0.2f, 1.f };
 }
 
+// Same as colored_bar; kept so existing callers still compile.
 static void colored_progress(const float fraction, const ImVec4 color,
     const char* label, const ImVec2 size = { -1.f, 10.f })
 {
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
-    ImGui::ProgressBar(fraction, size, label);
-    ImGui::PopStyleColor();
+    colored_bar(fraction, color, label, size);
 }
+
+// ── Shared panel layout ───────────────────────────────────────────────────────
+
+constexpr float kTabLabelFraction = 0.40f;   // share of a panel's width given to row labels
+constexpr int   kTabHoldFrames = 8;       // frames to keep showing a just-edited value (see ITab::held_or)
+
+// Window-relative x where sliders start in the current panel. Set by TabPanel, read by ITab::row_label.
+inline float g_tab_slider_x = 0.f;
+
+// Width of one of `columns` equal panels laid out side by side with SameLine().
+inline float tab_column_width(const int columns)
+{
+    const float total = ImGui::GetContentRegionAvail().x;
+    const float sp = ImGui::GetStyle().ItemSpacing.x;
+    return (total - sp * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+}
+
+// A titled, bordered child panel. Ends itself when it goes out of scope.
+// Optional right-aligned readout on the title line. Titles must be unique within a tab (used as the ImGui id).
+struct TabPanel
+{
+    TabPanel(const char* title, const float w, const float h,
+        const char* right_text = nullptr, const ImVec4& right_color = { 1.f, 1.f, 1.f, 1.f },
+        const bool header_separator = true)
+    {
+        ImGui::BeginChild(title, { w, h }, true);
+
+        const float x0 = ImGui::GetCursorPosX();
+        const float avail = ImGui::GetContentRegionAvail().x;
+        g_tab_slider_x = x0 + avail * kTabLabelFraction;
+
+        ImGui::TextDisabled("%s", title);
+        if (right_text)
+        {
+            const float tw = ImGui::CalcTextSize(right_text).x;
+            ImGui::SameLine();
+            ImGui::SetCursorPosX(x0 + avail - tw);
+            ImGui::TextColored(right_color, "%s", right_text);
+        }
+        if (header_separator)
+            ImGui::Separator();
+    }
+
+    ~TabPanel() { ImGui::EndChild(); }
+
+    TabPanel(const TabPanel&) = delete;
+    TabPanel& operator=(const TabPanel&) = delete;
+};
+
+// Indents for the lifetime of the object.
+struct ScopedIndent
+{
+    ScopedIndent() { ImGui::Indent(); }
+    ~ScopedIndent() { ImGui::Unindent(); }
+
+    ScopedIndent(const ScopedIndent&) = delete;
+    ScopedIndent& operator=(const ScopedIndent&) = delete;
+};
 
 struct ITab
 {
@@ -66,35 +128,67 @@ struct ITab
     // Overload resolution picks the right one from the type of `field`
     // (e.g. &WorldToggles::paused vs &FoodToggles::food_mitosis), so call
     // sites don't need to know or care which one they're hitting.
+    // Each returns the checkbox's current value, so sub-options can be shown with
+    //     const bool on = toggle(...);  tip("...");  if (on) { ... }
+    // tip() after toggle() covers the checkbox and its [shortcut] label.
 
-    void toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool WorldToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool WorldToggles::* field, const char* shortcut = nullptr)
     {
-        if (auto updated = checkbox_toggle(snap.world_toggles, label, field, shortcut))
+        const auto updated = checkbox_toggle(snap.world_toggles, label, field, shortcut);
+        if (updated)
             ctx.push({ .section = CommandSection::WorldEvent, .type = CommandType::SetWorldToggles, .world_toggles = *updated });
+        return toggled_value(updated, snap.world_toggles, field);
     }
 
-    void toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool CellManagerToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool CellManagerToggles::* field, const char* shortcut = nullptr)
     {
-        if (auto updated = checkbox_toggle(snap.cell_toggles, label, field, shortcut))
+        const auto updated = checkbox_toggle(snap.cell_toggles, label, field, shortcut);
+        if (updated)
             ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellToggles, .cell_toggles = *updated });
+        return toggled_value(updated, snap.cell_toggles, field);
     }
 
-    void toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool FoodToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool FoodToggles::* field, const char* shortcut = nullptr)
     {
-        if (auto updated = checkbox_toggle(snap.food_toggles, label, field, shortcut))
+        const auto updated = checkbox_toggle(snap.food_toggles, label, field, shortcut);
+        if (updated)
             ctx.push({ .section = CommandSection::FoodManagerEvent, .type = CommandType::SetFoodToggles, .food_toggles = *updated });
+        return toggled_value(updated, snap.food_toggles, field);
     }
 
-    void toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool SimulationToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool SimulationToggles::* field, const char* shortcut = nullptr)
     {
-        if (auto updated = checkbox_toggle(snap.sim_toggles, label, field, shortcut))
+        const auto updated = checkbox_toggle(snap.sim_toggles, label, field, shortcut);
+        if (updated)
             ctx.push({ .section = CommandSection::SimulationEvent, .type = CommandType::SetSimToggles, .sim_toggles = *updated });
+        return toggled_value(updated, snap.sim_toggles, field);
     }
 
-    // Wrapped tooltip for the last item drawn
+    // Food checkbox that edits ctx.food_toggles (the UI-side copy) so it responds instantly, then
+    // pushes the whole struct. Use this instead of toggle() where the snapshot lags behind the click.
+    static bool toggle_local(ImGuiContext& ctx, const char* label, bool FoodToggles::* field,
+        const char* tip_text = nullptr)
+    {
+        const auto updated = checkbox_toggle(ctx.food_toggles, label, field, nullptr);
+        tip(tip_text);
+        if (updated)
+        {
+            ctx.food_toggles = *updated;
+            ctx.push({ .section = CommandSection::FoodManagerEvent, .type = CommandType::SetFoodToggles, .food_toggles = ctx.food_toggles });
+        }
+        return ctx.food_toggles.*field;
+    }
+
+    // Sends ctx.world_toggles to the sim. Edit the field(s) on ctx.world_toggles first.
+    static void push_world_toggles(ImGuiContext& ctx)
+    {
+        ctx.push({ .section = CommandSection::WorldEvent, .type = CommandType::SetWorldToggles, .world_toggles = ctx.world_toggles });
+    }
+
+    // Wrapped tooltip for the last item drawn. Hidden while the item is being dragged.
     static void tip(const char* text)
     {
-        if (!ImGui::IsItemHovered())
+        if (!text || !ImGui::IsItemHovered() || ImGui::IsItemActive())
             return;
         ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.f);
@@ -103,7 +197,119 @@ struct ITab
         ImGui::EndTooltip();
     }
 
-    // Slider that mirrors a value from the sim and pushes `type` only when the user moves it
+    // ── Command sliders ─────────────────────────────────────────────────────
+    // Never write the setting directly: they show `live` and push a command when the user edits.
+    // The sim thread applies commands a little after they're pushed, so for a few frames after an
+    // edit the slider keeps showing the value the user chose instead of flickering back (held_or).
+    //
+    // `label` non-empty -> a row label on the left and the slider fills the rest of the row (aligned
+    //                      at the panel's label column, see TabPanel).
+    // `label` empty     -> a full-width slider; put the text in `fmt` ("Min Speed %.4f").
+    // lo / hi / fmt are in DISPLAY units. `scale` converts live -> display (e.g. 100 for percent);
+    // the command carries the unscaled value. Each slider uses its CommandType as its id, so use
+    // one slider per CommandType in a panel.
+
+    static bool cmd_slider_float(ImGuiContext& ctx, const CommandSection section, const char* label,
+        const float live, const float lo, float hi, const char* fmt, const CommandType type,
+        const char* tip_text = nullptr, const ImGuiSliderFlags flags = 0, const float scale = 1.f)
+    {
+        hi = std::max(hi, lo);
+
+        ImGui::PushID(static_cast<int>(type));
+        if (label && *label)
+            row_label(label, tip_text);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+
+        float v = held_or(live * scale);
+        const bool changed = ImGui::SliderFloat("##v", &v, lo, hi, fmt, flags | ImGuiSliderFlags_AlwaysClamp);
+
+        if (changed)
+        {
+            hold(v);
+            SimCommand cmd;
+            cmd.section = section;
+            cmd.type = type;
+            cmd.float_val = v / scale;
+            ctx.push(cmd);
+        }
+        else if (ImGui::IsItemActive())
+            hold(v);
+
+        tip(tip_text);
+        ImGui::PopID();
+        return changed;
+    }
+
+    static bool cmd_slider_int(ImGuiContext& ctx, const CommandSection section, const char* label,
+        const int live, const int lo, int hi, const char* fmt, const CommandType type,
+        const char* tip_text = nullptr, const ImGuiSliderFlags flags = 0)
+    {
+        hi = std::max(hi, lo);
+
+        ImGui::PushID(static_cast<int>(type));
+        if (label && *label)
+            row_label(label, tip_text);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+
+        int v = held_or(live);
+        const bool changed = ImGui::SliderInt("##v", &v, lo, hi, fmt, flags | ImGuiSliderFlags_AlwaysClamp);
+
+        if (changed)
+        {
+            hold(v);
+            SimCommand cmd;
+            cmd.section = section;
+            cmd.type = type;
+            cmd.int_val = v;
+            ctx.push(cmd);
+        }
+        else if (ImGui::IsItemActive())
+            hold(v);
+
+        tip(tip_text);
+        ImGui::PopID();
+        return changed;
+    }
+
+    // Label on the left, then positions the cursor so the next widget fills the rest of the row.
+    static void row_label(const char* text, const char* tip_text)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(text);
+        tip(tip_text);
+        ImGui::SameLine(g_tab_slider_x);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+    }
+
+    // Value to display for the item being drawn: `live`, unless the user edited it in the last few
+    // frames. Must be called inside the item's PushID scope.
+    template <typename T>
+    static T held_or(const T live)
+    {
+        ImGuiStorage* store = ImGui::GetStateStorage();
+        if (ImGui::GetFrameCount() > store->GetInt(ImGui::GetID("hold_until"), 0))
+            return live;
+
+        if constexpr (std::is_floating_point_v<T>)
+            return store->GetFloat(ImGui::GetID("hold_value"), live);
+        else
+            return static_cast<T>(store->GetInt(ImGui::GetID("hold_value"), static_cast<int>(live)));
+    }
+
+    template <typename T>
+    static void hold(const T value)
+    {
+        ImGuiStorage* store = ImGui::GetStateStorage();
+        store->SetInt(ImGui::GetID("hold_until"), ImGui::GetFrameCount() + kTabHoldFrames);
+
+        if constexpr (std::is_floating_point_v<T>)
+            store->SetFloat(ImGui::GetID("hold_value"), value);
+        else
+            store->SetInt(ImGui::GetID("hold_value"), static_cast<int>(value));
+    }
+
+    // Slider that mirrors a value from the sim and pushes `type` only when the user moves it.
+    // Older API; cmd_slider_float does the same plus holding the edited value.
     bool synced_slider(ImGuiContext& ctx, const char* id, float& value, const float synced,
         const float lo, const float hi, const char* fmt,
         const CommandSection section, const CommandType type, const char* tooltip,
@@ -194,20 +400,23 @@ struct ITab
     };
 
 private:
-    // Shared checkbox+shortcut logic for all four toggle() overloads.
+    // Shared checkbox+shortcut logic for the toggle() overloads.
     // Returns the updated struct only if the checkbox was actually clicked,
     // so callers can tell "no change" apart from "changed to false".
+    // The checkbox and its [shortcut] are grouped so tip() covers both.
     template <typename ToggleT>
-    std::optional<ToggleT> checkbox_toggle(const ToggleT& current, const char* label, bool ToggleT::* field, const char* shortcut)
+    static std::optional<ToggleT> checkbox_toggle(const ToggleT& current, const char* label, bool ToggleT::* field, const char* shortcut)
     {
         bool val = current.*field;
-        const bool changed = ImGui::Checkbox(label, &val);
 
+        ImGui::BeginGroup();
+        const bool changed = ImGui::Checkbox(label, &val);
         if (shortcut)
         {
             ImGui::SameLine();
             ImGui::TextDisabled("[%s]", shortcut);
         }
+        ImGui::EndGroup();
 
         if (!changed)
             return std::nullopt;
@@ -215,5 +424,12 @@ private:
         ToggleT updated = current;
         updated.*field = val;
         return updated;
+    }
+
+    // The checkbox's value after this frame: the new one if it was clicked, else the current one.
+    template <typename ToggleT>
+    static bool toggled_value(const std::optional<ToggleT>& updated, const ToggleT& current, bool ToggleT::* field)
+    {
+        return updated ? (*updated).*field : current.*field;
     }
 };

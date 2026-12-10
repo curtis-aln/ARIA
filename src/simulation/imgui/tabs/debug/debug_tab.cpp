@@ -7,205 +7,159 @@
 #include <simulation/context/state.h>
 #include <world/world_settings.h>
 
-#include "../../../settings/settings.h" 
+#include "../../../settings/settings.h"
 #include "../../../../Utils/Graphics/post_fx.h"
 
-#include <cstdint>
-#include <SFML/Graphics/Color.hpp>
+namespace
+{
+	constexpr auto kSection = CommandSection::CellManagerEvent;
+}
 
 void DebugTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 {
-	const float total = ImGui::GetContentRegionAvail().x;
-	const float sp = ImGui::GetStyle().ItemSpacing.x;
-	const float cw = (total - sp * 2.f) / 3.f;
+	const float cw = tab_column_width(4);
 	const float ch = -1.f;
 
-	// ── Playback ──────────────────────────────────────────────────────────────
-	ImGui::BeginChild("Reproduction", { cw, ch }, true);
+	draw_damage_panel(snap, ctx, cw, ch);     ImGui::SameLine();
+	draw_energy_panel(snap, ctx, cw, ch);     ImGui::SameLine();
+	draw_cognition_panel(snap, ctx, cw, ch);  ImGui::SameLine();
+	draw_background_panel(cw, ch);
+}
 
-	ImGui::TextDisabled("Rendering");
-	ImGui::Separator();
-
-	ImGui::EndChild();
-
-	ImGui::BeginChild("Reproduction", { cw, ch }, true);
-
-	ImGui::SetNextItemWidth(-1.f);
-
-	// Min speed
-	bool use_min_speed = ctx.cell_toggles.min_speed_tax;
-	toggle(snap, ctx, "min speed tax", &CellManagerToggles::min_speed_tax);
-
-	if (use_min_speed)
-	{
-		ImGui::Indent();
-		float min_speed = snap.cell_manager_stats.min_speed; // sync with sim state
-		if (ImGui::SliderFloat("##min_speed", &min_speed, 0.f, 10.f, "Min Speed %.4f"))
-		{
-			SimCommand cmd{ .section = CommandSection::CellManagerEvent, .type = CommandType::SetMinSpeed, .float_val = min_speed };
-			ctx.push(cmd);
-		}
-		
-		float m_delta_min_speed_ = CellManagerSettings::delta_min_speed;
-		float micro = m_delta_min_speed_ * 1e6f;
-		ImGui::SetNextItemWidth(-1.f);
-		if (ImGui::SliderFloat("##delta_min_speed", &micro, 0.f, 100.f, "Delta Min Speed %.1f e-6"))
-		{
-			m_delta_min_speed_ = micro * 1e-6f;
-			SimCommand cmd{ .section = CommandSection::CellManagerEvent, .type = CommandType::SetDeltaMinSpeed, .float_val = m_delta_min_speed_ };
-			ctx.push(cmd);
-		}
-		ImGui::Unindent();
-	}
-
-	ImGui::Spacing();
-	ImGui::Separator();
-	toggle(snap, ctx, "Impulse Damage", &CellManagerToggles::collision_integrity_damage_);
-	if (ctx.cell_toggles.collision_integrity_damage_)
-	{
-		ImGui::Indent();
-		float thresh = CellManagerSettings::impulse_damage_thresh;
-		if (ImGui::SliderFloat("##impulse_damage_thresh", &thresh, 0.f, 100.f, "threshold %.2f"))
-			ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetImpulseDamageThreshold, .float_val = thresh });
-		float damage = CellManagerSettings::impulse_damage_multiplier;
-		if (ImGui::SliderFloat("##impulse_damage_multiplier", &damage, 0.f, 0.02f, "multiplier %.4f"))
-			ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetImpulseDamageMultiplier, .float_val = damage });
-		float max = CellManagerSettings::max_single_hit_integrity_fraction;
-		if (ImGui::SliderFloat("##max_single_hit_integrity_fraction", &max, 0.f, 1.f, "max single hit integrity fraction %.2f"))
-			ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetMaxImpulseDamage, .float_val = max });
-		ImGui::Unindent();
-	}
-
+// ── Damage & death ────────────────────────────────────────────────────────────
+void DebugTab::draw_damage_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+{
+	TabPanel panel("Damage & Death", w, h);
 	const auto& cms = snap.cell_manager_stats;
-	constexpr auto sec = CommandSection::CellManagerEvent;
 
-	bool stress_integrity_damage = ctx.cell_toggles.tendon_stress_integrity_damage;
-	toggle(snap, ctx, "spring stress integrity damage", &CellManagerToggles::tendon_stress_integrity_damage);
-	if (stress_integrity_damage)
+	ImGui::SeparatorText("Speed");
+	const bool min_speed_tax = toggle(snap, ctx, "min speed tax", &CellManagerToggles::min_speed_tax);
+	tip("Cells moving slower than the minimum speed are taxed.");
+	if (min_speed_tax)
 	{
-		ImGui::Indent();
-		float damage_thresh = SpringSettings::spring_damage_threshold;
-		synced_slider(ctx, "##Damage Threshold", damage_thresh, cms.tendon_damage_threshold,
-			0.f, 1000.f, "Damage Threshold %.2f", sec, CommandType::SetTendonDamageThreshold,
-			"Tension above which a spring starts to take damage.");
-		ImGui::Unindent();
-	}
-	
-	bool too_long_breakage = ctx.cell_toggles.tendon_too_long_breakage;
-	toggle(snap, ctx, "spring too long breakage", &CellManagerToggles::tendon_too_long_breakage);
-	if (too_long_breakage)
-	{
-		ImGui::Indent();
-		float break_thresh = SpringSettings::spring_break_length_factor;
-		synced_slider(ctx, "##breaking Length ratio", break_thresh, cms.tendon_breaking_length,
-			0.f, 2.f, "breaking Length %.2f", sec, CommandType::SetTendonBreakingLength,
-			"How far a spring can stretch, relative to its rest length, before it snaps.");
-		ImGui::Unindent();
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", cms.min_speed, 0.f, 10.f, "Min Speed %.4f",
+			CommandType::SetMinSpeed, "Speed below which a cell is taxed.");
+		cmd_slider_float(ctx, kSection, "", CellManagerSettings::delta_min_speed, 0.f, 100.f, "Delta Min Speed %.1f e-6",
+			CommandType::SetDeltaMinSpeed, "How much the minimum speed changes per update (shown in millionths).",
+			0, 1e6f);
 	}
 
-
-	bool too_much_force_breakage = ctx.cell_toggles.tendon_too_much_force_breakage;
-	toggle(snap, ctx, "spring too much force breakage", &CellManagerToggles::tendon_too_much_force_breakage);
-	if (too_much_force_breakage)
+	ImGui::SeparatorText("Collisions");
+	const bool impulse_damage = toggle(snap, ctx, "impulse damage", &CellManagerToggles::collision_integrity_damage_);
+	tip("Hard collisions damage a cell's integrity.");
+	if (impulse_damage)
 	{
-		ImGui::Indent();
-		float break_force = SpringSettings::spring_break_force;
-		synced_slider(ctx, "##breaking Force", break_force, cms.tendon_breaking_force,
-			0.f, 1000.f, "breaking Force %.2f", sec, CommandType::SetTendonBreakingForce,
-			"How much force a spring can withstand before it snaps.");
-		ImGui::Unindent();
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", CellManagerSettings::impulse_damage_thresh, 0.f, 100.f, "threshold %.2f",
+			CommandType::SetImpulseDamageThreshold, "Collisions with an impulse below this do no damage.");
+		cmd_slider_float(ctx, kSection, "", CellManagerSettings::impulse_damage_multiplier, 0.f, 0.02f, "multiplier %.4f",
+			CommandType::SetImpulseDamageMultiplier, "Integrity lost per unit of impulse above the threshold.");
+		cmd_slider_float(ctx, kSection, "", CellManagerSettings::max_single_hit_integrity_fraction, 0.f, 1.f, "max single hit %.2f",
+			CommandType::SetMaxImpulseDamage, "Most integrity a single collision can remove, as a fraction of full integrity.");
 	}
 
+	ImGui::SeparatorText("Springs");
+	const bool stress_damage = toggle(snap, ctx, "spring stress damage", &CellManagerToggles::tendon_stress_integrity_damage);
+	tip("Springs under heavy tension damage the cell's integrity.");
+	if (stress_damage)
+	{
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", cms.tendon_damage_threshold, 0.f, 1000.f, "Damage Threshold %.2f",
+			CommandType::SetTendonDamageThreshold, "Tension above which a spring starts to take damage.");
+	}
+
+	const bool too_long = toggle(snap, ctx, "spring too long breakage", &CellManagerToggles::tendon_too_long_breakage);
+	tip("Springs snap when stretched too far.");
+	if (too_long)
+	{
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", cms.tendon_breaking_length, 0.f, 2.f, "breaking Length %.2f",
+			CommandType::SetTendonBreakingLength, "How far a spring can stretch, relative to its rest length, before it snaps.");
+	}
+
+	const bool too_much_force = toggle(snap, ctx, "spring too much force breakage", &CellManagerToggles::tendon_too_much_force_breakage);
+	tip("Springs snap when the force on them is too high.");
+	if (too_much_force)
+	{
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", cms.tendon_breaking_force, 0.f, 1000.f, "breaking Force %.2f",
+			CommandType::SetTendonBreakingForce, "How much force a spring can withstand before it snaps.");
+	}
+
+	ImGui::SeparatorText("Age");
 	toggle(snap, ctx, "old age death", &CellManagerToggles::old_age_death);
-	if (ctx.cell_toggles.old_age_death)
-	{
-		//ImGui::Indent();
-		//float max_age = CellManagerSettings::max_time_to_live;
-		//if (ImGui::SliderFloat("##max_time_to_live", &max_age, 0.f, 30000.f, "max age %.0f"))
-		//	ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterLifetime, .int_val = static_cast<int>(max_age) });
-		//ImGui::Unindent();
-	}
+	tip("Cells die once they reach their maximum age.");
+	// Max age slider, not wired up yet:
+	//   cmd_slider_int(ctx, kSection, "", CellManagerSettings::max_time_to_live, 0, 30000, "max age %d",
+	//       CommandType::<SetMaxAge>, "Age at which a cell dies of old age.");
+}
 
-	ImGui::Spacing();
-	ImGui::TextDisabled("Energy Tax");
+// ── Energy & population ───────────────────────────────────────────────────────
+void DebugTab::draw_energy_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+{
+	TabPanel panel("Energy & Population", w, h);
+
+	ImGui::SeparatorText("Energy Tax");
 	toggle(snap, ctx, "work done energy", &CellManagerToggles::work_done_energy);
-
+	tip("Cells spend energy for the work their springs do.");
 	toggle(snap, ctx, "friction energy loss", &CellManagerToggles::friction_energy_loss);
+	tip("Cells lose energy to friction as they move.");
 
+	ImGui::SeparatorText("Cell Matter");
 	draw_cell_matter_settings(snap, ctx);
 
-	ImGui::Spacing();
-	toggle(snap, ctx, "easy reproduction", &CellManagerToggles::easy_reproduction);
-	if (ctx.cell_toggles.easy_reproduction)
+	ImGui::SeparatorText("Population");
+	const bool easy_repro = toggle(snap, ctx, "easy reproduction", &CellManagerToggles::easy_reproduction);
+	tip("Relaxes the conditions for natural births, which helps populations recover.");
+	if (easy_repro)
 	{
-		ImGui::Indent();
-		float thresh = CellManagerSettings::easy_natural_birth_ratio;
-		if (ImGui::SliderFloat("##easy_natural_birth_ratio", &thresh, 0.f, 1.f, "threshold %.2f"))
-			ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetEasyNaturalBirthRatio, .float_val = thresh });
-		ImGui::Unindent();
+		ScopedIndent indent;
+		cmd_slider_float(ctx, kSection, "", CellManagerSettings::easy_natural_birth_ratio, 0.f, 1.f, "threshold %.2f",
+			CommandType::SetEasyNaturalBirthRatio, "Birth threshold used by easy reproduction. Lower values make births easier.");
 	}
 
-	ImGui::Spacing();
 	toggle(snap, ctx, "prune cells", &CellManagerToggles::prune_cells);
+	tip("Remove cells that are no longer useful, such as damaged or stray ones.");
+}
 
-	ImGui::Separator();
+// ── Cognition ─────────────────────────────────────────────────────────────────
+void DebugTab::draw_cognition_panel([[maybe_unused]] const SimSnapshot& snap, [[maybe_unused]] ImGuiContext& ctx,
+	const float w, const float h)
+{
+	TabPanel panel("Cognition", w, h);
 
-	ImGui::EndChild();
-	ImGui::SameLine();
+	// Cognition settings go here. Same helpers as the other panels:
+	//   const bool on = toggle(snap, ctx, "label", &CellManagerToggles::field);  tip("...");
+	//   cmd_slider_float(ctx, kSection, "", live, lo, hi, "name %.2f", CommandType::SetX, "tooltip");
+	ImGui::TextDisabled("No cognition settings yet.");
+}
 
-	ImGui::BeginChild("Background", { cw, ch }, true);
-
-	ImGui::TextDisabled("Background");
-	ImGui::Separator();
-
-
+// ── Background / post fx ──────────────────────────────────────────────────────
+void DebugTab::draw_background_panel(const float w, const float h)
+{
+	TabPanel panel("Background", w, h);
 	draw_post_fx_ui();
-
-	ImGui::EndChild();
 }
 
 void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, ImGuiContext& ctx)
 {
-	// Shows a tooltip for the item drawn just before it
-	const auto tooltip = [](const char* text)
-		{
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", text);
-		};
-
-	toggle(snap, ctx, "cell matter", &CellManagerToggles::enable_cell_matter);
-	tooltip("When a cell dies it leaves cell matter behind: a drifting remnant that other cells can feed on.");
+	const bool enabled = toggle(snap, ctx, "cell matter", &CellManagerToggles::enable_cell_matter);
+	tip("When a cell dies it leaves cell matter behind: a drifting remnant that other cells can feed on.");
 
 	// Outside the if, so leftover matter can still be cleared after the feature is turned off
 	if (ImGui::Button("Clear cell matter", { -1.f, 0.f }))
-		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::ClearCellMatter });
-	tooltip("Removes all cell matter currently in the world.");
+		ctx.push({ .section = kSection, .type = CommandType::ClearCellMatter });
+	tip("Removes all cell matter currently in the world.");
 
-	if (!ctx.cell_toggles.enable_cell_matter)
+	if (!enabled)
 		return;
 
-	ImGui::Indent();
-
-	// Lifetime of cell matter, in ticks
-	int lifetime = CellMatterSettings::max_time_to_live;
-	ImGui::SetNextItemWidth(-1.f);
-	if (ImGui::SliderInt("##cell_matter_lifetime", &lifetime, 0, 120000, "lifetime %d"))
-		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterLifetime, .int_val = lifetime });
-	tooltip("How many ticks a piece of cell matter lasts before it decays away.");
-
-	// Drag coefficient
-	float drag_coeff = CellMatterSettings::drag_coefficient;
-	ImGui::SetNextItemWidth(-1.f);
-	if (ImGui::SliderFloat("##cell_matter_drag_coefficient", &drag_coeff, 0.f, 1.f, "drag coefficient %.2f"))
-		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterDragCoefficient, .float_val = drag_coeff });
-	tooltip("How strongly the world slows cell matter down. 0 = it glides freely, 1 = it stops almost immediately.");
-
-	// Spawn chance
-	float spawn_chance = CellMatterSettings::spawn_chance;
-	ImGui::SetNextItemWidth(-1.f);
-	if (ImGui::SliderFloat("##cell_matter_spawn_chance", &spawn_chance, 0.f, 1.f, "spawn chance %.2f"))
-		ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellMatterSpawnChance, .float_val = spawn_chance });
-	tooltip("Chance that a dying cell leaves cell matter behind. 0 = never, 1 = always.");
-
-	ImGui::Unindent();
+	ScopedIndent indent;
+	cmd_slider_int(ctx, kSection, "", CellMatterSettings::max_time_to_live, 0, 120000, "lifetime %d",
+		CommandType::SetCellMatterLifetime, "How many ticks a piece of cell matter lasts before it decays away.");
+	cmd_slider_float(ctx, kSection, "", CellMatterSettings::drag_coefficient, 0.f, 1.f, "drag coefficient %.2f",
+		CommandType::SetCellMatterDragCoefficient, "How strongly the world slows cell matter down. 0 = it glides freely, 1 = it stops almost immediately.");
+	cmd_slider_float(ctx, kSection, "", CellMatterSettings::spawn_chance, 0.f, 1.f, "spawn chance %.2f",
+		CommandType::SetCellMatterSpawnChance, "Chance that a dying cell leaves cell matter behind. 0 = never, 1 = always.");
 }
