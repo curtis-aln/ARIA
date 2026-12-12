@@ -4,8 +4,13 @@
 #include "imgui/tabs/graphs/population_history.h"
 #include "settings/settings.h"
 
+
 #include "../Utils/custom_clock.h"
 #include "../Utils/UI/Camera.hpp"
+
+#include "context/latest_value.h"
+#include "context/thread_role.h"
+#include <exception>
 
 #include <implot.h>
 
@@ -50,8 +55,6 @@ class Simulation : SimulationSettings
 	sf::Vector2i m_windowed_pos_{};
 
 	// Handshake so the sim thread isn't touching the window while it's recreated
-	std::atomic<bool> m_window_swap_{ false };
-	std::atomic<bool> m_sim_parked_{ false };
 
 
 	sf::VideoMode   videoMode = full_screen ? sf::VideoMode::getDesktopMode() : getAdjustedVideoMode();
@@ -86,6 +89,14 @@ class Simulation : SimulationSettings
 	std::atomic<bool> running{ true };
 
 
+	LatestValue<InputState> m_input_;
+	InputState m_last_input_{};              // render-owned copy of the last published input
+	SimulationStatistics render_state_{};    // render-owned; sim_state_ is now sim-owned
+	std::vector<SimCommand> m_render_commands_;
+	std::exception_ptr m_sim_error_;
+	int m_prev_selected_id_ = -1;
+
+
 public:
 	Simulation();
 	void set_icon();
@@ -106,13 +117,11 @@ public:
 private:
 	void init_imGUI();
 	void update_one_frame();
-	void camera_follow_selected_protozoa();
 	void handle_imGUI(const SimSnapshot& snapshot, float dt);
 	void extinction_popup();
 	void render();
 	void manage_rendering_frame_rate();
 	void manage_updating_frame_rate();
-	void fill_snapshot(SimSnapshot& snapshot);
 	void resolve_modifications();
 
 	// window management
@@ -122,13 +131,18 @@ private:
 
 	// events
 	void handle_events();
-	bool try_select_protozoa(const sf::Vector2f& cam_pos);
-	void handle_left_click(const sf::Vector2f& cam_pos);
 	void handle_left_release();
-	void handle_right_release();
-	void handle_pause_toggle();
 	void handle_keyboard_events(const sf::Keyboard::Key& event_key_code);
-	void dispatch_event(const sf::Event& event, const sf::Vector2f& cam_pos);
 
 	void handle_simulation_event(SimCommand& cmd);
+
+
+	void fill_snapshot(SimSnapshot& snapshot, const InputState& input);
+	void camera_follow(const SimSnapshot& snap, float dt);
+	void update_tab_selection(const SimSnapshot& snap);
+	void publish_input();
+	void push_command(SimCommand cmd);
+	void handle_render_command(const SimCommand& cmd);
+	void handle_left_click(const sf::Vector2f& world_pos);
+	void dispatch_event(const sf::Event& event);
 };

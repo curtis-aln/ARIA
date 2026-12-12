@@ -117,7 +117,7 @@ namespace
 	}
 
 	// The four wave genes as a 2x2 grid of command sliders.
-	void draw_wave_sliders(ImGuiContext& ctx, const int target_idx, const WaveParam(&params)[4])
+	void draw_wave_sliders(UiContext& ctx, const int target_idx, const WaveParam(&params)[4])
 	{
 		const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
 		for (int i = 0; i < 4; ++i)
@@ -131,7 +131,7 @@ namespace
 }
 
 // `actual_value` is NaN when the real value is not available (see no_actual_value). `idx` identifies the cell or tendon the sliders edit.
-void OrganismTab::draw_wave_panel(ImGuiContext& ctx, const char* child_id, const char* description,
+void OrganismTab::draw_wave_panel(UiContext& ctx, const char* child_id, const char* description,
 	const double now, const int idx, const char* value_label, const float actual_value, const ImVec4 col,
 	const WaveParam& amplitude, const WaveParam& frequency,
 	const WaveParam& offset, const WaveParam& vertical_shift)

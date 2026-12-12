@@ -225,7 +225,7 @@ namespace genes_ui
 // ─────────────────────────────────────────────────────────────────────────────
 //  Top-level draw
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_genes_tab(ImGuiContext& ctx, const OrganismTracker& protozoa)
+void OrganismTab::draw_genes_tab(UiContext& ctx, const OrganismTracker& protozoa)
 {
 	using namespace genes_ui;
 

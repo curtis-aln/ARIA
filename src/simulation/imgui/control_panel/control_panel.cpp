@@ -7,7 +7,6 @@
 #include "../tabs/organism/organism_tab.h"
 #include "../tabs/sim/simulation_tab.h"
 #include <algorithm>
-#include <cstring>
 #include <imgui.h>
 
 #include "../misc/imgui_settings.h"
@@ -53,9 +52,9 @@ void ControlPanel::close_popout()
 	m_popout_.close();
 }
 
-void ControlPanel::select_tab(const char* label)
+void ControlPanel::select_tab(const TabId id)
 {
-	m_pending_tab_label_ = label;
+	m_pending_tab_ = static_cast<int>(id);
 	m_collapsed_ = false;
 	m_visible_ = true;
 	if (m_popout_.is_open())
@@ -120,7 +119,7 @@ void ControlPanel::draw_header()
 // ─────────────────────────────────────────────────────────────────────────────
 //  Tabs (identical in both modes)
 // ─────────────────────────────────────────────────────────────────────────────
-void ControlPanel::draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx)
+void ControlPanel::draw_tabs(const SimSnapshot& snap, UiContext& ctx)
 {
 	// Child panels are drawn on top of the window background, so their own alpha has to follow the opacity slider too.
 	// (The pop-out window has no slider, so it keeps the theme's value.)
@@ -133,11 +132,10 @@ void ControlPanel::draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx)
 
 	if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_DrawSelectedOverline))
 	{
-		for (auto& tab : m_tabs_)
+		for (int i = 0; i < static_cast<int>(m_tabs_.size()); ++i)
 		{
-			ImGuiTabItemFlags tab_flags = 0;
-			if (m_pending_tab_label_ && std::strcmp(tab->label(), m_pending_tab_label_) == 0)
-				tab_flags |= ImGuiTabItemFlags_SetSelected;
+			auto& tab = m_tabs_[i];
+			const ImGuiTabItemFlags tab_flags = (i == m_pending_tab_) ? ImGuiTabItemFlags_SetSelected : 0;
 
 			if (ImGui::BeginTabItem(tab->label(), nullptr, tab_flags))
 			{
@@ -150,14 +148,14 @@ void ControlPanel::draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx)
 		ImGui::EndTabBar();
 	}
 
-	m_pending_tab_label_ = nullptr; // one-shot: consume the request
+	m_pending_tab_ = -1;
 	ImGui::PopStyleColor();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Docked — the original in-window panel
 // ─────────────────────────────────────────────────────────────────────────────
-void ControlPanel::draw_docked(const SimSnapshot& snap, ImGuiContext& ctx)
+void ControlPanel::draw_docked(const SimSnapshot& snap, UiContext& ctx)
 {
 	const ImVec2 disp = ImGui::GetIO().DisplaySize;
 	const float PANEL_W = (4.f / 5.f) * disp.x;
@@ -192,7 +190,7 @@ void ControlPanel::draw_docked(const SimSnapshot& snap, ImGuiContext& ctx)
 // ─────────────────────────────────────────────────────────────────────────────
 //  Popped out — the panel lives in a second OS window with its own ImGui context
 // ─────────────────────────────────────────────────────────────────────────────
-void ControlPanel::draw_popped_out(const SimSnapshot& snap, ImGuiContext& ctx)
+void ControlPanel::draw_popped_out(const SimSnapshot& snap, UiContext& ctx)
 {
 	if (!m_popout_.is_open())
 	{
@@ -251,7 +249,7 @@ void ControlPanel::draw_popped_out(const SimSnapshot& snap, ImGuiContext& ctx)
 // ─────────────────────────────────────────────────────────────────────────────
 //  Draw
 // ─────────────────────────────────────────────────────────────────────────────
-void ControlPanel::draw(const SimSnapshot& snap, ImGuiContext& ctx, float dt)
+void ControlPanel::draw(const SimSnapshot& snap, UiContext& ctx, float dt)
 {
 	if (ImGui::IsKeyPressed(ImGuiKey_F1, false))
 		m_visible_ = !m_visible_;

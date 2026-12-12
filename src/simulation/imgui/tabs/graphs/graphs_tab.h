@@ -6,7 +6,7 @@ class GraphsTab : public ITab
 {
 public:
     const char* label() const override { return "Graphs"; }
-    void        draw(const SimSnapshot& snap, ImGuiContext& ctx)   override;
+    void        draw(const SimSnapshot& snap, UiContext& ctx)   override;
 
 private:
     // ── Shared toolbar state ──────────────────────────────────────────────

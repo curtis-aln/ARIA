@@ -6,7 +6,7 @@
 //  On-demand integrity checks with a scrollable pass/fail log.
 // ═════════════════════════════════════════════════════════════════════════════
 
-void OVecDebugTab::draw_integrity_tab(const SimSnapshot& snap, ImGuiContext& ctx)
+void OVecDebugTab::draw_integrity_tab(const SimSnapshot& snap, UiContext& ctx)
 {
     // ── Control row ───────────────────────────────────────────────────────────
     const bool run_all = ImGui::Button("Run All Checks");

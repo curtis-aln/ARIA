@@ -29,7 +29,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body& body)
+void OrganismTab::draw_cell_detail(UiContext& ctx, const Cell& c, const Body& body)
 {
 	const CellDetailTab open_tab = draw_cell_detail_stats(ctx, c, body);
 	ImGui::SameLine();
@@ -42,7 +42,7 @@ void OrganismTab::draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body&
 	}
 }
 
-CellDetailTab OrganismTab::draw_cell_detail_stats(ImGuiContext& ctx, const Cell& c, const Body& body)
+CellDetailTab OrganismTab::draw_cell_detail_stats(UiContext& ctx, const Cell& c, const Body& body)
 {
 	CellDetailTab open_tab = CellDetailTab::Cell;
 
@@ -79,7 +79,7 @@ CellDetailTab OrganismTab::draw_cell_detail_stats(ImGuiContext& ctx, const Cell&
 	return open_tab;
 }
 
-void OrganismTab::draw_cell_friction_panel(ImGuiContext& ctx, const Cell& c)
+void OrganismTab::draw_cell_friction_panel(UiContext& ctx, const Cell& c)
 {
 	using G = CellGenome;
 	draw_wave_panel(ctx, "CL_wave",
@@ -125,7 +125,7 @@ void OrganismTab::draw_cell_detail_cell_tab(const Cell& c)
 }
 
 // ── "Body" sub-tab: spatial / physical ──────────────────────────────────────
-void OrganismTab::draw_cell_detail_body_tab(ImGuiContext& ctx, const Cell& c, const Body& body)
+void OrganismTab::draw_cell_detail_body_tab(UiContext& ctx, const Cell& c, const Body& body)
 {
 	const sf::Vector2f pos = body.get_pos();
 

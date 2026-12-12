@@ -53,7 +53,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_cells_springs_tab(ImGuiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_cells_springs_tab(UiContext& ctx, const OrganismTracker& organism)
 {
 	const int cell_count = organism.cell_count;
 	const int spring_count = static_cast<int>(organism.tendon_count);

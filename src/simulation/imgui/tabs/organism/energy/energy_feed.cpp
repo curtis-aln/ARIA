@@ -84,7 +84,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Feed card: mode toggle, amount + presets, "after inject" preview
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_feed(ImGuiContext& ctx, const EnergyStats& stats, const OrganismTracker& tracker)
+void OrganismTab::draw_energy_feed(UiContext& ctx, const EnergyStats& stats, const OrganismTracker& tracker)
 {
 	if (begin_card("EN_feed", k_en_feed_w))
 	{

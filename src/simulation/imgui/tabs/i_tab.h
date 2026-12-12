@@ -135,7 +135,7 @@ struct ITab
     virtual const char* label() const = 0;
     // snap is READ-ONLY display data
     // toggles is a mutable COPY you can write into freely
-    virtual void draw(const SimSnapshot& snap, ImGuiContext& ctx) = 0;
+    virtual void draw(const SimSnapshot& snap, UiContext& ctx) = 0;
 
     // ── Toggle checkboxes, one overload per toggle struct ──────────────────
     // Overload resolution picks the right one from the type of `field`
@@ -145,58 +145,50 @@ struct ITab
     //     const bool on = toggle(...);  tip("...");  if (on) { ... }
     // tip() after toggle() covers the checkbox and its [shortcut] label.
 
-    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool WorldToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, UiContext& ctx, const char* label, bool WorldToggles::* field, const char* shortcut = nullptr)
     {
         const auto updated = checkbox_toggle(snap.world_toggles, label, field, shortcut);
         if (updated)
-            ctx.push({ .section = CommandSection::WorldEvent, .type = CommandType::SetWorldToggles, .world_toggles = *updated });
+            push_toggle(ctx, CommandSection::WorldEvent, CommandType::SetWorldToggle, field, (*updated).*field);
         return toggled_value(updated, snap.world_toggles, field);
     }
 
-    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool CellManagerToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, UiContext& ctx, const char* label, bool CellManagerToggles::* field, const char* shortcut = nullptr)
     {
         const auto updated = checkbox_toggle(snap.cell_toggles, label, field, shortcut);
         if (updated)
-            ctx.push({ .section = CommandSection::CellManagerEvent, .type = CommandType::SetCellToggles, .cell_toggles = *updated });
+            push_toggle(ctx, CommandSection::CellManagerEvent, CommandType::SetCellToggle, field, (*updated).*field);
         return toggled_value(updated, snap.cell_toggles, field);
     }
 
-    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool FoodToggles::* field, const char* shortcut = nullptr)
+    bool toggle(const SimSnapshot& snap, UiContext& ctx, const char* label, bool FoodToggles::* field, const char* shortcut = nullptr)
     {
         const auto updated = checkbox_toggle(snap.food_toggles, label, field, shortcut);
         if (updated)
-            ctx.push({ .section = CommandSection::FoodManagerEvent, .type = CommandType::SetFoodToggles, .food_toggles = *updated });
+            push_toggle(ctx, CommandSection::FoodManagerEvent, CommandType::SetFoodToggle, field, (*updated).*field);
         return toggled_value(updated, snap.food_toggles, field);
     }
 
-    bool toggle(const SimSnapshot& snap, ImGuiContext& ctx, const char* label, bool SimulationToggles::* field, const char* shortcut = nullptr)
+    // render-owned: edit the live copy, handle_imGUI writes it back to toggles_
+    bool toggle(const SimSnapshot&, UiContext& ctx, const char* label, bool SimulationToggles::* field, const char* shortcut = nullptr)
     {
-        const auto updated = checkbox_toggle(snap.sim_toggles, label, field, shortcut);
-        if (updated)
-            ctx.push({ .section = CommandSection::SimulationEvent, .type = CommandType::SetSimToggles, .sim_toggles = *updated });
-        return toggled_value(updated, snap.sim_toggles, field);
+        if (const auto updated = checkbox_toggle(ctx.sim_toggles, label, field, shortcut))
+            ctx.sim_toggles = *updated;
+        return ctx.sim_toggles.*field;
     }
 
-    // Food checkbox that edits ctx.food_toggles (the UI-side copy) so it responds instantly, then
-    // pushes the whole struct. Use this instead of toggle() where the snapshot lags behind the click.
-    static bool toggle_local(ImGuiContext& ctx, const char* label, bool FoodToggles::* field,
-        const char* tip_text = nullptr)
+    static bool toggle_local(UiContext& ctx, const char* label, bool FoodToggles::* field, const char* tip_text = nullptr)
     {
         const auto updated = checkbox_toggle(ctx.food_toggles, label, field, nullptr);
         tip(tip_text);
         if (updated)
-        {
-            ctx.food_toggles = *updated;
-            ctx.push({ .section = CommandSection::FoodManagerEvent, .type = CommandType::SetFoodToggles, .food_toggles = ctx.food_toggles });
-        }
+            ctx.food_toggles = *updated;   // handle_imGUI diffs the copy against the snapshot and pushes per field
         return ctx.food_toggles.*field;
     }
 
-    // Sends ctx.world_toggles to the sim. Edit the field(s) on ctx.world_toggles first.
-    static void push_world_toggles(ImGuiContext& ctx)
-    {
-        ctx.push({ .section = CommandSection::WorldEvent, .type = CommandType::SetWorldToggles, .world_toggles = ctx.world_toggles });
-    }
+    // Kept so callers compile: edits to ctx.world_toggles are diffed and pushed in handle_imGUI.
+    static void push_world_toggles(UiContext&) {}
+
 
     // Wrapped tooltip for the last item drawn. Hidden while the item is being dragged.
     static void tip(const char* text)
@@ -222,7 +214,7 @@ struct ITab
     // the command carries the unscaled value. Each slider uses its CommandType as its id, so use
     // one slider per CommandType in a panel.
 
-    static bool cmd_slider_float(ImGuiContext& ctx, const CommandSection section, const char* label,
+    static bool cmd_slider_float(UiContext& ctx, const CommandSection section, const char* label,
         const float live, const float lo, const float hi, const char* fmt, const CommandType type,
         const char* tip_text = nullptr, const ImGuiSliderFlags flags = 0, const float scale = 1.f)
     {
@@ -237,7 +229,7 @@ struct ITab
     }
 
     // Button that pushes a command with no payload when clicked. Full width unless `size` says otherwise.
-    static bool command_button(ImGuiContext& ctx, const CommandSection section, const CommandType type,
+    static bool command_button(UiContext& ctx, const CommandSection section, const CommandType type,
         const char* label, const ImVec2& size = { -1.f, 0.f })
     {
         const bool clicked = ImGui::Button(label, size);
@@ -247,7 +239,7 @@ struct ITab
     }
 
     // Slider for a command the caller has already filled in (section, type, targets...); only float_val comes from the slider.
-    static bool cmd_slider_float_for(ImGuiContext& ctx, const SimCommand& command, const float live, const float lo, const float hi,
+    static bool cmd_slider_float_for(UiContext& ctx, const SimCommand& command, const float live, const float lo, const float hi,
         const char* fmt, const float width = -FLT_MIN)
     {
         ImGui::PushID(static_cast<int>(command.type));
@@ -258,7 +250,7 @@ struct ITab
 
     // Unlabelled slider for one parameter of one particular cell or tendon: the command carries
     // `target_idx` (SimCommand::cell_tendon_idx). `width` lets several sit side by side on a row.
-    static bool cmd_slider_float_at(ImGuiContext& ctx, const CommandSection section, const int target_idx,
+    static bool cmd_slider_float_at(UiContext& ctx, const CommandSection section, const int target_idx,
         const float live, const float lo, const float hi, const char* fmt, const CommandType type,
         const float width = -FLT_MIN)
     {
@@ -267,7 +259,7 @@ struct ITab
         return cmd_slider_float_for(ctx, cmd, live, lo, hi, fmt, width);
     }
 
-    static bool cmd_slider_int(ImGuiContext& ctx, const CommandSection section, const char* label,
+    static bool cmd_slider_int(UiContext& ctx, const CommandSection section, const char* label,
         const int live, const int lo, int hi, const char* fmt, const CommandType type,
         const char* tip_text = nullptr, const ImGuiSliderFlags flags = 0)
     {
@@ -340,7 +332,7 @@ struct ITab
     // and on click pushes a SimCommand carrying option_value in the given SimCommand field.
     // ValueT must match the type of `field` (int, float, bool, or a scoped enum stored as int).
     template <typename ValueT>
-    static bool mode_button(ImGuiContext& ctx, CommandSection section, CommandType type,
+    static bool mode_button(UiContext& ctx, CommandSection section, CommandType type,
         ValueT SimCommand::* field, const char* label,
         ValueT current_value, ValueT option_value,
         const ImVec4& active_color, const ImVec2& size = { 0.f, 0.f })
@@ -378,7 +370,7 @@ struct ITab
     };
 
     template <typename ValueT, size_t N>
-    static void mode_button_row(ImGuiContext& ctx, CommandSection section, CommandType type,
+    static void mode_button_row(UiContext& ctx, CommandSection section, CommandType type,
         ValueT SimCommand::* field, const ModeOption<ValueT>(&options)[N],
         ValueT current_value, const ImVec4& active_color, float height = 0.f)
     {
@@ -397,7 +389,7 @@ struct ITab
 
 private:
     // Slider body shared by the float command sliders; call inside the caller's PushID scope.
-    static bool float_slider_core(ImGuiContext& ctx, SimCommand cmd, const float live, const float lo, float hi,
+    static bool float_slider_core(UiContext& ctx, SimCommand cmd, const float live, const float lo, float hi,
         const char* fmt, const ImGuiSliderFlags flags, const float scale, const float width)
     {
         hi = std::max(hi, lo);
@@ -447,5 +439,23 @@ private:
     static bool toggled_value(const std::optional<ToggleT>& updated, const ToggleT& current, bool ToggleT::* field)
     {
         return updated ? (*updated).*field : current.*field;
+    }
+
+    // A toggle struct is all bools, so a field's byte offset is its index (matches set_toggle_byte)
+    template <class T>
+    static int toggle_index(bool T::* field)
+    {
+        static const T probe{};
+        return static_cast<int>(reinterpret_cast<const unsigned char*>(&(probe.*field))
+            - reinterpret_cast<const unsigned char*>(&probe));
+    }
+
+    template <class T>
+    static void push_toggle(UiContext& ctx, CommandSection s, CommandType type, bool T::* field, bool value)
+    {
+        SimCommand cmd{ .section = s, .type = type };
+        cmd.int_val = toggle_index(field);
+        cmd.bool_val = value;
+        ctx.push(cmd);
     }
 };

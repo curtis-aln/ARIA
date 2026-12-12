@@ -8,6 +8,10 @@
 #include <vector>
 
 
+// Order must match the push_back order in ControlPanel::ControlPanel()
+enum class TabId : int { Simulation, Graphs, Organism, Grid, OVecDebug, Debug, Food };
+
+
 class ControlPanel
 {
 public:
@@ -24,10 +28,10 @@ public:
 	// Use it to load the same fonts as the main window (then call ImGui::SFML::UpdateFontTexture()).
 	void set_popout_init(std::function<void()> fn);
 
-	void draw(const SimSnapshot& snap, ImGuiContext& ctx, float dt);
+	void draw(const SimSnapshot& snap, UiContext& ctx, float dt);
 
 	// Request that a specific tab become active on the next draw() call.
-	void select_tab(const char* label);
+	void select_tab(TabId id);
 
 	// Move the panel into its own OS window / snap it back into the main window.
 	void set_popped_out(bool popped_out) { m_popped_out_ = popped_out; }
@@ -38,13 +42,13 @@ public:
 	void close_popout();
 
 private:
-	void draw_docked(const SimSnapshot& snap, ImGuiContext& ctx);
-	void draw_popped_out(const SimSnapshot& snap, ImGuiContext& ctx);
+	void draw_docked(const SimSnapshot& snap, UiContext& ctx);
+	void draw_popped_out(const SimSnapshot& snap, UiContext& ctx);
 	void draw_header();                                              // title + minimize / pop out / dock / hide
-	void draw_tabs(const SimSnapshot& snap, ImGuiContext& ctx);      // tab bar + active tab (same in both modes)
+	void draw_tabs(const SimSnapshot& snap, UiContext& ctx);      // tab bar + active tab (same in both modes)
 
 	std::vector<std::unique_ptr<ITab>> m_tabs_;
-	const char* m_pending_tab_label_ = nullptr;
+	int m_pending_tab_ = -1;
 
 	bool m_collapsed_ = false;
 	bool m_visible_ = true;

@@ -36,7 +36,7 @@ namespace
 		stat_bar("Length", s.current_length, s.spring_break_length_factor * s.maximum_extension, k_col_schedule, 0.f, "%.0f / %.0f");
 	}
 
-	void draw_spring_tuning(ImGuiContext& ctx, const Tendon& s)
+	void draw_spring_tuning(UiContext& ctx, const Tendon& s)
 	{
 		const Range spring_limits = s.genome.limits<G::SpringConst>();
 		const Range damping_limits = s.genome.limits<G::Damping>();
@@ -49,7 +49,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_spring_detail(ImGuiContext& ctx, const Tendon& s, const int spring_rel)
+void OrganismTab::draw_spring_detail(UiContext& ctx, const Tendon& s, const int spring_rel)
 {
 	ImGui::BeginChild("SL_stat", spring_cell_box_size, true);
 

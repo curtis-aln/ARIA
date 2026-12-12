@@ -15,7 +15,7 @@ namespace
 	constexpr auto kSection = CommandSection::CellManagerEvent;
 }
 
-void DebugTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
+void DebugTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
 	const float cw = tab_column_width(4);
 	const float ch = -1.f;
@@ -27,7 +27,7 @@ void DebugTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 }
 
 // ── Damage & death ────────────────────────────────────────────────────────────
-void DebugTab::draw_damage_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void DebugTab::draw_damage_panel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Damage & Death", w, h);
 	const auto& cms = snap.cell_manager_stats;
@@ -96,7 +96,7 @@ void DebugTab::draw_damage_panel(const SimSnapshot& snap, ImGuiContext& ctx, con
 }
 
 // ── Energy & population ───────────────────────────────────────────────────────
-void DebugTab::draw_energy_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void DebugTab::draw_energy_panel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Energy & Population", w, h);
 
@@ -124,7 +124,7 @@ void DebugTab::draw_energy_panel(const SimSnapshot& snap, ImGuiContext& ctx, con
 }
 
 // ── Cognition ─────────────────────────────────────────────────────────────────
-void DebugTab::draw_cognition_panel([[maybe_unused]] const SimSnapshot& snap, [[maybe_unused]] ImGuiContext& ctx,
+void DebugTab::draw_cognition_panel([[maybe_unused]] const SimSnapshot& snap, [[maybe_unused]] UiContext& ctx,
 	const float w, const float h)
 {
 	TabPanel panel("Cognition", w, h);
@@ -142,7 +142,7 @@ void DebugTab::draw_background_panel(const float w, const float h)
 	draw_post_fx_ui();
 }
 
-void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, ImGuiContext& ctx)
+void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, UiContext& ctx)
 {
 	const bool enabled = toggle(snap, ctx, "cell matter", &CellManagerToggles::enable_cell_matter);
 	tip("When a cell dies it leaves cell matter behind: a drifting remnant that other cells can feed on.");

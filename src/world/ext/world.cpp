@@ -47,6 +47,8 @@ void World::reset_world()
 	world_toggles = WorldToggles{};
 
 	m_history_.reset();
+
+	tick_count_ = 0;
 }
 
 bool World::handle_mouse_click(const sf::Vector2f mouse_position)
@@ -140,9 +142,9 @@ void World::handle_right_click(WorldBorder& spawn_area)
 }
 
 
-void World::fill_snapshot(SimSnapshot& snapshot)
+void World::fill_snapshot(SimSnapshot& snapshot, const InputState& input)
 {
-	sf::FloatRect visible_bounds = calulcate_visible_range();
+	sf::FloatRect visible_bounds = input.visible_world;
 	snapshot.render.clear_render_data();
 
 	if (!cell_manager_.toggles_.show_only_newborns && world_toggles.render_food)
@@ -222,14 +224,21 @@ int World::check_mouse_press(const OrganismTracker& protozoa, const sf::Vector2f
 
 void World::handle_world_event(SimCommand& cmd)
 {
+	ARIA_ASSERT_ROLE(Sim);
+	
 	switch (cmd.type)
 	{
-	case CommandType::SetWorldToggles:
-		world_toggles = cmd.world_toggles;
+	case CommandType::SetWorldToggle:
+		set_toggle_byte(world_toggles, cmd.int_val, cmd.bool_val);
 		break;
 
 	case CommandType::ResetSimulation:
 		reset_world();
+		break;
+
+	case CommandType::SelectAtPoint:
+		if (!cell_manager_.find_cell_at_point(cmd.position, true))
+			cell_manager_.deselect_cell();
 		break;
 
 	case CommandType::SetWorldRadius:
@@ -238,6 +247,24 @@ void World::handle_world_event(SimCommand& cmd)
 		//world_rect_bounds_ = { { 0.f, 0.f },{ bounds_radius * 2.f, bounds_radius * 2.f } };
 		world_renderer_.world_border_renderer_.setRadius(bounds_radius);
 		world_renderer_.world_border_renderer_.setPosition({max_bounds_radius - bounds_radius, max_bounds_radius - bounds_radius});
+		break;
+
+	case CommandType::DeselectCell:
+		cell_manager_.deselect_cell();
+		break;
+
+	case CommandType::TogglePause:
+		world_toggles.paused = !world_toggles.paused;
+		if (!world_toggles.paused) world_toggles.m_tick_frame_time = false;
+		break;
+
+	case CommandType::StepOnce:
+		world_toggles.m_tick_frame_time = true;
+		world_toggles.paused = true;
+		break;
+
+	case CommandType::KeyShortcut:
+		keyboardEvents(static_cast<sf::Keyboard::Key>(cmd.int_val));
 		break;
 
 	case CommandType::SetInfluenceRadius:

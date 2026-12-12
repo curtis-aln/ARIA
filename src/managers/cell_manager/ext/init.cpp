@@ -82,10 +82,7 @@ void CellManager::reset_cell_manager()
 	all_cell_matter_.clear();
 
 
-	for (Tendon* tendon : all_tendons_)
-	{
-		all_tendons_.remove(tendon->id_);
-	}
+	all_tendons_.clear();
 
 	create_new_protozoa(CellManagerSettings::initial_protozoa, world_bounds_);
 }

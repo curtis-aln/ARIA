@@ -6,7 +6,7 @@
 //  A quick at-a-glance health summary for all four vectors on one screen.
 // ═════════════════════════════════════════════════════════════════════════════
 
-void OVecDebugTab::draw_overview_tab(const SimSnapshot& snap, ImGuiContext& ctx)
+void OVecDebugTab::draw_overview_tab(const SimSnapshot& snap, UiContext& ctx)
 {
     // ── Per-vector summary cards ──────────────────────────────────────────────
     section("Live Status");

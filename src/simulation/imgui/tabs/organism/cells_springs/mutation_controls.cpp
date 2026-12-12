@@ -13,7 +13,7 @@ namespace
 	constexpr ImVec4 k_danger_color = { 0.55f, 0.08f, 0.08f, 1.f };
 	constexpr float  k_mode_button_h = 20.f;
 
-	void draw_mutation_section(ImGuiContext& ctx, float& strength)
+	void draw_mutation_section(UiContext& ctx, float& strength)
 	{
 		section("Mutation");
 		ImGui::SetNextItemWidth(-1.f);
@@ -28,7 +28,7 @@ namespace
 	}
 
 	// Add / remove buttons in two columns, then the choice of whether they act on the selection or on everything.
-	void draw_structure_section(ImGuiContext& ctx, const int structure_mode)
+	void draw_structure_section(UiContext& ctx, const int structure_mode)
 	{
 		section("Structure");
 
@@ -49,7 +49,7 @@ namespace
 			structure_mode, k_mode_active_color, k_mode_button_h);
 	}
 
-	void draw_organism_actions(ImGuiContext& ctx, const bool immortal_now)
+	void draw_organism_actions(UiContext& ctx, const bool immortal_now)
 	{
 		bool immortal = immortal_now;
 		if (ImGui::Checkbox("Immortal", &immortal))
@@ -71,7 +71,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_mutation_controls(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
 {
 	ImGui::BeginChild("Mutation Controls", { -1.f, -1.f }, true);
 

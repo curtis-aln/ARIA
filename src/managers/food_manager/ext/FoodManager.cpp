@@ -159,8 +159,8 @@ void FoodManager::handle_food_manager_event(SimCommand& cmd)
 {
 	switch (cmd.type)
 	{
-	case CommandType::SetFoodToggles:
-		toggles_ = cmd.food_toggles;
+	case CommandType::SetFoodToggle:
+		set_toggle_byte(toggles_, cmd.int_val, cmd.bool_val);
 		break;
 
 	case CommandType::SetRandomSpawnsPerFrame:

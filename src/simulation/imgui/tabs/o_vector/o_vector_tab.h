@@ -100,7 +100,7 @@ public:
     // ── ITab interface ────────────────────────────────────────────────────────
 
     const char* label() const override { return "O_Vec Debug"; }
-    void        draw(const SimSnapshot& snap, ImGuiContext& ctx) override
+    void        draw(const SimSnapshot& snap, UiContext& ctx) override
     {
         if (!ImGui::BeginTabBar("##ov_debug_tabs"))
             return;
@@ -143,9 +143,9 @@ private:
 
     // ── Sub-tab draw functions ────────────────────────────────────────────────
 
-    void draw_overview_tab(const SimSnapshot& snap, ImGuiContext& ctx);
-    void draw_capacity_tab(const SimSnapshot& snap, ImGuiContext& ctx);
-    void draw_churn_tab(const SimSnapshot& snap, ImGuiContext& ctx);
-    void draw_snapshots_tab(const SimSnapshot& snap, ImGuiContext& ctx);
-    void draw_integrity_tab(const SimSnapshot& snap, ImGuiContext& ctx);
+    void draw_overview_tab(const SimSnapshot& snap, UiContext& ctx);
+    void draw_capacity_tab(const SimSnapshot& snap, UiContext& ctx);
+    void draw_churn_tab(const SimSnapshot& snap, UiContext& ctx);
+    void draw_snapshots_tab(const SimSnapshot& snap, UiContext& ctx);
+    void draw_integrity_tab(const SimSnapshot& snap, UiContext& ctx);
 };

@@ -248,7 +248,7 @@ void OrganismTab::record_energy_history(const SimSnapshot& snapshot)
 //  One row of full-height cards:
 //    Gauges | History (flex) | Budget | Cells (flex) | Feed | Constants (if wide enough)
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_tab(ImGuiContext& ctx, const SimSnapshot& snapshot)
+void OrganismTab::draw_energy_tab(UiContext& ctx, const SimSnapshot& snapshot)
 {
 	const OrganismTracker& tracker = snapshot.protozoa_tracker;
 	if (tracker.cell_count <= 0)

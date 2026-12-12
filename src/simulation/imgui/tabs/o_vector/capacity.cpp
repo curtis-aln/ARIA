@@ -6,7 +6,7 @@
 //  Detailed slot layout, memory, peaks, and resize events per vector.
 // ═════════════════════════════════════════════════════════════════════════════
 
-void OVecDebugTab::draw_capacity_tab(const SimSnapshot& snap, ImGuiContext& ctx)
+void OVecDebugTab::draw_capacity_tab(const SimSnapshot& snap, UiContext& ctx)
 {
     std::vector<OVecDebugImGuiSnapshot> o_vector_snapshots = {
         snap.render.cell_debug_snapshot,

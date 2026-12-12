@@ -14,53 +14,68 @@
 
 // This function is called by the simulation thread to update the world state
 // write_snapshot is written to so the renderer knows what to draw
-void World::update(SimSnapshot& write_snapshot)
+void World::update(SimSnapshot& write_snapshot, const InputState& input)
 {
-	// Sanity Check
-	if (get_entity_count() != bodies_.size())
-		std::cerr << "Warning: Entity count mismatch! bodies_.size() = " << bodies_.size() << ", get_entity_count() = " << get_entity_count() << std::endl;
+	ARIA_ASSERT_ROLE(Sim);
 
-	// pre-update preparations
+	static bool warned = false;   // was printing every update
+	if (!warned && get_entity_count() != static_cast<int>(bodies_.size()))
+	{
+		warned = true;
+		std::cerr << "Warning: entity count mismatch! bodies_=" << bodies_.size()
+			<< " entities=" << get_entity_count() << '\n';
+	}
+
 	world_circular_bounds_.bounds_radius = WorldSettings::bounds_radius;
+	apply_input(input);
 
-
-	// Update function
 	if (should_tick_sim())
 	{
 		update_wall_params();
-		auto& dist = cell_manager_.get_generation_distribution();
+		const auto& dist = cell_manager_.get_generation_distribution();
 		for (int i = 0; i < tick_sim_multiplier; ++i)
 		{
 			tick_sim();
-			push_history(write_snapshot, dist);
+			push_history(dist);
 		}
+		world_toggles.m_tick_frame_time = false;   // was a side effect inside should_tick_sim
 	}
 
-	// selected cell logic
-	drag_selected_cell_logic();
+	drag_selected_cell_logic(input);
 	cell_manager_.update_protozoa_tracker();
-
-	// We always update the position container, otherwise the simulation jitters when paused// We always update the position container, otherwise the simulation jitters when paused
-	fill_snapshot(write_snapshot);
+	fill_snapshot(write_snapshot, input);
 }
 
-void World::push_history(SimSnapshot& write_snapshot, const std::vector<float>& dist)
+void World::apply_input(const InputState& input)
 {
-	auto& cm_stats = write_snapshot.cell_manager_stats; // cell manager statistics
-	auto& fm_stats = write_snapshot.food_manager_stats; // food manager statistics
+	if (input.right_down)
+	{
+		WorldBorder area{ input.world_mouse, statistics_.mouse_radius };
+		handle_right_click(area);          // sets dragging in drag mode
+	}
+	else if (dragging)
+	{
+		dragging = false;
+		cell_manager_.deselect_cell();
+	}
+}
 
+void World::push_history(const std::vector<float>& dist)
+{
+	const CellManagerStatistics& cm = cell_manager_.get_statistics();
+	const FoodManagerStatistics& fm = food_manager_.get_statistics();
 	m_history_.push(
-		cm_stats.cell_count,
-		fm_stats.food_count,
+		cell_manager_.get_cell_count(),      // live counts, not stats the snapshot patches later
+		food_manager_.get_size(),
 		dist,
-		cm_stats.average_mutation_strength,
-		cm_stats.average_offspring_count,
-		cm_stats.average_lifetime,
-		cm_stats.average_cells_per_protozoa,
-		cm_stats.average_tendon_count,
-		cm_stats.average_energy,
-		cm_stats.cell_matter_count,
-		cm_stats.tendon_count);
+		cm.average_mutation_strength,
+		cm.average_offspring_count,
+		cm.average_lifetime,
+		cm.average_cells_per_protozoa,
+		cm.average_tendon_count,
+		cm.average_energy,
+		cell_manager_.get_matter_count(),
+		cell_manager_.get_all_tendons().size());
 }
 
 void World::update_wall_params()
@@ -73,45 +88,31 @@ void World::update_wall_params()
 	m_wall_params_.gravity_k = world_toggles.central_gravity ? kCentralGravityCoeff : 0.f;
 }
 
-bool World::should_tick_sim()
+bool World::should_tick_sim() const
 {
-	/* This takes out some messy code from the main function, it just keeps the tick-by-tick update process working */
-	bool should = world_toggles.m_tick_frame_time || !world_toggles.paused;
-
-	if (world_toggles.m_tick_frame_time) // This code allows up to step frame by frame through the update loop
-		world_toggles.m_tick_frame_time = false;
-
-	return should;
+	return world_toggles.m_tick_frame_time || !world_toggles.paused;
 }
 
-void World::drag_selected_cell_logic()
+void World::drag_selected_cell_logic(const InputState& input)
 {
-	/* Drag the selected cell to the mouse world position */
-	if (!dragging)
-		return;
-
-	sf::Vector2i window_pos = sf::Mouse::getPosition(*m_window_);
-	sf::Vector2f world_pos = m_window_->mapPixelToCoords(window_pos);
-	cell_manager_.drag_selected_cell_to_point(world_pos, cell_drag_strength);
+	if (dragging)
+		cell_manager_.drag_selected_cell_to_point(input.world_mouse, cell_drag_strength);
 }
 
 void World::tick_sim()
 {
-	/* This function runs one update cycle of the simulation, can be stacked */
 	iteration_clock_.tick();
+	statistics_.iterations_ = ++tick_count_;      // always advances, even with stats off
 
-	food_manager_.update(statistics_.iterations_);                              // updating the food in the world
-	cell_manager_.update(statistics_.iterations_);       // updating the cells, springs, and cell matter in the world
-	food_eat_resolver_.resolve(statistics_.iterations_); // updating the interation between cells and food
+	food_manager_.update(tick_count_);
+	cell_manager_.update(tick_count_);
+	food_eat_resolver_.resolve(tick_count_);
+	update_entities();
 
-	update_entities(); // updating the positions of all bodies, and handling collisions between them
-
-	// once the iteration has been completed, we update the statistics for the next frame
 	if (!world_toggles.track_statistics)
 		return;
-
 	update_statistics();
-	cell_manager_.update_100frame_stats(statistics_.iterations_);
+	cell_manager_.update_100frame_stats(tick_count_);
 }
 
 
@@ -166,7 +167,7 @@ void World::update_entities()
 	bound_bodies();
 
 	if (world_toggles.toggle_collisions)
-		collision_resolver_.run(statistics_.iterations_);
+		collision_resolver_.run(tick_count_);
 }
 
 
@@ -260,24 +261,4 @@ void World::debug_sanity_checks()
 			//bodies_.remove(body->id_);
 		}
 	}
-}
-
-sf::FloatRect World::calulcate_visible_range()
-{
-	auto window_size = static_cast<sf::Vector2i>(m_window_->getSize());
-	sf::Vector2f top_left = m_window_->mapPixelToCoords({ 0, 0 });
-	sf::Vector2f bottom_right = m_window_->mapPixelToCoords(sf::Vector2i{ window_size.x, window_size.y });
-
-	sf::FloatRect visible_bounds = {
-		{ top_left.x, top_left.y },
-		{ bottom_right.x - top_left.x, bottom_right.y - top_left.y } };
-
-	// Adjust for cell maximim radius to ensure cells partially in view are included
-	const float max_rad = 150;
-	visible_bounds.position.x -= max_rad;
-	visible_bounds.position.y -= max_rad;
-	visible_bounds.size.x += max_rad * 2.f;
-	visible_bounds.size.y += max_rad * 2.f;
-
-	return visible_bounds;
 }

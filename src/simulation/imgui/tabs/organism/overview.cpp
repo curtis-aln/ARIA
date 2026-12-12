@@ -73,7 +73,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_overview(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_overview(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
 {
 	const float energy_fraction = safe_frac(organism.total_energy, organism.max_energy);
 	const float integrity_fraction = safe_frac(organism.total_integrity, organism.max_integrity);
@@ -88,7 +88,7 @@ void OrganismTab::draw_overview(const SimSnapshot& snap, ImGuiContext& ctx, cons
 	draw_debug_overlays(snap, ctx);
 }
 
-void OrganismTab::draw_debug_overlays(const SimSnapshot& snap, ImGuiContext& ctx)
+void OrganismTab::draw_debug_overlays(const SimSnapshot& snap, UiContext& ctx)
 {
 	ImGui::Spacing();
 	if (!ImGui::CollapsingHeader("Debug overlays", ImGuiTreeNodeFlags_DefaultOpen))

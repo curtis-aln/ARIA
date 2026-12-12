@@ -1,7 +1,7 @@
 #include "grid_tab.h"
 #include <imgui.h>
 
-void GridTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
+void GridTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
     const float total = ImGui::GetContentRegionAvail().x;
     const float sp = ImGui::GetStyle().ItemSpacing.x;

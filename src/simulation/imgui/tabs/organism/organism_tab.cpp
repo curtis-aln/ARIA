@@ -44,7 +44,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Top-level draw
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
+void OrganismTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
 	const OrganismTracker& organism = snap.protozoa_tracker;
 
@@ -71,7 +71,7 @@ void OrganismTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 	sync_selection(ctx, organism);   // after the UI, so clicks in any tab are captured
 }
 
-void OrganismTab::draw_organism_tabs(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
 {
 	ImGui::BeginChild("TAB_panel", { -1.f, -1.f }, false);
 	if (ImGui::BeginTabBar("##org_tabs"))
@@ -124,7 +124,7 @@ void OrganismTab::rebuild_ordering(const OrganismTracker& t)
 	m_sel_spring_idx_ = resolve_selection(m_spring_order_, m_sorted_spring_keys_, m_sel_spring_key_);
 }
 
-void OrganismTab::sync_selection(ImGuiContext& ctx, const OrganismTracker& t)
+void OrganismTab::sync_selection(UiContext& ctx, const OrganismTracker& t)
 {
 	const int spring_count = static_cast<int>(t.tendon_count);
 	if (t.cell_count > 0)
@@ -140,7 +140,7 @@ void OrganismTab::sync_selection(ImGuiContext& ctx, const OrganismTracker& t)
 	push_highlight(ctx, (!m_sel_is_spring_ && t.cell_count > 0) ? m_sel_cell_key_ : k_no_key);
 }
 
-void OrganismTab::push_highlight(ImGuiContext& ctx, const uint32_t key)
+void OrganismTab::push_highlight(UiContext& ctx, const uint32_t key)
 {
 	if (key == m_pushed_highlight_)
 		return;   // only talk to the sim on change

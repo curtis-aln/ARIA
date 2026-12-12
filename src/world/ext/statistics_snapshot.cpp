@@ -9,7 +9,6 @@ void World::update_statistics()
 	WorldStatistics& stats = statistics_;
 
 	// World statistics
-	stats.iterations_++;
 	++stats.frames_since_last_gen_change;
 
 	// Generation tracking - if the average generation has changed, we reset the frames_per_generation counter

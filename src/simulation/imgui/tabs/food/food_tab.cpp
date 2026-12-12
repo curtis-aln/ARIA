@@ -13,7 +13,7 @@ namespace
 	const ImVec4   kWarnColor{ 1.f, 0.45f, 0.3f, 1.f };
 }
 
-void FoodTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
+void FoodTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
 	const float cw = tab_column_width(4);
 	const float ch = -1.f;
@@ -24,7 +24,7 @@ void FoodTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 	draw_pheromones(snap, ctx, cw, ch);
 }
 
-void FoodTab::draw_spawning(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void FoodTab::draw_spawning(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	const int max_food = static_cast<int>(FoodManagerSettings::max_food);
 	const int count = snap.food_manager_stats.food_count;
@@ -64,7 +64,7 @@ void FoodTab::draw_spawning(const SimSnapshot& snap, ImGuiContext& ctx, const fl
 		"Maximum number of food items (log scale).", ImGuiSliderFlags_Logarithmic);
 }
 
-void FoodTab::draw_growth([[maybe_unused]] const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void FoodTab::draw_growth([[maybe_unused]] const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	const float init = FoodSettings::initial_nutrients;
 	const float fin = FoodSettings::final_nutrients;
@@ -118,7 +118,7 @@ void FoodTab::draw_growth([[maybe_unused]] const SimSnapshot& snap, ImGuiContext
 	}
 }
 
-void FoodTab::draw_motion([[maybe_unused]] const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void FoodTab::draw_motion([[maybe_unused]] const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Motion", w, h);
 
@@ -152,7 +152,7 @@ void FoodTab::draw_motion([[maybe_unused]] const SimSnapshot& snap, ImGuiContext
 		0.1f, 4.f, "%.2f", CommandType::SetNutrientToRadius, "Food mass = nutrients x this.");
 }
 
-void FoodTab::draw_pheromones([[maybe_unused]] const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void FoodTab::draw_pheromones([[maybe_unused]] const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Pheromones", w, h);
 

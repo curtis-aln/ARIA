@@ -24,7 +24,7 @@ void GraphsTab::BandCache::refresh(const PopulationHistory& h, const bool need_p
 // ─────────────────────────────────────────────────────────────────────────────
 //  Top-level: stats sidebar on the left, toolbar + tabs on the right
 // ─────────────────────────────────────────────────────────────────────────────
-void GraphsTab::draw(const SimSnapshot& snap, ImGuiContext&)
+void GraphsTab::draw(const SimSnapshot& snap, UiContext&)
 {
     const float sidebar_width = std::clamp(ImGui::GetContentRegionAvail().x * k_left_panel_frac,
         k_left_panel_min, k_left_panel_max);

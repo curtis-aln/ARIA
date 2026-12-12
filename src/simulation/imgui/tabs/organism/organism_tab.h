@@ -132,7 +132,7 @@ class OrganismTab : public ITab
 {
 public:
 	const char* label() const override { return "Organism"; }
-	void        draw(const SimSnapshot& snap, ImGuiContext& ctx)   override;
+	void        draw(const SimSnapshot& snap, UiContext& ctx)   override;
 
 private:
 	// ── Selection ─────────────────────────────────────────────────────────
@@ -186,42 +186,42 @@ private:
 	static uint32_t cell_key(const Cell& c) { return c.id_; }   // switch to body_id_ if springs reference that
 	static uint32_t spring_key(const Tendon& s) { return static_cast<uint32_t>(s.id_); }
 	void rebuild_ordering(const OrganismTracker& t);
-	void sync_selection(ImGuiContext& ctx, const OrganismTracker& t);
-	void push_highlight(ImGuiContext& ctx, uint32_t key);
+	void sync_selection(UiContext& ctx, const OrganismTracker& t);
+	void push_highlight(UiContext& ctx, uint32_t key);
 	int  relative_cell_index(uint32_t abs_id) const;   // -1 if the cell is not in this organism
 
 	// ── Drawing ───────────────────────────────────────────────────────────
-	void draw_overview(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
-	void draw_debug_overlays(const SimSnapshot& snap, ImGuiContext& ctx);
+	void draw_overview(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& protozoa);
+	void draw_debug_overlays(const SimSnapshot& snap, UiContext& ctx);
 	static void draw_no_selection();
-	void draw_organism_tabs(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& organism);
-	void draw_cells_springs_tab(ImGuiContext& ctx, const OrganismTracker& organism);
+	void draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism);
+	void draw_cells_springs_tab(UiContext& ctx, const OrganismTracker& organism);
 	void draw_entity_list(const OrganismTracker& organism);          // the cell / spring picker on the left of the tab
-	void draw_mutation_controls(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
+	void draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& protozoa);
 
-	void draw_genes_tab(ImGuiContext& ctx, const OrganismTracker& protozoa);
+	void draw_genes_tab(UiContext& ctx, const OrganismTracker& protozoa);
 
-	void draw_wave_panel(ImGuiContext& ctx, const char* child_id, const char* description,
+	void draw_wave_panel(UiContext& ctx, const char* child_id, const char* description,
 		double now, int idx, const char* value_label, float actual_value, ImVec4 col,
 		const WaveParam& amplitude, const WaveParam& frequency,
 		const WaveParam& offset, const WaveParam& vertical_shift);
 
-	void draw_cell_detail(ImGuiContext& ctx, const Cell& c, const Body& body);
-	CellDetailTab draw_cell_detail_stats(ImGuiContext& ctx, const Cell& c, const Body& body);   // left panel; returns the open sub-tab
-	void draw_cell_friction_panel(ImGuiContext& ctx, const Cell& c);                            // right panel for the Cell and Body sub-tabs
-	void draw_spring_detail(ImGuiContext& ctx, const Tendon& s, int spring_rel);
-	void draw_energy_tab(ImGuiContext& ctx, const SimSnapshot& snap);
+	void draw_cell_detail(UiContext& ctx, const Cell& c, const Body& body);
+	CellDetailTab draw_cell_detail_stats(UiContext& ctx, const Cell& c, const Body& body);   // left panel; returns the open sub-tab
+	void draw_cell_friction_panel(UiContext& ctx, const Cell& c);                            // right panel for the Cell and Body sub-tabs
+	void draw_spring_detail(UiContext& ctx, const Tendon& s, int spring_rel);
+	void draw_energy_tab(UiContext& ctx, const SimSnapshot& snap);
 	void record_energy_history(const SimSnapshot& snap);   // called every frame from draw(), whatever tab is open
 	void draw_energy_gauges(const EnergyStats& st, const OrganismTracker& t);
 	void draw_energy_history(const EnergyStats& st, float w);
 	void draw_energy_budget(const EnergyStats& st, const OrganismTracker& t, bool constants_in_tooltip);
 	void draw_energy_cells(const OrganismTracker& t, float w);
-	void draw_energy_feed(ImGuiContext& ctx, const EnergyStats& st, const OrganismTracker& t);
+	void draw_energy_feed(UiContext& ctx, const EnergyStats& st, const OrganismTracker& t);
 	static void draw_energy_constants();
 	void Brain();
 
 	void draw_cell_detail_cell_tab(const Cell& c);
-	void draw_cell_detail_body_tab(ImGuiContext& ctx, const Cell& c, const Body& body);
+	void draw_cell_detail_body_tab(UiContext& ctx, const Cell& c, const Body& body);
 	void draw_cell_detail_growth_tab(const Cell& c, const Body& body);
 	void draw_growth_panel(const Cell& c, const Body& body);                   // right-hand plots, shown instead of the friction wave
 	void record_growth_history(const OrganismTracker& tracker);                // called every frame from draw(), whatever tab is open

@@ -6,7 +6,7 @@
 //  Take, label, list, and diff named snapshots of any vector.
 // ═════════════════════════════════════════════════════════════════════════════
 
-void OVecDebugTab::draw_snapshots_tab(const SimSnapshot& snap, ImGuiContext& ctx)
+void OVecDebugTab::draw_snapshots_tab(const SimSnapshot& snap, UiContext& ctx)
 {
     // ── Vector selector ───────────────────────────────────────────────────────
     ImGui::TextDisabled("Vector:");

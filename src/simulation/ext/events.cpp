@@ -9,21 +9,15 @@
 #include <SFML/Window/Mouse.hpp>
 
 // ---- Mouse helpers ------------------------------------------------
-
-
-bool Simulation::try_select_protozoa(const sf::Vector2f& cam_pos)
+void Simulation::handle_left_click(const sf::Vector2f& world_pos)
 {
-	return m_world_.handle_mouse_click(cam_pos);
-}
-
-void Simulation::handle_left_click(const sf::Vector2f& cam_pos)
-{
-	/* Select / Deselect protozoa / Camera pan */
-	if (camera_.get_current_zoom() > min_zoom_to_select_protozoa && try_select_protozoa(cam_pos))
-		m_control_panel_.select_tab("Organism");
-	else if (m_world_.get_cell_manager()->deselect_cell())
-		m_control_panel_.select_tab("Simulation");
-
+	SimCommand cmd{ .section = CommandSection::WorldEvent, .type = CommandType::DeselectCell };
+	if (camera_.get_current_zoom() > min_zoom_to_select_protozoa)
+	{
+		cmd.type = CommandType::SelectAtPoint;
+		cmd.position = world_pos;
+	}
+	push_command(cmd);
 	camera_.begin_pan();
 }
 
@@ -32,45 +26,33 @@ void Simulation::handle_left_release()
 	camera_.end_pan();
 }
 
-void Simulation::handle_right_release()
-{
-	m_world_.dragging = false; // release the protozoa if we were dragging one
-	m_world_.get_cell_manager()->deselect_cell();
-}
 
 // ---- Keyboard helpers ---------------------------------------------
-
-void Simulation::handle_pause_toggle()
+void Simulation::handle_keyboard_events(const sf::Keyboard::Key& key)
 {
-	/* toggle flip paused */
-	m_world_.world_toggles.paused = !m_world_.world_toggles.paused;
+	if (ImGui::GetIO().WantCaptureKeyboard)
+		return;
 
-	if (!m_world_.world_toggles.paused)
-		m_world_.world_toggles.m_tick_frame_time = false;
-}
-
-void Simulation::handle_keyboard_events(const sf::Keyboard::Key& event_key_code)
-{
-	switch (event_key_code)
+	switch (key)
 	{
-	case sf::Keyboard::Key::Escape: quit();              break;
-	case sf::Keyboard::Key::Space:  handle_pause_toggle();        break;
+	case sf::Keyboard::Key::Escape: quit(); break;
+	case sf::Keyboard::Key::Space:  push_command({ .section = CommandSection::WorldEvent, .type = CommandType::TogglePause }); break;
+	case sf::Keyboard::Key::O:      push_command({ .section = CommandSection::WorldEvent, .type = CommandType::StepOnce }); break;
 	case sf::Keyboard::Key::R:      toggles_.m_rendering_ = !toggles_.m_rendering_; break;
 	case sf::Keyboard::Key::Q:      toggles_.hide_panels = !toggles_.hide_panels; break;
-	case sf::Keyboard::Key::O:
-		m_world_.world_toggles.m_tick_frame_time = true;
-		m_world_.world_toggles.paused = true;
+	case sf::Keyboard::Key::F11:    toggle_fullscreen(); break;
+	case sf::Keyboard::Key::F9:     toggle_titlebar(); break;
+	default:
+		push_command({ .section = CommandSection::WorldEvent, .type = CommandType::KeyShortcut,
+					   .int_val = static_cast<int>(key) });
 		break;
-	case sf::Keyboard::Key::F11: toggle_fullscreen(); break;
-	case sf::Keyboard::Key::F9:  toggle_titlebar();   break;
-	default: break;
 	}
 }
 
 void Simulation::quit()
 {
 	static constexpr int k_max_iterations_before_warning = 40'000;
-	const int iterations = m_world_.get_statistics().iterations_;
+	const int iterations = m_sim_buffer_.begin_read().world_stats.iterations_;
 
 	if (iterations > k_max_iterations_before_warning)
 	{
@@ -87,16 +69,13 @@ void Simulation::quit()
 
 // ---- Event dispatch -----------------------------------------------
 
-void Simulation::dispatch_event(const sf::Event& event, const sf::Vector2f& cam_pos)
+void Simulation::dispatch_event(const sf::Event& event)
 {
 	if (event.is<sf::Event::Closed>())
 		running = false;
 
 	else if (const auto* key = event.getIf<sf::Event::KeyPressed>())
-	{
 		handle_keyboard_events(key->code);
-		m_world_.keyboardEvents(key->code);
-	}
 	else if (const auto* scroll = event.getIf<sf::Event::MouseWheelScrolled>())
 	{
 		if (!ImGui::GetIO().WantCaptureMouse)  // don't zoom sim if imgui is using scroll
@@ -107,31 +86,26 @@ void Simulation::dispatch_event(const sf::Event& event, const sf::Vector2f& cam_
 		if (!ImGui::GetIO().WantCaptureMouse)
 		{
 			if (mouse->button == sf::Mouse::Button::Left)
-				handle_left_click(cam_pos);
+				handle_left_click(camera_.window_pos_to_world_pos(mouse->position));
 		}
 	}
 	else if (const auto* mouse = event.getIf<sf::Event::MouseButtonReleased>())
 	{
 		if (mouse->button == sf::Mouse::Button::Left)
 			handle_left_release();
-		else if (mouse->button == sf::Mouse::Button::Right)
-			handle_right_release();
 	}
 
 }
 
 // ---- Top-level ----------------------------------------------------
-
 void Simulation::handle_events()
 {
-	const sf::Vector2f cam_pos = camera_.get_world_mouse_pos();
-
+	ARIA_ASSERT_ROLE(Render);
 	while (const std::optional event = m_window_.pollEvent())
 	{
 		ImGui::SFML::ProcessEvent(m_window_, *event);
-		dispatch_event(*event, cam_pos);
+		dispatch_event(*event);
 	}
-
 	camera_.update();
 }
 
@@ -143,41 +117,41 @@ void Simulation::handle_simulation_event(SimCommand& cmd)
 		sim_state_.max_frame_rate_updating = cmd.float_val;
 		updating_clock_.set_target_fps(cmd.float_val);
 		break;
-
-	case CommandType::SetRenderingFrameRate:
-		sim_state_.max_frame_rate_rendering = cmd.float_val;
-		rendering_clock_.set_target_fps(cmd.float_val);
-		break;
-
 	case CommandType::SetMouseMode:
 		m_world_.get_statistics().mouse_mode = cmd.int_val;
 		break;
+	default: break;
+	}
+}
 
+void Simulation::handle_render_command(const SimCommand& cmd)
+{
+	switch (cmd.type)
+	{
+	case CommandType::SetRenderingFrameRate:
+		render_state_.max_frame_rate_rendering = cmd.float_val;
+		rendering_clock_.set_target_fps(cmd.float_val);
+		break;
 	case CommandType::SetZoomLevel:
 		camera_.set_zoom(cmd.float_val,
-			camera_.window_pos_to_world_pos(sf::Vector2f{ (float)(videoMode.size.x / 2u), (float)(videoMode.size.y / 2u) }));
+			camera_.window_pos_to_world_pos(sf::Vector2f(m_window_.getSize()) * 0.5f));
 		break;
-
-	case CommandType::SetWorldToggles:
-		m_world_.world_toggles = cmd.world_toggles;
-		break;
-
-	case CommandType::SetToSimulationTab:
-		m_control_panel_.select_tab("Simulation");
-		break;
-
-	case CommandType::SetToOrganismTab:
-		m_control_panel_.select_tab("Organisms");
-		break;
-
 	case CommandType::SetBackgroundPreset:
 		SimulationSettings::bg_preset_index = cmd.int_val;
 		SimulationSettings::window_color = SimulationSettings::bg_presets[cmd.int_val].colors[0];
 		break;
-
 	case CommandType::SetCustomBackground:
-		SimulationSettings::bg_preset_index = static_cast<int>(SimulationSettings::bg_presets.size()) - 1; // "Custom" slot
+		SimulationSettings::bg_preset_index = static_cast<int>(SimulationSettings::bg_presets.size()) - 1;
 		SimulationSettings::window_color = cmd.color_val_a;
 		break;
+
+	case CommandType::SetToSimulationTab: m_control_panel_.select_tab(TabId::Simulation); break;
+	case CommandType::SetToGraphsTab:     m_control_panel_.select_tab(TabId::Graphs); break;
+	case CommandType::SetToOrganismTab:   m_control_panel_.select_tab(TabId::Organism); break;
+	case CommandType::SetToTaggedTab:     m_control_panel_.select_tab(TabId::Debug); break;
+	case CommandType::SetToGridTab:       m_control_panel_.select_tab(TabId::Grid); break;
+	case CommandType::SetToOVecDebugTab:  m_control_panel_.select_tab(TabId::OVecDebug); break;
+
+	default: break;   // Graphs/Tagged/Grid/OVecDebug tabs: need control_panel.h for the names
 	}
 }

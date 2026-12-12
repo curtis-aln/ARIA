@@ -8,7 +8,7 @@
 
 static constexpr float k_mini_bar_height = 8.f;    // churn heatmap row height
 
-void OVecDebugTab::draw_churn_tab(const SimSnapshot& snap, ImGuiContext& ctx)
+void OVecDebugTab::draw_churn_tab(const SimSnapshot& snap, UiContext& ctx)
 {
     // ── Vector selector ───────────────────────────────────────────────────────
     ImGui::TextDisabled("Vector:");

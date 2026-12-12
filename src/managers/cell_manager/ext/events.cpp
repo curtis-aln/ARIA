@@ -18,6 +18,8 @@
 #include <Utils/spatial_grid/fixed_span.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 
+#include <simulation/context/thread_role.h>
+
 template<typename T>
 void CellManager::gather_objects_in_radius(FixedSpan<cell_idx, uint16_t>& indexes, const o_vector<T>& objects, const sf::Vector2f& position, const float radius)
 {
@@ -49,17 +51,12 @@ void CellManager::remove_cells_in_radius(const sf::Vector2f& position, const flo
 
 void CellManager::check_for_dangling_tendons()
 {
-	std::cout << "cell manager events.cpp: check_for_dangling_tendons() called, checking for dangling tendons..." << std::endl;
-	/* Check for tendons that are connected to cells that have been removed */
-	for (Tendon* tendon : all_tendons_)
+	// backwards by index: safe with o_vector's swap-remove. Also dropped the per-call cout.
+	for (int i = all_tendons_.occupied_count - 1; i >= 0; --i)
 	{
-		Cell* cell_a = all_cells_.at(tendon->cell_A_id);
-		Cell* cell_b = all_cells_.at(tendon->cell_B_id);
-		if (all_cells_.is_obj_active(cell_a->id_) == false || all_cells_.is_obj_active(cell_b->id_) == false)
-		{
-			std::cout << "cell manager events.cpp: found dangling tendon, removing..." << std::endl;
-			all_tendons_.remove(tendon);
-		}
+		Tendon* tendon = all_tendons_.at(all_tendons_.occupied_list[i]);
+		if (!all_cells_.is_obj_active(tendon->cell_A_id) || !all_cells_.is_obj_active(tendon->cell_B_id))
+			all_tendons_.remove(tendon->id_);
 	}
 }
 
@@ -92,11 +89,44 @@ void CellManager::influence_cell_velocities_in_radii(const sf::Vector2f& positio
 
 void CellManager::handle_cell_manager_event(SimCommand& cmd)
 {
+	ARIA_ASSERT_ROLE(Sim);
+
+	const auto in_range = [](auto& vec, int id)
+		{
+			return id >= 0 && id < static_cast<int>(vec.raw_object_store_.size()) && vec.is_obj_active(id);
+		};
+	const auto target_cell = [&]() -> Cell*
+		{
+			const int id = cmd.cell_tendon_idx >= 0 ? cmd.cell_tendon_idx
+				: (is_protozoa_selected() ? protozoa_tracker_.original_selected_cell_id : -1);
+			return in_range(all_cells_, id) ? all_cells_.at(id) : nullptr;
+		};
+	const auto target_tendon = [&]() -> Tendon*
+		{
+			return in_range(all_tendons_, cmd.cell_tendon_idx) ? all_tendons_.at(cmd.cell_tendon_idx) : nullptr;
+		};
+	const auto set_cell_gene = [&](const size_t gene)
+		{
+			Cell* cell = target_cell();
+			if (!cell || gene >= CellGenome::gene_count)
+				return;
+			cell->set_phenotypes({ { gene, cmd.float_val } });
+			cell->apply_to_body(bodies_->at(cell->body_id_));   // Mass gene drives the body, harmless for the others
+		};
+	const auto set_tendon_gene = [&](const size_t gene)
+		{
+			Tendon* tendon = target_tendon();
+			if (!tendon || gene >= TendonGenome::gene_count)
+				return;
+			tendon->genome.set_phenotypes({ { gene, cmd.float_val } });
+		};
+
 	switch (cmd.type)
 	{
-	case CommandType::SetCellToggles:
-		toggles_ = cmd.cell_toggles;
+	case CommandType::SetCellToggle:
+		set_toggle_byte(toggles_, cmd.int_val, cmd.bool_val);
 		break;
+
 
 		// Tendon Natual Selection Modifier
 	case CommandType::SetTendonBreakingForce:
@@ -116,60 +146,8 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 		statistics_.min_speed = cmd.float_val;
 		break;
 
-	case CommandType::SetMass:
-		if (is_protozoa_selected())
-		{
-			Cell* cell = all_cells_.at(protozoa_tracker_.original_selected_cell_id);
-			Body* body = bodies_->at(cell->body_id_);
-			body->set_mass(cmd.float_val);
-		}
-		break;
-
-	case CommandType::SetAmplitude:
-		if (is_protozoa_selected())
-		{
-			Cell* cell = all_cells_.at(protozoa_tracker_.original_selected_cell_id);
-			// todo
-		}
-		break;
-
-	case CommandType::SetFrequency:
-		//if (selected_protozoa)
-		//    selected_protozoa->get_cells()[cmd.cell_spring_idx].frequency = cmd.float_val;
-		break;
-
-	case CommandType::SetVerticalShift:
-		//if (selected_protozoa)
-		//    selected_protozoa->get_cells()[cmd.cell_spring_idx].vertical_shift = cmd.float_val;
-		break;
-
-	case CommandType::SetOffset:
-		//if (selected_protozoa)
-		//    selected_protozoa->get_cells()[cmd.cell_spring_idx].offset = cmd.float_val;
-		break;
-
 	case CommandType::MutateProtozoa:
 		mutate_selected_protozoa();
-		break;
-
-	case CommandType::AddCell:
-		if (protozoa_tracker_.is_active == true)
-			create_weak_offspring(protozoa_tracker_.original_selected_cell_id);
-		break;
-
-	case CommandType::RemoveCell:
-		if (protozoa_tracker_.is_active == true)
-			remove_cell(protozoa_tracker_.original_selected_cell_id);
-		break;
-
-	case CommandType::AddTendon:
-		//if (selected_protozoa)
-		//    selected_protozoa->add_spring(); todo
-		break;
-
-	case CommandType::RemoveTendon:
-		//if (selected_protozoa)
-		//    selected_protozoa->remove_spring(); todo
 		break;
 
 	case CommandType::InjectProtozoa:
@@ -182,11 +160,6 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 
 	case CommandType::ForceReproduce:
 		force_reproduce_selected_protozoa();
-		break;
-
-	case CommandType::MakeImmortal:
-		if (protozoa_tracker_.is_active == true)
-			all_cells_.at(protozoa_tracker_.original_selected_cell_id)->immortal_ = true;
 		break;
 
 	case CommandType::CloneProtozoa:
@@ -221,49 +194,8 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 		clear_cell_matter();
 		break;
 
-
-	case CommandType::SetTendonAmplitude:
-		//if (selected_protozoa)
-		//{
-		//    m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].amplitude = cmd.float_val;
-		//}
-		break;
-
-	case CommandType::SetTendonFrequency:
-		//if (selected_protozoa)
-		//{
-		//    m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].frequency = cmd.float_val;
-		//}
-		break;
-
-	case CommandType::SetTendonOffset:
-		//if (selected_protozoa)
-		//{
-		//    m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].offset = cmd.float_val;
-		//}
-		//break;
-			//m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].offset = cmd.float_val;
-		//}
-		break;
-
-	case CommandType::SetTendonVerticalShift:
-		//if (selected_protozoa)
-		//{
-			//m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].vertical_shift = cmd.float_val;
-		//}
-		break;
-
-	case CommandType::SetDampingConst:
-		//if (selected_protozoa)
-		//{
-		   // m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].damping = cmd.float_val;
-		//}
-		break;
-
-	case CommandType::SetTendonConst:
-		//if (selected_protozoa)
-		   // m_world_.selected_protozoa_->get_springs()[cmd.cell_spring_idx].spring_const = cmd.float_val;
-		//}
+	case CommandType::SetCellGene:
+		set_cell_gene(static_cast<size_t>(cmd.int_val));
 		break;
 
 	case  CommandType::SetEasyNaturalBirthRatio:
@@ -273,6 +205,37 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 	case CommandType::SetDeltaMinSpeed:
 		CellManagerSettings::delta_min_speed = cmd.float_val;
 		break;
+
+	case CommandType::SetMass:
+		if (Cell* cell = target_cell())
+			bodies_->at(cell->body_id_)->set_mass(cmd.float_val);
+		break;
+
+	case CommandType::AddCell:
+		if (Cell* cell = target_cell()) create_weak_offspring(cell->id_);
+		break;
+	case CommandType::RemoveCell:
+		if (Cell* cell = target_cell()) remove_cell(cell->id_);
+		break;
+	case CommandType::MakeImmortal:
+		if (Cell* cell = target_cell()) cell->immortal_ = true;
+		break;
+
+	case CommandType::SetTendonGene:
+		set_tendon_gene(static_cast<size_t>(cmd.int_val));
+		break;
+
+	case CommandType::SetAmplitude:     set_cell_gene(CellGenome::Amplitude);     break;
+	case CommandType::SetFrequency:     set_cell_gene(CellGenome::Frequency);     break;
+	case CommandType::SetOffset:        set_cell_gene(CellGenome::Offset);        break;
+	case CommandType::SetVerticalShift: set_cell_gene(CellGenome::VerticalShift); break;
+
+	case CommandType::SetTendonAmplitude:     set_tendon_gene(TendonGenome::Amplitude);     break;
+	case CommandType::SetTendonFrequency:     set_tendon_gene(TendonGenome::Frequency);     break;
+	case CommandType::SetTendonOffset:        set_tendon_gene(TendonGenome::Offset);        break;
+	case CommandType::SetTendonVerticalShift: set_tendon_gene(TendonGenome::VerticalShift); break;
+	case CommandType::SetTendonConst:         set_tendon_gene(TendonGenome::SpringConst);   break;
+	case CommandType::SetDampingConst:        set_tendon_gene(TendonGenome::Damping);       break;
 
 	}
 }
@@ -326,9 +289,8 @@ void CellManager::kill_selected_protozoa()
 	}
 
 	for (Tendon& spring : protozoa_tracker_.springs)
-	{
-		all_tendons_.remove(spring.id_);
-	}
+		if (all_tendons_.is_obj_active(spring.id_))
+			all_tendons_.remove(spring.id_);
 }
 
 void CellManager::force_reproduce_selected_protozoa()

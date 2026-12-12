@@ -18,7 +18,7 @@ namespace
 	constexpr auto kWorldSection = CommandSection::WorldEvent;
 
 	// Frame-rate cap slider: the far right end of the slider means "unlimited" (sent as 0)
-	void fps_cap_slider(ImGuiContext& ctx, const char* id, const char* name, const float current_cap,
+	void fps_cap_slider(UiContext& ctx, const char* id, const char* name, const float current_cap,
 		const float slider_max, const float unlimited_above, const CommandType type, const char* tooltip)
 	{
 		const bool unlimited = current_cap <= 0.f;
@@ -54,7 +54,7 @@ namespace
 	};
 
 	// Checkbox that sets both the "add" and "remove" flag for one target type (cells or food)
-	void mouse_target_checkbox(ImGuiContext& ctx, const char* label, bool& local,
+	void mouse_target_checkbox(UiContext& ctx, const char* label, bool& local,
 		bool WorldToggles::* add_field, bool WorldToggles::* remove_field, const char* tooltip)
 	{
 		if (ImGui::Checkbox(label, &local))
@@ -75,7 +75,7 @@ namespace
 	}
 }
 
-void SimulationTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
+void SimulationTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
 	// 4 panels: Playback | Mouse Tools | Toggles | UI & Camera
 	const float cw = tab_column_width(4);
@@ -88,7 +88,7 @@ void SimulationTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 }
 
 // ── Playback ──────────────────────────────────────────────────────────────────
-void SimulationTab::draw_playback_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void SimulationTab::draw_playback_panel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Playback", w, h);
 
@@ -152,7 +152,7 @@ void SimulationTab::draw_playback_panel(const SimSnapshot& snap, ImGuiContext& c
 }
 
 // ── Mouse tools ───────────────────────────────────────────────────────────────
-void SimulationTab::draw_mouse_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void SimulationTab::draw_mouse_panel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Mouse Tools", w, h);
 
@@ -165,7 +165,7 @@ void SimulationTab::draw_mouse_panel(const SimSnapshot& snap, ImGuiContext& ctx,
 		ImGui::TextDisabled("Pick a tool to see its options.");
 }
 
-void SimulationTab::draw_mouse_mode_buttons(ImGuiContext& ctx)
+void SimulationTab::draw_mouse_mode_buttons(UiContext& ctx)
 {
 	const float sp = ImGui::GetStyle().ItemSpacing.x;
 	const float hw = (ImGui::GetContentRegionAvail().x - sp) * 0.5f;
@@ -199,7 +199,7 @@ void SimulationTab::draw_mouse_mode_buttons(ImGuiContext& ctx)
 }
 
 // Only called while a tool is active
-void SimulationTab::draw_mouse_options(const SimSnapshot& snap, ImGuiContext& ctx)
+void SimulationTab::draw_mouse_options(const SimSnapshot& snap, UiContext& ctx)
 {
 	ImGui::TextDisabled("%s:", kMouseTools[m_mouse_mode_].name);
 
@@ -225,7 +225,7 @@ void SimulationTab::draw_mouse_options(const SimSnapshot& snap, ImGuiContext& ct
 	ImGui::Text("Highlighted Food: %u", snap.world_stats.highlighted_food);
 }
 
-void SimulationTab::draw_background_options(const SimSnapshot& snap, ImGuiContext& ctx)
+void SimulationTab::draw_background_options(const SimSnapshot& snap, UiContext& ctx)
 {
 	const auto& presets = SimulationSettings::bg_presets;
 	static int selected_preset = SimulationSettings::bg_preset_index;
@@ -277,7 +277,7 @@ void SimulationTab::draw_background_options(const SimSnapshot& snap, ImGuiContex
 }
 
 
-void SimulationTab::draw_toggles(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void SimulationTab::draw_toggles(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Toggles", w, h, nullptr, {}, false);
 
@@ -325,7 +325,7 @@ void SimulationTab::draw_toggles(const SimSnapshot& snap, ImGuiContext& ctx, con
 }
 
 // ── UI & camera ───────────────────────────────────────────────────────────────
-void SimulationTab::draw_view_panel(const SimSnapshot& snap, ImGuiContext& ctx, const float w, const float h)
+void SimulationTab::draw_view_panel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("UI & Camera", w, h);
 

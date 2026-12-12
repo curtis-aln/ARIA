@@ -4,6 +4,8 @@
 #include "../managers/food_manager/food_manager.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
+#include "../simulation/context/latest_value.h"
+#include "../simulation/context/thread_role.h"
 
 #include "../managers/cell_manager/cell_manager_settings.h"
 #include "../managers/cell_manager/organism_tracker/organism_tracker.h"
@@ -111,12 +113,14 @@ public:
 
 	bool dragging = false;
 
+	int tick_count_ = 0;
+
 
 public:
 	explicit World(sf::RenderWindow* window = nullptr);
 
 	// ── Update ───────────────────────────────────────────────────────────────
-	void update(SimSnapshot& write_snapshot);
+	void update(SimSnapshot& write_snapshot, const InputState& input);     // public
 
 	void ensure_update_jobs_built();
 
@@ -157,7 +161,8 @@ public:
 	void handle_right_click(WorldBorder& spawn_area);
 
 private:
-	void fill_snapshot(SimSnapshot& snapshot);
+	void fill_snapshot(SimSnapshot& snapshot, const InputState& input);
+	void apply_input(const InputState& input);
 
 	void update_entities();
 	void bound_bodies();
@@ -174,20 +179,18 @@ private:
 
 	void debug_sanity_checks();
 
-	sf::FloatRect calulcate_visible_range();
-
 	void update_statistics();
 
 	void resolve_food_interactions();
 
-	void drag_selected_cell_logic();
+	void drag_selected_cell_logic(const InputState& input);
 	void tick_sim();
 
-	bool should_tick_sim();
+	bool should_tick_sim() const;
 
 	void bound_bodies_in_range(int begin, int end);
 
-	void push_history(SimSnapshot& write_snapshot, const std::vector<float>& dist);
+	void push_history(const std::vector<float>& dist);
 
 	void update_wall_params();
 };

@@ -3,8 +3,14 @@
 
 #include <mutex>
 #include <queue>
+
 #include <SFML/Graphics/Color.hpp>
+#include <SFML/System/Vector2.hpp>
+
+#include <vector> 
+#include <type_traits>
 #include <utility>
+
 
 enum class CommandSection
 {
@@ -17,7 +23,6 @@ enum class CommandSection
 enum class CommandType
 {
 	// SIMULATION EVENT  ──────────────────────────────────────────────────
-	SetSimToggles,
 	SetUpdatingFrameRate,    // Sets the frame rate for the updating thread
 	SetRenderingFrameRate,   // Sets the frame rate for the rendering thread
 	SetMouseMode,            // The mouse mode (add, remove, attract, repel)
@@ -30,7 +35,7 @@ enum class CommandType
 	SetToOVecDebugTab,
 
 	// WORLD EVENT  ──────────────────────────────────────────────────
-	SetWorldToggles,         // sets the world toggles
+	SetWorldToggle,         // sets the world toggles
 	ResetSimulation,         // resets the simulation to its initial state
 
 	SetInfluenceRadius,      // set the influence radius of the mouse tool
@@ -45,8 +50,14 @@ enum class CommandType
 	SetBackgroundPreset,   // apply a preset by index (int_val)
 	SetCustomBackground,   // apply a custom gradient (color_val_a/b)
 
+	SelectAtPoint,
+	DeselectCell,
+	TogglePause,
+	StepOnce,
+	KeyShortcut,
+
 	// CELL MANAGER EVENT  ──────────────────────────────────────────────────
-	SetCellToggles,
+	SetCellToggle,
 	ClearAllProtozoa,       // clears all protozoa from the simulation
 
 	SetMinSpeed,               // set the minimum speed of protozoa
@@ -99,7 +110,7 @@ enum class CommandType
 	SetCellGene,
 
 	// FOOD MANAGER EVENT  ──────────────────────────────────────────────────
-	SetFoodToggles,
+	SetFoodToggle,
 	ClearAllFood, // clears all food from the simulation
 
 	SetRandomSpawnsPerFrame,
@@ -152,37 +163,74 @@ struct SimCommand
 	CommandSection section;
 	CommandType  type; // identifies which of the following fields to read
 
-	SimulationToggles sim_toggles;
-	CellManagerToggles cell_toggles;
-	WorldToggles world_toggles;
-	FoodToggles  food_toggles;
-
 	MutateParams mutate{};
 
 	float        float_val = 0;
 	int          int_val = 0;
-	int          cell_tendon_idx = 0;
+	int cell_tendon_idx = -1;   // absolute cell/tendon id; -1 = "the cell clicked in the world"
 	bool         bool_val = false;
 
 	sf::Color    color_val_a{};
 	sf::Color    color_val_b{};
+
+	sf::Vector2f position{};
 };
 
 
-struct ImGuiContext
+// Commands the render thread handles itself (routed by type, so senders don't change)
+inline bool is_render_command(CommandType t)
 {
-	SimulationToggles& sim_toggles;
+	switch (t)
+	{
+	case CommandType::SetRenderingFrameRate: case CommandType::SetZoomLevel:
+	case CommandType::SetBackgroundPreset:   case CommandType::SetCustomBackground:
+	case CommandType::SetToSimulationTab:    case CommandType::SetToGraphsTab:
+	case CommandType::SetToOrganismTab:      case CommandType::SetToTaggedTab:
+	case CommandType::SetToGridTab:          case CommandType::SetToOVecDebugTab:
+		return true;
+	default: return false;
+	}
+}
+
+struct UiContext
+{
+	SimulationToggles& sim_toggles;      // render-owned, applied directly
 	CellManagerToggles& cell_toggles;
 	WorldToggles& world_toggles;
 	FoodToggles& food_toggles;
 
 	std::mutex& cmd_mutex;
-	std::queue<SimCommand>& commands;
+	std::queue<SimCommand>& commands;    // -> sim thread
+	std::vector<SimCommand>& render_commands;  // -> render thread, no lock
 
-	// Helper so tabs don't need to write the lock_guard boilerplate
 	void push(SimCommand cmd)
 	{
+		if (is_render_command(cmd.type)) { render_commands.push_back(std::move(cmd)); return; }
 		std::lock_guard<std::mutex> lock(cmd_mutex);
 		commands.push(std::move(cmd));
 	}
 };
+
+// Toggle structs must contain only bools: one command per changed byte
+template <class T>
+void set_toggle_byte(T& t, int idx, bool v)
+{
+	static_assert(std::is_trivially_copyable_v<T>);
+	if (static_cast<unsigned>(idx) < sizeof(T))
+		reinterpret_cast<unsigned char*>(&t)[idx] = v;
+}
+
+template <class T>
+void push_toggle_diffs(UiContext& ctx, const T& edited, const T& original, CommandSection s, CommandType type)
+{
+	const auto* a = reinterpret_cast<const unsigned char*>(&edited);
+	const auto* b = reinterpret_cast<const unsigned char*>(&original);
+	for (int i = 0; i < static_cast<int>(sizeof(T)); ++i)
+		if (a[i] != b[i])
+		{
+			SimCommand c{ .section = s, .type = type };
+			c.int_val = i;
+			c.bool_val = a[i] != 0;
+			ctx.push(c);
+		}
+}

@@ -68,7 +68,7 @@ namespace genes_ui
 	struct GenesContext
 	{
 		GenesTabState& st;
-		ImGuiContext& ctx;
+		UiContext& ctx;
 		const OrganismTracker& t;
 		int& sel_cell;
 		int& sel_spring;
