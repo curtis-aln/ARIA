@@ -10,34 +10,18 @@ namespace genes_ui
 		constexpr float k_tooltip_bar_w = 230.f;
 		constexpr float k_tooltip_bar_h = 8.f;
 
-		// Position of an absolute cell id among this organism's sorted cells, or -1 if it isn't one of them
-		int relative_cell_index(const GnCtx& g, const uint32_t abs_id)
-		{
-			const auto it = std::lower_bound(g.cell_keys.begin(), g.cell_keys.end(), abs_id);
-			return (it != g.cell_keys.end() && *it == abs_id) ? static_cast<int>(it - g.cell_keys.begin()) : -1;
-		}
-
 		// Chip + accent-coloured title on one line
 		void draw_tooltip_title(const sf::Color& outer, const sf::Color& inner, const char* title)
 		{
 			draw_inline_chip(outer, inner);
 			ImGui::SameLine(0.f, 4.f);
-			ImGui::TextColored(k_accent, "%s", title);
-		}
-
-		// "3" for a known cell, "?" for one that isn't in this organism
-		void format_cell_ref(char* out, const size_t n, const int relative_index)
-		{
-			if (relative_index >= 0)
-				std::snprintf(out, n, "%d", relative_index);
-			else
-				std::snprintf(out, n, "?");
+			ImGui::TextColored(k_col_schedule, "%s", title);
 		}
 	}
 
 	// Tooltip for one matrix cell: where the value sits in its limits, plus every number for it
 	template <class K>
-	void gene_tooltip(const GnCtx& g, const int idx, const int k, const size_t gene, const Sample& s)
+	void gene_tooltip(const GenesContext& g, const int idx, const int k, const size_t gene, const GeneSample& s)
 	{
 		const GeneInfo& info = K::info()[gene];
 		const auto& genome = K::genome(g.t, idx);
@@ -69,7 +53,7 @@ namespace genes_ui
 
 	// Tooltip for a column header: which entity it is and how far its genome is from the others
 	template <class K>
-	void entity_tooltip(const GnCtx& g, const int idx, const int k, const int entity_total)
+	void entity_tooltip(const GenesContext& g, const int idx, const int k, const int entity_total)
 	{
 		const auto& genome = K::genome(g.t, idx);
 		const auto& order = K::order(g);
@@ -84,10 +68,9 @@ namespace genes_ui
 		{
 			// Which two cells this spring connects
 			const Tendon& spring = g.t.springs[idx];
-			char a[8], b[8];
-			format_cell_ref(a, sizeof a, relative_cell_index(g, spring.cell_A_id));
-			format_cell_ref(b, sizeof b, relative_cell_index(g, spring.cell_B_id));
-			draw_property("Joins", "Cell %s  ->  Cell %s", a, b);
+			const org_ui::IndexLabel a(org_ui::index_of_sorted_key(g.cell_keys, spring.cell_A_id));
+			const org_ui::IndexLabel b(org_ui::index_of_sorted_key(g.cell_keys, spring.cell_B_id));
+			draw_property("Joins", "Cell %s  ->  Cell %s", a.text, b.text);
 		}
 		else
 		{
@@ -108,8 +91,8 @@ namespace genes_ui
 		ImGui::EndTooltip();
 	}
 
-	template void gene_tooltip<CellKind>(const GnCtx&, int, int, size_t, const Sample&);
-	template void gene_tooltip<TendonKind>(const GnCtx&, int, int, size_t, const Sample&);
-	template void entity_tooltip<CellKind>(const GnCtx&, int, int, int);
-	template void entity_tooltip<TendonKind>(const GnCtx&, int, int, int);
+	template void gene_tooltip<CellKind>(const GenesContext&, int, int, size_t, const GeneSample&);
+	template void gene_tooltip<TendonKind>(const GenesContext&, int, int, size_t, const GeneSample&);
+	template void entity_tooltip<CellKind>(const GenesContext&, int, int, int);
+	template void entity_tooltip<TendonKind>(const GenesContext&, int, int, int);
 }

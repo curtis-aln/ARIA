@@ -12,17 +12,17 @@ namespace genes_ui
 	//  Value formatting
 	// ─────────────────────────────────────────────────────────────────────────
 
-	void format_value(char* buf, const size_t n, const GeneInfo& info, const GnMetric metric,
+	void format_value(char* buf, const size_t n, const GeneInfo& info, const GenesMetric metric,
 		const float pheno, const float norm, const float sigma)
 	{
 		switch (metric)
 		{
-		case GnMetric::Gene:  std::snprintf(buf, n, "%.3f", norm);  return;
-		case GnMetric::Sigma: std::snprintf(buf, n, "%.4f", sigma); return;
+		case GenesMetric::Gene:  std::snprintf(buf, n, "%.3f", norm);  return;
+		case GenesMetric::Sigma: std::snprintf(buf, n, "%.4f", sigma); return;
 		default: break;
 		}
 
-		// GnMetric::Value: precision comes from the gene's own display format
+		// GenesMetric::Value: precision comes from the gene's own display format
 		switch (info.fmt)
 		{
 		case GeneFmt::Whole: std::snprintf(buf, n, "%.0f", pheno); break;
@@ -91,7 +91,7 @@ namespace genes_ui
 	//  Colours
 	// ─────────────────────────────────────────────────────────────────────────
 
-	ImU32 col32(const sf::Color& c, const int alpha)
+	ImU32 genome_col32(const sf::Color& c, const int alpha)
 	{
 		return IM_COL32(c.r, c.g, c.b, alpha);
 	}
@@ -147,8 +147,8 @@ namespace genes_ui
 	// Two-colour diagonal chip: outer colour top-left, inner colour bottom-right
 	void draw_chip(ImDrawList* dl, const ImVec2 p, const float size, const sf::Color& upper, const sf::Color& lower)
 	{
-		dl->AddTriangleFilled({ p.x, p.y }, { p.x + size, p.y }, { p.x, p.y + size }, col32(upper, 255));
-		dl->AddTriangleFilled({ p.x + size, p.y }, { p.x + size, p.y + size }, { p.x, p.y + size }, col32(lower, 255));
+		dl->AddTriangleFilled({ p.x, p.y }, { p.x + size, p.y }, { p.x, p.y + size }, genome_col32(upper, 255));
+		dl->AddTriangleFilled({ p.x + size, p.y }, { p.x + size, p.y + size }, { p.x, p.y + size }, genome_col32(lower, 255));
 		dl->AddRect(p, { p.x + size, p.y + size }, IM_COL32(0, 0, 0, 140));
 	}
 
@@ -216,50 +216,22 @@ namespace genes_ui
 	// One line per condition that applies: at a limit, or outside the spawn range
 	void draw_flag_lines(const GeneFlags& flags)
 	{
-		if (flags.at_min)      ImGui::TextColored(k_orange, "At its lower limit");
-		if (flags.at_max)      ImGui::TextColored(k_orange, "At its upper limit");
-		if (flags.above_spawn) ImGui::TextColored(k_accent, "Above its generation-0 spawn range");
-		if (flags.below_spawn) ImGui::TextColored(k_accent, "Below its generation-0 spawn range");
+		if (flags.at_min)      ImGui::TextColored(k_en_col_warn, "At its lower limit");
+		if (flags.at_max)      ImGui::TextColored(k_en_col_warn, "At its upper limit");
+		if (flags.above_spawn) ImGui::TextColored(k_col_schedule, "Above its generation-0 spawn range");
+		if (flags.below_spawn) ImGui::TextColored(k_col_schedule, "Below its generation-0 spawn range");
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
 	//  Layout helpers
 	// ─────────────────────────────────────────────────────────────────────────
 
-	// Dim heading followed by a thin rule that runs to the right edge
-	void draw_section_title(const char* title)
-	{
-		ImGui::Spacing();
-		const float width = ImGui::GetContentRegionAvail().x;
-		const ImVec2 origin = ImGui::GetCursorScreenPos();
-		const ImVec2 text_size = ImGui::CalcTextSize(title);
-		ImGui::TextDisabled("%s", title);
-
-		const float rule_y = origin.y + text_size.y * 0.5f;
-		ImGui::GetWindowDrawList()->AddLine({ origin.x + text_size.x + 6.f, rule_y }, { origin.x + width, rule_y },
-			IM_COL32(60, 64, 80, 255));
-	}
-
-	namespace
-	{
-		// "Label   value" row: dim label, value starting at a fixed column
-		void property_row(const char* label, const ImVec4* value_color, const char* fmt, va_list args)
-		{
-			ImGui::TextDisabled("%s", label);
-			ImGui::SameLine(k_prop_label_w);
-			if (value_color)
-				ImGui::PushStyleColor(ImGuiCol_Text, *value_color);
-			ImGui::TextV(fmt, args);
-			if (value_color)
-				ImGui::PopStyleColor();
-		}
-	}
-
+	// Label and value in a fixed-width column, drawn by the shared row helper
 	void draw_property(const char* label, const char* fmt, ...)
 	{
 		va_list args;
 		va_start(args, fmt);
-		property_row(label, nullptr, fmt, args);
+		org_ui::row_v(k_prop_label_w, label, nullptr, fmt, args);
 		va_end(args);
 	}
 
@@ -267,7 +239,7 @@ namespace genes_ui
 	{
 		va_list args;
 		va_start(args, fmt);
-		property_row(label, &color, fmt, args);
+		org_ui::row_v(k_prop_label_w, label, &color, fmt, args);
 		va_end(args);
 	}
 

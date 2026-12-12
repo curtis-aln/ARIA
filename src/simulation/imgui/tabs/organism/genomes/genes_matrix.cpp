@@ -69,7 +69,7 @@ namespace genes_ui
 
 		// One clickable header cell per entity: colour chip + "C3" label. The selected one gets an underline in its own colour.
 		template <class K>
-		void draw_entity_header(GnCtx& g, ImDrawList* dl, const int k, const int idx, const int entity_total)
+		void draw_entity_header(GenesContext& g, ImDrawList* dl, const int k, const int idx, const int entity_total)
 		{
 			const OrganismTracker& t = g.t;
 			ImGui::TableSetColumnIndex(1 + k);
@@ -105,7 +105,7 @@ namespace genes_ui
 
 		// Title cell, one header per entity, then the Mean and Spread headers
 		template <class K>
-		void draw_header_row(GnCtx& g, ImDrawList* dl, const char* title, const int entity_total)
+		void draw_header_row(GenesContext& g, ImDrawList* dl, const char* title, const int entity_total)
 		{
 			const auto& order = K::order(g);
 			ImGui::TableNextRow(ImGuiTableRowFlags_Headers, k_row_h + 2.f);
@@ -127,7 +127,7 @@ namespace genes_ui
 		// ── Row selection ────────────────────────────────────────────────────
 		// Genes of one group that pass the filter / hide-converged settings, sorted by spread if asked. Returns the count.
 		template <class K>
-		int collect_group_rows(const GnCtx& g, const int group, const int entity_total, const StatsTable& stats,
+		int collect_group_rows(const GenesContext& g, const int group, const int entity_total, const StatsTable& stats,
 			const bool filter_active, RowList& rows)
 		{
 			const GenesTabState& st = g.st;
@@ -198,7 +198,7 @@ namespace genes_ui
 			{
 				ImGui::BeginTooltip();
 				ImGui::PushTextWrapPos(320.f);
-				ImGui::TextColored(k_accent, "%s", info.name);
+				ImGui::TextColored(k_col_schedule, "%s", info.name);
 				ImGui::TextWrapped("%s", info.tip);
 				ImGui::PopTextWrapPos();
 				ImGui::EndTooltip();
@@ -219,13 +219,13 @@ namespace genes_ui
 
 		// One value cell: bar + number, optional flags, click to select, hover for the tooltip
 		template <class K>
-		void draw_value_cell(GnCtx& g, ImDrawList* dl, const int k, const int idx, const size_t gene,
+		void draw_value_cell(GenesContext& g, ImDrawList* dl, const int k, const int idx, const size_t gene,
 			const GeneInfo& info, const bool row_selected)
 		{
 			GenesTabState& st = g.st;
 			ImGui::TableSetColumnIndex(1 + k);
 
-			const Sample sample = read<K>(g.t, idx, gene);
+			const GeneSample sample = read<K>(g.t, idx, gene);
 			char text[24];
 			format_value(text, sizeof text, info, st.metric, sample.pheno, sample.norm, sample.sigma);
 
@@ -273,7 +273,7 @@ namespace genes_ui
 
 		// A full gene row: name, one value per entity, Mean, Spread
 		template <class K>
-		void draw_gene_row(GnCtx& g, ImDrawList* dl, const int entity_total, const size_t gene, const RowStats& stats)
+		void draw_gene_row(GenesContext& g, ImDrawList* dl, const int entity_total, const size_t gene, const RowStats& stats)
 		{
 			GenesTabState& st = g.st;
 			const GeneInfo& info = K::info()[gene];
@@ -302,7 +302,7 @@ namespace genes_ui
 
 		// Every gene group: its header, then its rows unless folded
 		template <class K>
-		void draw_gene_groups(GnCtx& g, ImDrawList* dl, const int entity_total, const StatsTable& stats, const bool filter_active)
+		void draw_gene_groups(GenesContext& g, ImDrawList* dl, const int entity_total, const StatsTable& stats, const bool filter_active)
 		{
 			bool drawn_any = false;
 
@@ -337,7 +337,7 @@ namespace genes_ui
 	//  The matrix card
 	// ─────────────────────────────────────────────────────────────────────────
 	template <class K>
-	void draw_table(GnCtx& g, const char* child_id, const char* table_id, const char* title, const float width)
+	void draw_table(GenesContext& g, const char* child_id, const char* table_id, const char* title, const float width)
 	{
 		const auto& infos = K::info();
 		const int entity_total = entity_count<K>(g);
@@ -374,6 +374,6 @@ namespace genes_ui
 		ImGui::EndChild();
 	}
 
-	template void draw_table<CellKind>(GnCtx&, const char*, const char*, const char*, float);
-	template void draw_table<TendonKind>(GnCtx&, const char*, const char*, const char*, float);
+	template void draw_table<CellKind>(GenesContext&, const char*, const char*, const char*, float);
+	template void draw_table<TendonKind>(GenesContext&, const char*, const char*, const char*, float);
 }

@@ -26,11 +26,18 @@ namespace genes_ui
 		// ── Live editing ─────────────────────────────────────────────────────
 		// SimCommand fields: int_val = gene index, cell_tendon_idx = absolute cell id / tendon id, float_val = phenotype value
 		template <class K>
-		void push_gene_cmd(GnCtx& g, const uint32_t id, const size_t gene, const float value)
+		SimCommand make_gene_cmd(const uint32_t id, const size_t gene)
 		{
 			SimCommand cmd{ .section = CommandSection::CellManagerEvent, .type = K::command() };
 			cmd.cell_tendon_idx = static_cast<int>(id);
 			cmd.int_val = static_cast<int>(gene);
+			return cmd;
+		}
+
+		template <class K>
+		void push_gene_cmd(GenesContext& g, const uint32_t id, const size_t gene, const float value)
+		{
+			SimCommand cmd = make_gene_cmd<K>(id, gene);
 			cmd.float_val = value;
 			g.ctx.push(cmd);
 		}
@@ -39,7 +46,7 @@ namespace genes_ui
 		// Every entity's value for one gene as a dot on its limits, with the spawn band and the organism mean.
 		// Click a dot to select that entity.
 		template <class K>
-		void draw_strip(GnCtx& g, const size_t gene, const int entity_total, const RowStats& stats)
+		void draw_strip(GenesContext& g, const size_t gene, const int entity_total, const RowStats& stats)
 		{
 			const auto& order = K::order(g);
 			const auto& first_genome = K::genome(g.t, order[0]);
@@ -83,7 +90,7 @@ namespace genes_ui
 			for (int k = 0; k < entity_total; ++k)
 			{
 				const int idx = order[k];
-				const Sample s = read<K>(g.t, idx, gene);
+				const GeneSample s = read<K>(g.t, idx, gene);
 				const float x = track_left + s.norm * track_len;
 				dot_x[k] = x;
 
@@ -108,7 +115,7 @@ namespace genes_ui
 
 			if (hovered && nearest >= 0 && nearest_distance < k_strip_pick_radius)
 			{
-				const Sample s = read<K>(g.t, order[nearest], gene);
+				const GeneSample s = read<K>(g.t, order[nearest], gene);
 				ImGui::SetTooltip("%s %d : %.5f", K::noun, nearest, s.pheno);
 				if (clicked)
 					K::select(g, order[nearest]);
@@ -125,29 +132,10 @@ namespace genes_ui
 		}
 
 		// ── Wave preview ─────────────────────────────────────────────────────
-		// Transparent plot chrome so the card background shows through. Pushes in the constructor, pops in the destructor.
-		struct WavePlotStyleScope
-		{
-			WavePlotStyleScope()
-			{
-				ImPlot::PushStyleColor(ImPlotCol_FrameBg, { 0.f, 0.f, 0.f, 0.f });
-				ImPlot::PushStyleColor(ImPlotCol_PlotBg, { 0.f, 0.f, 0.f, 0.f });
-				ImPlot::PushStyleColor(ImPlotCol_PlotBorder, { 0.f, 0.f, 0.f, 0.f });
-				ImPlot::PushStyleColor(ImPlotCol_AxisGrid, { 1.f, 1.f, 1.f, 0.07f });
-				ImPlot::PushStyleColor(ImPlotCol_AxisText, { 0.55f, 0.58f, 0.65f, 1.f });
-				ImPlot::PushStyleVar(ImPlotStyleVar_PlotBorderSize, 0.f);
-			}
-			~WavePlotStyleScope()
-			{
-				ImPlot::PopStyleVar(1);
-				ImPlot::PopStyleColor(5);
-			}
-		};
-
 		// Every entity's wave for the next N frames, driven by the live phase so tendon sync shows up.
 		// The selected entity is drawn last (thicker, opaque) so it sits on top.
 		template <class K>
-		void draw_wave_overlay(GnCtx& g, const int entity_total)
+		void draw_wave_overlay(GenesContext& g, const int entity_total)
 		{
 			GenesTabState& st = g.st;
 			const auto& order = K::order(g);
@@ -158,11 +146,8 @@ namespace genes_ui
 				xs[i] = window * static_cast<double>(i) / static_cast<double>(k_wave_samples - 1);
 
 			{
-				const WavePlotStyleScope plot_style;
-				constexpr ImPlotFlags plot_flags = ImPlotFlags_NoMenus | ImPlotFlags_NoBoxSelect |
-					ImPlotFlags_NoMouseText | ImPlotFlags_NoLegend | ImPlotFlags_NoInputs;
-
-				if (ImPlot::BeginPlot("##gn_wave", { -1.f, 70.f }, plot_flags))
+				const TransparentPlotStyleScope plot_style;
+				if (ImPlot::BeginPlot("##gn_wave", { -1.f, 70.f }, k_embedded_plot_flags))
 				{
 					static const double y_ticks[] = { 0.0, 0.5, 1.0 };
 					ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks, ImPlotAxisFlags_NoTickMarks);
@@ -201,18 +186,18 @@ namespace genes_ui
 		// ── Inspector sections ───────────────────────────────────────────────
 		// Chip + gene name, then which group / entity this is
 		template <class K>
-		void draw_inspector_title(const GnCtx& g, const GeneInfo& info, const int target, const int rank)
+		void draw_inspector_title(const GenesContext& g, const GeneInfo& info, const int target, const int rank)
 		{
 			draw_inline_chip(K::outer(g.t, target), K::inner(g.t, target));
 			ImGui::SameLine(0.f, 4.f);
-			ImGui::TextColored(k_accent, "%s", info.name);
+			ImGui::TextColored(k_col_schedule, "%s", info.name);
 			ImGui::TextDisabled("%s  |  %s %d", gene_group_name(info.group), K::noun, rank);
 		}
 
 		// Numbers for the selected entity, plus how it compares with the organism
 		template <class K>
-		void draw_selected_numbers(const GnCtx& g, const GeneInfo& info, const int target, const size_t gene,
-			const int entity_total, const Sample& s, const RowStats& stats)
+		void draw_selected_numbers(const GenesContext& g, const GeneInfo& info, const int target, const size_t gene,
+			const int entity_total, const GeneSample& s, const RowStats& stats)
 		{
 			const auto& genome = K::genome(g.t, target);
 			const Range limits = genome.limits(gene);
@@ -237,18 +222,22 @@ namespace genes_ui
 
 		// Slider that edits this entity only, and a button that copies the value to every entity
 		template <class K>
-		void draw_edit_controls(GnCtx& g, const int target, const size_t gene, const int entity_total, const Sample& s)
+		void draw_edit_controls(GenesContext& g, const int target, const size_t gene, const int entity_total, const GeneSample& s)
 		{
 			const OrganismTracker& t = g.t;
 			const auto& order = K::order(g);
 			const Range limits = K::genome(t, target).limits(gene);
 
-			float value = s.pheno;
-			ImGui::SetNextItemWidth(-64.f);
-			if (ImGui::SliderFloat("##gn_edit", &value, limits.min, limits.max, "%.4f"))
-				push_gene_cmd<K>(g, K::id(t, target), gene, value);
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("Edits this %s only. Ctrl+click to type a value.", K::noun);
+			char slider_tip[64], set_all_tip[64];
+			std::snprintf(slider_tip, sizeof slider_tip, "Edits this %s only. Ctrl+click to type a value.", K::noun);
+			std::snprintf(set_all_tip, sizeof set_all_tip, "Copy this value to every %s of the organism", K::plural);
+
+			ImGui::PushID(static_cast<int>(gene));
+			ImGui::PushID(static_cast<int>(K::id(t, target)));
+			ITab::cmd_slider_float_for(g.ctx, make_gene_cmd<K>(K::id(t, target), gene), s.pheno, limits.min, limits.max, "%.4f", -64.f);
+			ITab::tip(slider_tip);
+			ImGui::PopID();
+			ImGui::PopID();
 
 			ImGui::SameLine();
 			if (ImGui::Button("Set all"))
@@ -256,8 +245,7 @@ namespace genes_ui
 				for (int k = 0; k < entity_total; ++k)
 					push_gene_cmd<K>(g, K::id(t, order[k]), gene, s.pheno);
 			}
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("Copy this value to every %s of the organism", K::plural);
+			ITab::tip(set_all_tip);
 		}
 	}
 
@@ -265,7 +253,7 @@ namespace genes_ui
 	//  Inspector body
 	// ─────────────────────────────────────────────────────────────────────────
 	template <class K>
-	void draw_inspector_body(GnCtx& g)
+	void draw_inspector_body(GenesContext& g)
 	{
 		GenesTabState& st = g.st;
 		const OrganismTracker& t = g.t;
@@ -283,34 +271,34 @@ namespace genes_ui
 		const int target = std::clamp(K::target(g), 0, K::count(t) - 1);
 		const int rank = K::rank(g)[static_cast<size_t>(target)];
 		const RowStats stats = compute_stats<K>(g, gene, entity_total);
-		const Sample sample = read<K>(t, target, gene);
+		const GeneSample sample = read<K>(t, target, gene);
 
 		draw_inspector_title<K>(g, info, target, rank);
 		ImGui::Spacing();
 		draw_strip<K>(g, gene, entity_total, stats);
 		ImGui::TextDisabled("shaded = gen-0 spawn range    line = organism mean");
 
-		draw_section_title("Selected");
+		org_ui::section("Selected");
 		draw_selected_numbers<K>(g, info, target, gene, entity_total, sample, stats);
 
 		if (info.editable)
 		{
-			draw_section_title("Edit");
+			org_ui::section("Edit");
 			draw_edit_controls<K>(g, target, gene, entity_total, sample);
 		}
 
 		if (info.group == K::wave_group)
 		{
-			draw_section_title("Wave preview");
+			org_ui::section("Wave preview");
 			draw_wave_overlay<K>(g, entity_total);
 		}
 
-		draw_section_title("About");
+		org_ui::section("About");
 		ImGui::PushTextWrapPos(0.f);
 		ImGui::TextDisabled("%s", info.tip);
 		ImGui::PopTextWrapPos();
 	}
 
-	template void draw_inspector_body<CellKind>(GnCtx&);
-	template void draw_inspector_body<TendonKind>(GnCtx&);
+	template void draw_inspector_body<CellKind>(GenesContext&);
+	template void draw_inspector_body<TendonKind>(GenesContext&);
 }

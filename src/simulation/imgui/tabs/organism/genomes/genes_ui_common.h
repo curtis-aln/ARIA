@@ -25,6 +25,7 @@
 #include <entities/genome/tendon_genome.h>
 #include <entities/spring/tendon.h>
 #include <imgui.h>
+#include <numbers>
 #include <simulation/context/sim_command.h>
 #include <vector>
 
@@ -52,21 +53,19 @@ namespace genes_ui
 	inline constexpr float k_limit_eps = 0.012f;       // normalised distance from 0 / 1 that counts as "at a limit"
 	inline constexpr float k_spawn_eps = 0.004f;       // slack before a gene counts as "outside its spawn range"
 	inline constexpr float k_converged = 0.03f;        // spread below this = converged
-	inline constexpr float k_two_pi = 6.28318530718f;
-	inline constexpr float k_pi = 3.14159265f;
+	inline constexpr float k_two_pi = std::numbers::pi_v<float> *2.f;
+	inline constexpr float k_pi = std::numbers::pi_v<float>;
 
 	// ── Palette ──────────────────────────────────────────────────────────────
-	inline constexpr ImVec4 k_accent = { 0.55f, 0.78f, 1.00f, 1.f };
-	inline constexpr ImVec4 k_orange = { 1.00f, 0.70f, 0.25f, 1.f };
+	// good / warn / accent are the shared organism_ui.h colours (k_en_col_good, k_en_col_warn, k_col_schedule)
 	inline constexpr ImVec4 k_derived = { 0.65f, 0.90f, 0.70f, 1.f };
-	inline constexpr ImVec4 k_good = { 0.30f, 0.85f, 0.35f, 1.f };
 	inline constexpr ImVec4 k_value_text = { 0.86f, 0.88f, 0.94f, 1.f };
 
 	static_assert(CellGenome::gene_count <= k_max_genes && TendonGenome::gene_count <= k_max_genes, "raise k_max_genes");
 	static_assert(static_cast<int>(GeneGroup::Count) <= 32, "closed_groups is a 32-bit mask");
 
 	// ── Context handed to every helper ───────────────────────────────────────
-	struct GnCtx
+	struct GenesContext
 	{
 		GenesTabState& st;
 		ImGuiContext& ctx;
@@ -83,6 +82,14 @@ namespace genes_ui
 
 	// Per-entity absolute caps used to turn a 0..1 gene into real units (springs have none)
 	struct Maxes { float energy = 0.f, integrity = 0.f, nutrients = 0.f; };
+
+	// Level (0..1) of an oscillator gene set `ticks_ahead` ticks from now, driven by the live phase so tendon sync is included.
+	template <typename Genome>
+	float oscillator_level(const Genome& genome, const float phase, const float ticks_ahead)
+	{
+		const float wave = std::sin(phase + genome.template get<Genome::Offset>() + genome.template get<Genome::Frequency>() * ticks_ahead);
+		return std::clamp(genome.template get<Genome::VerticalShift>() + genome.template get<Genome::Amplitude>() * wave, 0.f, 1.f);
+	}
 
 	// ── Kind adaptors: everything that differs between cells and springs ─────
 	struct CellKind
@@ -109,20 +116,14 @@ namespace genes_ui
 			return { c.max_energy, c.max_integrity, c.max_nutrients };
 		}
 
-		static const std::vector<int>& order(const GnCtx& g) { return g.cell_order; }
-		static const std::vector<int>& rank(const GnCtx& g) { return g.cell_rank; }
-		static int target(const GnCtx& g) { return g.sel_cell; }
-		static bool selected(const GnCtx& g, const int i) { return !g.sel_is_spring && g.sel_cell == i; }
-		static void select(GnCtx& g, const int i) { g.sel_cell = i; g.sel_is_spring = false; }
+		static const std::vector<int>& order(const GenesContext& g) { return g.cell_order; }
+		static const std::vector<int>& rank(const GenesContext& g) { return g.cell_rank; }
+		static int target(const GenesContext& g) { return g.sel_cell; }
+		static bool selected(const GenesContext& g, const int i) { return !g.sel_is_spring && g.sel_cell == i; }
+		static void select(GenesContext& g, const int i) { g.sel_cell = i; g.sel_is_spring = false; }
 		static CommandType command() { return CommandType::SetCellGene; }
 
-		// Level of the grip wave `k` ticks from now, driven by the live phase (so tendon sync is included)
-		static float wave_level(const Genome& gn, const float phase, const float k)
-		{
-			using G = CellGenome;
-			const float s = std::sin(phase + gn.get<G::Offset>() + gn.get<G::Frequency>() * k);
-			return std::clamp(gn.get<G::VerticalShift>() + gn.get<G::Amplitude>() * s, 0.f, 1.f);
-		}
+		static float wave_level(const Genome& genome, const float phase, const float ticks_ahead) { return oscillator_level(genome, phase, ticks_ahead); }
 	};
 
 	struct TendonKind
@@ -144,34 +145,29 @@ namespace genes_ui
 
 		static Maxes maxes(const OrganismTracker&, const int) { return {}; }
 
-		static const std::vector<int>& order(const GnCtx& g) { return g.spring_order; }
-		static const std::vector<int>& rank(const GnCtx& g) { return g.spring_rank; }
-		static int target(const GnCtx& g) { return g.sel_spring; }
-		static bool selected(const GnCtx& g, const int i) { return g.sel_is_spring && g.sel_spring == i; }
-		static void select(GnCtx& g, const int i) { g.sel_spring = i; g.sel_is_spring = true; }
+		static const std::vector<int>& order(const GenesContext& g) { return g.spring_order; }
+		static const std::vector<int>& rank(const GenesContext& g) { return g.spring_rank; }
+		static int target(const GenesContext& g) { return g.sel_spring; }
+		static bool selected(const GenesContext& g, const int i) { return g.sel_is_spring && g.sel_spring == i; }
+		static void select(GenesContext& g, const int i) { g.sel_spring = i; g.sel_is_spring = true; }
 		static CommandType command() { return CommandType::SetTendonGene; }
 
-		static float wave_level(const Genome& gn, const float phase, const float k)
-		{
-			using G = TendonGenome;
-			const float s = std::sin(phase + gn.get<G::Offset>() + gn.get<G::Frequency>() * k);
-			return std::clamp(gn.get<G::VerticalShift>() + gn.get<G::Amplitude>() * s, 0.f, 1.f);
-		}
+		static float wave_level(const Genome& genome, const float phase, const float ticks_ahead) { return oscillator_level(genome, phase, ticks_ahead); }
 	};
 
 	// How many columns a matrix draws for this kind
 	template <class K>
-	int entity_count(const GnCtx& g)
+	int entity_count(const GenesContext& g)
 	{
 		return std::min({ K::count(g.t), static_cast<int>(K::order(g).size()), k_max_entities });
 	}
 
 	// ── Reading genes ────────────────────────────────────────────────────────
 	// One entity's value for one gene: real units, raw 0..1 gene value, and mutation strength.
-	struct Sample { float pheno, norm, sigma; };
+	struct GeneSample { float pheno, norm, sigma; };
 
 	template <class K>
-	Sample read(const OrganismTracker& t, const int idx, const size_t gene)
+	GeneSample read(const OrganismTracker& t, const int idx, const size_t gene)
 	{
 		const auto& gn = K::genome(t, idx);
 		return { gn.phenotype(gene), gn.gene_value(gene), gn.gene_mutation_strength(gene) };
@@ -181,9 +177,9 @@ namespace genes_ui
 	float sigma_pos(float sigma);
 
 	// Where a sample's bar ends in the current metric (0..1)
-	inline float metric_pos(const Sample& s, const GnMetric metric)
+	inline float metric_pos(const GeneSample& s, const GenesMetric metric)
 	{
-		return metric == GnMetric::Sigma ? sigma_pos(s.sigma) : s.norm;
+		return metric == GenesMetric::Sigma ? sigma_pos(s.sigma) : s.norm;
 	}
 
 	// Per-gene summary across the whole organism
@@ -200,17 +196,17 @@ namespace genes_ui
 	struct GeneFlags { bool at_min = false, at_max = false, above_spawn = false, below_spawn = false; };
 
 	// ── genes_stats.cpp ──────────────────────────────────────────────────────
-	template <class K> RowStats compute_stats(const GnCtx& g, size_t gene, int entity_total);
+	template <class K> RowStats compute_stats(const GenesContext& g, size_t gene, int entity_total);
 	template <class K> GeneFlags flags_for(const OrganismTracker& t, int idx, size_t gene, float norm);
 
 	// ── genes_ui_util.cpp: formatting ────────────────────────────────────────
-	void format_value(char* buf, size_t n, const GeneInfo& info, GnMetric metric, float pheno, float norm, float sigma);
+	void format_value(char* buf, size_t n, const GeneInfo& info, GenesMetric metric, float pheno, float norm, float sigma);
 	// Plain-language meaning of a value (period in frames, absolute energy, ...). False when the gene has none.
 	bool derived_text(const GeneInfo& info, float value, const Maxes& maxes, char* out, size_t n);
 	bool icontains(const char* haystack, const char* needle);
 
 	// ── genes_ui_util.cpp: colours ───────────────────────────────────────────
-	ImU32  col32(const sf::Color& c, int alpha);
+	ImU32  genome_col32(const sf::Color& c, int alpha);
 	ImU32  bright32(const sf::Color& c, int alpha);    // genome colours can be very dark: lift them for the dark UI
 	ImVec4 bright4(const sf::Color& c, float alpha);
 	ImU32  scale_alpha(ImU32 color, float factor);
@@ -227,19 +223,18 @@ namespace genes_ui
 	void draw_flag_lines(const GeneFlags& flags);
 
 	// ── genes_ui_util.cpp: layout helpers ────────────────────────────────────
-	void draw_section_title(const char* title);
 	void draw_property(const char* label, const char* fmt, ...) IM_FMTARGS(2);
 	void draw_property_colored(const char* label, const ImVec4& color, const char* fmt, ...) IM_FMTARGS(3);
 	// Joined rounded buttons; returns true when the selection changed.
 	bool segmented_control(const char* id, const char* const* labels, int count, int& selected);
 
 	// ── genes_tooltips.cpp ───────────────────────────────────────────────────
-	template <class K> void gene_tooltip(const GnCtx& g, int idx, int k, size_t gene, const Sample& s);
-	template <class K> void entity_tooltip(const GnCtx& g, int idx, int k, int entity_total);
+	template <class K> void gene_tooltip(const GenesContext& g, int idx, int k, size_t gene, const GeneSample& s);
+	template <class K> void entity_tooltip(const GenesContext& g, int idx, int k, int entity_total);
 
 	// ── genes_matrix.cpp ─────────────────────────────────────────────────────
-	template <class K> void draw_table(GnCtx& g, const char* child_id, const char* table_id, const char* title, float width);
+	template <class K> void draw_table(GenesContext& g, const char* child_id, const char* table_id, const char* title, float width);
 
 	// ── genes_inspector.cpp ──────────────────────────────────────────────────
-	template <class K> void draw_inspector_body(GnCtx& g);
+	template <class K> void draw_inspector_body(GenesContext& g);
 }

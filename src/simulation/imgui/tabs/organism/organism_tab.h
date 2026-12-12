@@ -20,11 +20,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  Genes tab: view state (everything else is read from the snapshot each frame)
 // ─────────────────────────────────────────────────────────────────────────────
-enum class GnMetric : uint8_t { Value, Gene, Sigma };
+enum class GenesMetric : uint8_t { Value, Gene, Sigma };
 
 struct GenesTabState
 {
-	GnMetric metric = GnMetric::Value;
+	GenesMetric metric = GenesMetric::Value;
 	bool     sort_by_spread = false;
 	bool     hide_converged = false;
 	bool     show_flags = true;
@@ -191,7 +191,7 @@ private:
 	void draw_cells_springs_tab(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
 	void draw_mutation_controls(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
 
-	void draw_genes_tab(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
+	void draw_genes_tab(ImGuiContext& ctx, const OrganismTracker& protozoa);
 
 	void draw_wave_panel(ImGuiContext& ctx, const char* child_id, const char* description,
 		double now, int idx, const char* value_label, float actual_value, ImVec4 col,

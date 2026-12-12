@@ -106,7 +106,7 @@ void OrganismTab::draw(const SimSnapshot& snap, ImGuiContext& ctx)
 		ImGui::EndTabItem();
 	}
 	if (ImGui::BeginTabItem("Energy")) { draw_energy_tab(ctx, snap); ImGui::EndTabItem(); }
-	if (ImGui::BeginTabItem("Genes")) { draw_genes_tab(snap, ctx, protozoa); ImGui::EndTabItem(); }
+	if (ImGui::BeginTabItem("Genes")) { draw_genes_tab(ctx, protozoa); ImGui::EndTabItem(); }
 	if (ImGui::BeginTabItem("Brain")) { Brain();                    ImGui::EndTabItem(); }
 	ImGui::PopStyleVar();
 
@@ -161,17 +161,17 @@ void OrganismTab::rebuild_ordering(const OrganismTracker& t)
 	m_sel_cell_idx_ = nc > 0 ? m_cell_order_[0] : 0;
 	if (m_sel_cell_key_ != k_no_key)
 	{
-		const auto it = std::lower_bound(m_sorted_cell_keys_.begin(), m_sorted_cell_keys_.end(), m_sel_cell_key_);
-		if (it != m_sorted_cell_keys_.end() && *it == m_sel_cell_key_)
-			m_sel_cell_idx_ = m_cell_order_[static_cast<size_t>(it - m_sorted_cell_keys_.begin())];
+		const int rank = org_ui::index_of_sorted_key(m_sorted_cell_keys_, m_sel_cell_key_);
+		if (rank >= 0)
+			m_sel_cell_idx_ = m_cell_order_[static_cast<size_t>(rank)];
 	}
 
 	m_sel_spring_idx_ = ns > 0 ? m_spring_order_[0] : 0;
 	if (m_sel_spring_key_ != k_no_key)
 	{
-		const auto it = std::lower_bound(spring_keys.begin(), spring_keys.end(), m_sel_spring_key_);
-		if (it != spring_keys.end() && *it == m_sel_spring_key_)
-			m_sel_spring_idx_ = m_spring_order_[static_cast<size_t>(it - spring_keys.begin())];
+		const int rank = org_ui::index_of_sorted_key(spring_keys, m_sel_spring_key_);
+		if (rank >= 0)
+			m_sel_spring_idx_ = m_spring_order_[static_cast<size_t>(rank)];
 	}
 }
 
@@ -202,9 +202,7 @@ void OrganismTab::push_highlight(ImGuiContext& ctx, const uint32_t key)
 
 int OrganismTab::relative_cell_index(const uint32_t abs_id) const
 {
-	const auto it = std::lower_bound(m_sorted_cell_keys_.begin(), m_sorted_cell_keys_.end(), abs_id);
-	return (it != m_sorted_cell_keys_.end() && *it == abs_id)
-		? static_cast<int>(it - m_sorted_cell_keys_.begin()) : -1;
+	return org_ui::index_of_sorted_key(m_sorted_cell_keys_, abs_id);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -355,12 +353,10 @@ void OrganismTab::draw_cells_springs_tab(const SimSnapshot& snap, ImGuiContext& 
 			const int i = m_spring_order_[k];
 			const Tendon& s = protozoa.springs[i];
 
-			char a[8], b[8], id[16], lbl[40];
-			const int ra = relative_cell_index(s.cell_A_id), rb = relative_cell_index(s.cell_B_id);
-			if (ra >= 0) snprintf(a, sizeof a, "%d", ra); else snprintf(a, sizeof a, "?");
-			if (rb >= 0) snprintf(b, sizeof b, "%d", rb); else snprintf(b, sizeof b, "?");
+			char id[16], lbl[40];
+			const org_ui::IndexLabel a(relative_cell_index(s.cell_A_id)), b(relative_cell_index(s.cell_B_id));
 			snprintf(id, sizeof id, "##spr%d", k);
-			snprintf(lbl, sizeof lbl, "Spring %d: %s-%s", k, a, b);
+			snprintf(lbl, sizeof lbl, "Spring %d: %s-%s", k, a.text, b.text);
 
 			const sf::Color col = s.genome.outer_color();
 			if (colour_row(id, lbl, col, col, m_sel_is_spring_ && m_sel_spring_idx_ == i))

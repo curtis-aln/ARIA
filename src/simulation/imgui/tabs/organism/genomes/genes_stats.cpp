@@ -15,7 +15,7 @@ namespace genes_ui
 	// Mean and spread of one gene across the first `entity_total` entities.
 	// Genes that wrap around (angles, phases) use circular statistics, so 0.99 and 0.01 count as close.
 	template <class K>
-	RowStats compute_stats(const GnCtx& g, const size_t gene, const int entity_total)
+	RowStats compute_stats(const GenesContext& g, const size_t gene, const int entity_total)
 	{
 		RowStats stats;
 		if (entity_total <= 0)
@@ -25,8 +25,8 @@ namespace genes_ui
 		const auto& first_genome = K::genome(g.t, order[0]);
 		const bool wraps = first_genome.gene_wraps(gene);
 		const Range limits = first_genome.limits(gene);
-		const GnMetric metric = g.st.metric;
-		const bool circular = wraps && metric != GnMetric::Sigma;
+		const GenesMetric metric = g.st.metric;
+		const bool circular = wraps && metric != GenesMetric::Sigma;
 
 		// Running sums over every entity
 		float sum_pos = 0.f, sum_pos_sq = 0.f;                       // bar positions in the current metric
@@ -34,15 +34,18 @@ namespace genes_ui
 		float sum_cos = 0.f, sum_sin = 0.f;                          // unit vectors for the circular mean
 		for (int k = 0; k < entity_total; ++k)
 		{
-			const Sample s = read<K>(g.t, order[k], gene);
+			const GeneSample s = read<K>(g.t, order[k], gene);
 			const float pos = metric_pos(s, metric);
 			sum_pos += pos;
 			sum_pos_sq += pos * pos;
 			sum_pheno += s.pheno;
 			sum_sigma += s.sigma;
 			sum_norm += s.norm;
-			sum_cos += std::cos(k_two_pi * s.norm);
-			sum_sin += std::sin(k_two_pi * s.norm);
+			if (wraps)
+			{
+				sum_cos += std::cos(k_two_pi * s.norm);
+				sum_sin += std::sin(k_two_pi * s.norm);
+			}
 		}
 
 		const float inv_count = 1.f / static_cast<float>(entity_total);
@@ -59,7 +62,7 @@ namespace genes_ui
 			stats.mean_norm = sum_norm * inv_count;
 			stats.mean_pheno = sum_pheno * inv_count;
 		}
-		stats.mean_pos = (metric == GnMetric::Sigma) ? sigma_pos(stats.mean_sigma) : stats.mean_norm;
+		stats.mean_pos = (metric == GenesMetric::Sigma) ? sigma_pos(stats.mean_sigma) : stats.mean_norm;
 
 		if (entity_total >= 2)
 		{
@@ -98,8 +101,8 @@ namespace genes_ui
 		return flags;
 	}
 
-	template RowStats compute_stats<CellKind>(const GnCtx&, size_t, int);
-	template RowStats compute_stats<TendonKind>(const GnCtx&, size_t, int);
+	template RowStats compute_stats<CellKind>(const GenesContext&, size_t, int);
+	template RowStats compute_stats<TendonKind>(const GenesContext&, size_t, int);
 	template GeneFlags flags_for<CellKind>(const OrganismTracker&, int, size_t, float);
 	template GeneFlags flags_for<TendonKind>(const OrganismTracker&, int, size_t, float);
 }

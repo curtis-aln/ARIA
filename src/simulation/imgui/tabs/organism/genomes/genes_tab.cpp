@@ -18,7 +18,6 @@ namespace genes_ui
 	{
 		constexpr ImU32 k_col_chip_bg = IM_COL32(30, 33, 42, 255);
 		constexpr ImU32 k_col_chip_border = IM_COL32(58, 62, 78, 255);
-		constexpr ImVec4 k_chip_label = { 0.55f, 0.58f, 0.65f, 1.f };
 
 		// ── Summary chips ────────────────────────────────────────────────────
 		// Numbers gathered from the tracker for the chip row
@@ -92,15 +91,14 @@ namespace genes_ui
 			ImDrawList* dl = ImGui::GetWindowDrawList();
 			dl->AddRectFilled(p0, { p0.x + width, p0.y + height }, k_col_chip_bg, rounding);
 			dl->AddRect(p0, { p0.x + width, p0.y + height }, k_col_chip_border, rounding);
-			dl->AddText({ p0.x + pad_x, p0.y + 2.f }, ImGui::GetColorU32(k_chip_label), label);
+			dl->AddText({ p0.x + pad_x, p0.y + 2.f }, ImGui::GetColorU32(k_en_col_dim), label);
 			dl->AddText({ p0.x + pad_x + label_size.x + gap, p0.y + 2.f }, ImGui::GetColorU32(value_color), value);
 
 			ImGui::Dummy({ width, height });
-			if (tooltip && ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", tooltip);
+			ITab::tip(tooltip);
 		}
 
-		void draw_summary(const GnCtx& g)
+		void draw_summary(const GenesContext& g)
 		{
 			const OrganismSummary s = summarise_organism(g.t);
 			if (s.cells == 0)
@@ -135,7 +133,7 @@ namespace genes_ui
 			std::snprintf(tooltip, sizeof tooltip, "%d of %d cells must be ready for the organism to reproduce (%d now)",
 				s.quorum_needed, s.cells, s.cells_ready);
 			std::snprintf(value, sizeof value, "%d / %d", s.cells_ready, s.quorum_needed);
-			draw_stat_chip(flow, "Ready", value, s.cells_ready >= s.quorum_needed ? k_good : k_orange, tooltip);
+			draw_stat_chip(flow, "Ready", value, s.cells_ready >= s.quorum_needed ? k_en_col_good : k_en_col_warn, tooltip);
 		}
 
 		// ── Toolbar ──────────────────────────────────────────────────────────
@@ -152,8 +150,8 @@ namespace genes_ui
 			ImGui::Spacing();
 			ImGui::TextWrapped("Bar = position inside the gene's limits (Sigma view: log position inside the sigma range).");
 			ImGui::TextWrapped("Spread = how much the organism's cells differ for this trait (0 = identical).");
-			ImGui::TextColored(k_orange, "Orange edge = gene sits at one of its limits");
-			ImGui::TextColored(k_accent, "Small triangle = outside the generation-0 spawn range (up = above, down = below)");
+			ImGui::TextColored(k_en_col_warn, "Orange edge = gene sits at one of its limits");
+			ImGui::TextColored(k_col_schedule, "Small triangle = outside the generation-0 spawn range (up = above, down = below)");
 			ImGui::TextDisabled("Clicking a cell or header selects it here and in Cells & Springs");
 
 			ImGui::PopTextWrapPos();
@@ -169,7 +167,7 @@ namespace genes_ui
 			static const char* const metric_labels[] = { "Value", "Gene", "Sigma" };
 			int metric = static_cast<int>(st.metric);
 			if (segmented_control("##gn_metric", metric_labels, 3, metric))
-				st.metric = static_cast<GnMetric>(metric);
+				st.metric = static_cast<GenesMetric>(metric);
 
 			ImGui::SameLine(0.f, 14.f);
 			ImGui::Checkbox("Sort by spread", &st.sort_by_spread);
@@ -227,7 +225,7 @@ namespace genes_ui
 // ─────────────────────────────────────────────────────────────────────────────
 //  Top-level draw
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_genes_tab(const SimSnapshot& /*snap*/, ImGuiContext& ctx, const OrganismTracker& protozoa)
+void OrganismTab::draw_genes_tab(ImGuiContext& ctx, const OrganismTracker& protozoa)
 {
 	using namespace genes_ui;
 
@@ -238,7 +236,7 @@ void OrganismTab::draw_genes_tab(const SimSnapshot& /*snap*/, ImGuiContext& ctx,
 		st.initialised = true;
 	}
 
-	GnCtx g{ st, ctx, protozoa, m_sel_cell_idx_, m_sel_spring_idx_, m_sel_is_spring_,
+	GenesContext g{ st, ctx, protozoa, m_sel_cell_idx_, m_sel_spring_idx_, m_sel_is_spring_,
 		m_cell_order_, m_cell_rank_, m_spring_order_, m_spring_rank_, m_sorted_cell_keys_ };
 
 	const float spacing = ImGui::GetStyle().ItemSpacing.x;

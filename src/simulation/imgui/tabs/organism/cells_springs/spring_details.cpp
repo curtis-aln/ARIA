@@ -54,7 +54,8 @@ void OrganismTab::draw_spring_detail(ImGuiContext& ctx, const Tendon& s, const i
 	ImGui::BeginChild("SL_stat", spring_cell_box_size, true);
 
 	ImGui::TextDisabled("Tendon %d", spring_rel);
-	ImGui::Text("Cell %d -> Cell %d", relative_cell_index(s.cell_A_id), relative_cell_index(s.cell_B_id));
+	const IndexLabel from(relative_cell_index(s.cell_A_id)), to(relative_cell_index(s.cell_B_id));
+	ImGui::Text("Cell %s -> Cell %s", from.text, to.text);
 
 	section("Absolute ids");
 	row("Tendon", "%u", static_cast<unsigned>(s.id_));

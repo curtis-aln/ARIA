@@ -223,18 +223,25 @@ struct ITab
         return changed;
     }
 
+    // Slider for a command the caller has already filled in (section, type, targets...); only float_val comes from the slider.
+    static bool cmd_slider_float_for(ImGuiContext& ctx, const SimCommand& command, const float live, const float lo, const float hi,
+        const char* fmt, const float width = -FLT_MIN)
+    {
+        ImGui::PushID(static_cast<int>(command.type));
+        const bool changed = float_slider_core(ctx, command, live, lo, hi, fmt, 0, 1.f, width);
+        ImGui::PopID();
+        return changed;
+    }
+
     // Unlabelled slider for one parameter of one particular cell or tendon: the command carries
     // `target_idx` (SimCommand::cell_tendon_idx). `width` lets several sit side by side on a row.
     static bool cmd_slider_float_at(ImGuiContext& ctx, const CommandSection section, const int target_idx,
         const float live, const float lo, const float hi, const char* fmt, const CommandType type,
         const float width = -FLT_MIN)
     {
-        ImGui::PushID(static_cast<int>(type));
         SimCommand cmd{ .section = section, .type = type };
         cmd.cell_tendon_idx = target_idx;
-        const bool changed = float_slider_core(ctx, cmd, live, lo, hi, fmt, 0, 1.f, width);
-        ImGui::PopID();
-        return changed;
+        return cmd_slider_float_for(ctx, cmd, live, lo, hi, fmt, width);
     }
 
     static bool cmd_slider_int(ImGuiContext& ctx, const CommandSection section, const char* label,

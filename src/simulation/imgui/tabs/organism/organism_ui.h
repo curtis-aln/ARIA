@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <imgui.h>
 #include <initializer_list>
+#include <vector>
+#include <cstdint>
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Energy tab: palette
@@ -171,26 +173,49 @@ namespace org_ui
 		ImGui::Separator();
 	}
 
+	// "label        value" with the value starting at `label_column`; `color` may be null.
+	inline void row_v(const float label_column, const char* label, const ImVec4* color, const char* fmt, va_list args)
+	{
+		ImGui::TextDisabled("%s", label);
+		ImGui::SameLine(label_column);
+		if (color) ImGui::TextColoredV(*color, fmt, args);
+		else       ImGui::TextV(fmt, args);
+	}
+
 	// "label        value": dim label, value in a second column.
 	IM_FMTARGS(2) inline void row(const char* label, const char* fmt, ...)
 	{
-		ImGui::TextDisabled("%s", label);
-		ImGui::SameLine(k_label_column);
 		va_list args;
 		va_start(args, fmt);
-		ImGui::TextV(fmt, args);
+		row_v(k_label_column, label, nullptr, fmt, args);
 		va_end(args);
 	}
 
 	IM_FMTARGS(3) inline void row(const char* label, const ImVec4& color, const char* fmt, ...)
 	{
-		ImGui::TextDisabled("%s", label);
-		ImGui::SameLine(k_label_column);
 		va_list args;
 		va_start(args, fmt);
-		ImGui::TextColoredV(color, fmt, args);
+		row_v(k_label_column, label, &color, fmt, args);
 		va_end(args);
 	}
+
+	// Position of `key` in an ascending key list, or -1 if absent.
+	[[nodiscard]] inline int index_of_sorted_key(const std::vector<uint32_t>& sorted_keys, const uint32_t key)
+	{
+		const auto it = std::lower_bound(sorted_keys.begin(), sorted_keys.end(), key);
+		return (it != sorted_keys.end() && *it == key) ? static_cast<int>(it - sorted_keys.begin()) : -1;
+	}
+
+	// "3" for a known index, "?" for -1 (e.g. a cell that is not in this organism).
+	struct IndexLabel
+	{
+		char text[12];
+		explicit IndexLabel(const int index)
+		{
+			if (index >= 0) std::snprintf(text, sizeof text, "%d", index);
+			else            std::snprintf(text, sizeof text, "?");
+		}
+	};
 
 	// A row of equal-width draw_tile()s filling the available width.
 	struct TileSpec
