@@ -46,6 +46,7 @@ inline static constexpr ImVec4 integrity_bar_col = k_en_col_integrity;
 
 inline constexpr float k_speed_ref = 0.5f;   // speed at which the compass arrow reaches ~76% of its radius; tune to your sim
 
+inline ImU32 col32(const ImVec4& c) { return ImGui::ColorConvertFloat4ToU32(c); }   // alpha taken from the colour
 inline ImU32 col32(const ImVec4& c, const float a) { return ImGui::ColorConvertFloat4ToU32({ c.x, c.y, c.z, a }); }
 
 inline bool hover_rect(const ImVec2 a, const ImVec2 b) { return ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(a, b); }
@@ -249,6 +250,121 @@ namespace org_ui
 			origin.x += width + gap;
 		}
 		ImGui::Dummy({ 0.f, height });
+	}
+
+	[[nodiscard]] inline float safe_frac(const float numerator, const float denominator)
+	{
+		return denominator > 0.f ? std::clamp(numerator / denominator, 0.f, 1.f) : 0.f;
+	}
+
+	// ── Panel opacity ────────────────────────────────────────────────────────
+	inline constexpr float k_theme_child_alpha = 0.60f;   // keep in sync with ImGuiCol_ChildBg in theme.h
+
+	// 1 at the theme's child-background alpha, lower when the control panel's opacity slider is turned down.
+	// Fills drawn by hand multiply their alpha by this so they fade together with the panel.
+	[[nodiscard]] inline float panel_opacity()
+	{
+		return std::clamp(ImGui::GetStyleColorVec4(ImGuiCol_ChildBg).w / k_theme_child_alpha, 0.f, 1.f);
+	}
+
+	// Rounded child panel a touch lighter than whatever is behind it. It takes the panel's own alpha, so it fades with
+	// the opacity slider. The style only matters while BeginChild runs, so it is popped straight away.
+	// The caller must always call EndChild().
+	inline bool begin_card(const char* id, const float width)
+	{
+		constexpr float lift = 0.04f;
+		ImVec4 background = ImGui::GetStyleColorVec4(ImGuiCol_ChildBg);
+		background.x += lift;
+		background.y += lift;
+		background.z += lift;
+
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 5.f);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { 8.f, 6.f });
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, background);
+		ImGui::PushStyleColor(ImGuiCol_Border, k_en_col_card_border);
+		const bool open = ImGui::BeginChild(id, { width, -1.f }, true, ImGuiWindowFlags_NoScrollbar);
+		ImGui::PopStyleColor(2);
+		ImGui::PopStyleVar(2);
+		return open;
+	}
+
+	// "label            value" with the value right-aligned to the edge of the available width. `color` may be null.
+	inline void row_right_v(const char* label, const ImVec4* color, const char* fmt, va_list args)
+	{
+		char text[64];
+		std::vsnprintf(text, sizeof text, fmt, args);
+
+		ImGui::TextUnformatted(label);
+		ImGui::SameLine();
+		const float padding = ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(text).x;
+		if (padding > 0.f)
+			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + padding);
+		if (color) ImGui::TextColored(*color, "%s", text);
+		else       ImGui::TextUnformatted(text);
+	}
+
+	IM_FMTARGS(2) inline void row_right(const char* label, const char* fmt, ...)
+	{
+		va_list args;
+		va_start(args, fmt);
+		row_right_v(label, nullptr, fmt, args);
+		va_end(args);
+	}
+
+	IM_FMTARGS(3) inline void row_right(const char* label, const ImVec4& color, const char* fmt, ...)
+	{
+		va_list args;
+		va_start(args, fmt);
+		row_right_v(label, &color, fmt, args);
+		va_end(args);
+	}
+
+	// Joined rounded buttons; returns true when the selection changed.
+	inline bool segmented_control(const char* id, const char* const* labels, const int count, int& selected)
+	{
+		constexpr float h_pad = 8.f;
+		constexpr float rounding = 4.f;
+
+		ImDrawList* dl = ImGui::GetWindowDrawList();
+		const float height = ImGui::GetFrameHeight();
+		bool changed = false;
+
+		ImGui::PushID(id);
+		for (int i = 0; i < count; ++i)
+		{
+			const ImVec2 text_size = ImGui::CalcTextSize(labels[i]);
+			const ImVec2 p0 = ImGui::GetCursorScreenPos();
+			const ImVec2 p1{ p0.x + text_size.x + h_pad * 2.f, p0.y + height };
+
+			ImGui::PushID(i);
+			if (ImGui::InvisibleButton("##segment", { p1.x - p0.x, height }) && selected != i)
+			{
+				selected = i;
+				changed = true;
+			}
+			const bool hovered = ImGui::IsItemHovered();
+			ImGui::PopID();
+
+			// Only the outer ends are rounded so the segments read as one control
+			ImDrawFlags corners = ImDrawFlags_RoundCornersNone;
+			if (count == 1)            corners = ImDrawFlags_RoundCornersAll;
+			else if (i == 0)           corners = ImDrawFlags_RoundCornersLeft;
+			else if (i == count - 1)   corners = ImDrawFlags_RoundCornersRight;
+
+			const bool active = selected == i;
+			const ImU32 fill = active ? IM_COL32(62, 92, 158, 255)
+				: hovered ? IM_COL32(48, 51, 64, 255)
+				: IM_COL32(36, 38, 48, 255);
+			dl->AddRectFilled(p0, p1, fill, rounding, corners);
+			dl->AddRect(p0, p1, IM_COL32(72, 76, 94, 255), rounding, corners);
+			dl->AddText({ p0.x + h_pad, p0.y + (height - text_size.y) * 0.5f },
+				active ? IM_COL32(240, 244, 255, 255) : IM_COL32(180, 186, 205, 255), labels[i]);
+
+			if (i + 1 < count)
+				ImGui::SameLine(0.f, 0.f);
+		}
+		ImGui::PopID();
+		return changed;
 	}
 
 	// ── Plot panels ──────────────────────────────────────────────────────────

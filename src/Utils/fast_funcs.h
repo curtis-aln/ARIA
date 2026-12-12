@@ -1,9 +1,13 @@
 #pragma once
 
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
 // a faster implementation of the round function
 inline float fast_round(float x)
 {
-	return x >= 0.0f ? floorf(x + 0.5f) : ceilf(x - 0.5f);
+	return std::trunc(x + std::copysign(0.49999997f, x));
 }
 
 inline float fast_sqrt(float x)

@@ -7,6 +7,14 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Rect.hpp>
 
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <random>
+#include <stdexcept>
+#include <type_traits>
+#include <vector>
+
 namespace Random
 {
     inline thread_local std::mt19937 rng{ std::random_device{}() };
@@ -41,9 +49,8 @@ namespace Random
         }
         else
         {
-            // Map raw mt19937 output to [0,1) then scale — no distribution object.
-            constexpr float scale = 1.f / static_cast<float>(0xFFFFFFFFu);
-            const float t = static_cast<float>(rng()) * scale;
+            // top 24 bits -> exactly representable, so t is in [0, 1)
+            const float t = static_cast<float>(rng() >> 8) * (1.f / 16777216.f);
             return min + t * (max - min);
         }
     }
@@ -81,13 +88,17 @@ namespace Random
     template<typename Type>
     sf::Vector2<Type> rand_pos_in_rect(const sf::Rect<Type>& rect)
     {
-        return { rand_range(rect.position.x, rect.position.x + rect.size.x),
-                rand_range(rect.position.y, rect.position.y + rect.size.y) };
+        // integer rand_range is inclusive, so stop one short of the far edge
+        constexpr Type edge = std::is_integral_v<Type> ? Type(1) : Type(0);
+        return { rand_range(rect.position.x, rect.position.x + rect.size.x - edge),
+                 rand_range(rect.position.y, rect.position.y + rect.size.y - edge) };
     }
 
     template<typename Type>
     sf::Vector2<Type> rand_position_in_circle(const sf::Vector2<Type>& center, float radius)
     {
+        static_assert(std::is_floating_point_v<Type>, "rand_position_in_circle needs a floating-point Type");
+
         float u = rand01_float(); // [0,1]
         float v = rand01_float(); // [0,1]
 
@@ -116,10 +127,8 @@ namespace Random
 
 namespace FastRandom
 {
-    // Not statistically rigorous — just a cheap, fast, "good enough" bit-mixer.
-    // 4 bytes of state vs mt19937's ~2.5KB: far friendlier to cache, no rejection
-    // loops, no distribution machinery.
-    inline thread_local uint32_t fast_state = std::random_device{}() | 1u; // must never be 0
+    inline thread_local uint32_t fast_state = 2463534242u;   // constant init: no TLS guard check
+    inline void seed(uint32_t s) { fast_state = s ? s : 1u; }
 
     inline uint32_t next_bits()
     {

@@ -9,7 +9,8 @@ namespace osc
 	// wraps any angle into [0, 2*pi)
 	inline float wrap_two_pi(float p)
 	{
-		return p - two_pi * std::floor(p / two_pi);
+		const float r = p - two_pi * std::floor(p / two_pi);
+		return r >= two_pi ? 0.f : r;
 	}
 
 	// shortest signed arc, in [-pi, pi]. 359 degrees ahead is 1 degree behind.

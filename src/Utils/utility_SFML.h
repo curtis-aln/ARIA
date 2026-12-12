@@ -1,6 +1,8 @@
 ﻿#pragma once
 
-#include <SFMl/Graphics.hpp>
+#include <SFML/Graphics.hpp>
+#include <algorithm>
+#include <cmath>
 #include "utility.h"
 
 inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f bottom_right, sf::RenderWindow& window, const sf::RenderStates& render_states = sf::RenderStates())
@@ -163,31 +165,26 @@ inline void draw_thick_line(sf::RenderWindow& window, const sf::Vector2f& point1
 
 
 inline void draw_arrow(sf::RenderWindow& window, const sf::Vector2f& start_pos, const sf::Vector2f& end_pos,
-	const float thickness, const float arrow_size, const sf::Color& fill_color, const sf::Color& outline_color)
+	const float thickness, const float arrow_size, const sf::Color& fill_color, const sf::Color& outline_color,
+	const float outline_thickness = 0.f)
 {
-	// Calculate the length and angle of the line
 	const float angle = std::atan2(end_pos.y - start_pos.y, end_pos.x - start_pos.x);
 
-	// Draw the line
-	const sf::Vector2f shortened_end_pos(end_pos.x - thickness * std::cos(angle), end_pos.y - thickness * std::sin(angle));
-
-	// Draw the line
-	draw_thick_line(window, start_pos, shortened_end_pos, thickness, 0.f, fill_color, outline_color);
-
-	// Calculate the tip of the arrow
+	// arrowhead base; the shaft stops exactly here (no gap, no overlap)
 	const sf::Vector2f arrow_tip(end_pos.x - arrow_size * std::cos(angle), end_pos.y - arrow_size * std::sin(angle));
 
-	// Draw the arrowhead (triangle)
-	// SFML 3.x change: sf::Triangles -> sf::PrimitiveType::Triangles
+	// skip the shaft if the arrow is shorter than its own head (it would draw backwards)
+	if ((end_pos - start_pos).lengthSquared() > arrow_size * arrow_size)
+		draw_thick_line(window, start_pos, arrow_tip, thickness, outline_thickness, fill_color, outline_color);
+
 	sf::VertexArray arrow(sf::PrimitiveType::Triangles, 3);
 	arrow[0].position = end_pos;
-	arrow[1].position = sf::Vector2f(arrow_tip.x + arrow_size * std::cos(angle + pi / 2.f),
-		arrow_tip.y + arrow_size * std::sin(angle + pi / 2.f));
-	arrow[2].position = sf::Vector2f(arrow_tip.x + arrow_size * std::cos(angle - pi / 2.f),
-		arrow_tip.y + arrow_size * std::sin(angle - pi / 2.f));
-	for (int i = 0; i < 3; ++i) {
+	arrow[1].position = { arrow_tip.x + arrow_size * std::cos(angle + pi / 2.f),
+						  arrow_tip.y + arrow_size * std::sin(angle + pi / 2.f) };
+	arrow[2].position = { arrow_tip.x + arrow_size * std::cos(angle - pi / 2.f),
+						  arrow_tip.y + arrow_size * std::sin(angle - pi / 2.f) };
+	for (int i = 0; i < 3; ++i)
 		arrow[i].color = fill_color;
-	}
 	window.draw(arrow);
 }
 
@@ -207,33 +204,20 @@ inline void draw_direction(sf::RenderWindow& window, const sf::Vector2f& positio
 
 inline sf::Vector2f get_center(const sf::RectangleShape& rect)
 {
-	// Get the position and size of the rectangle
-	const sf::Vector2f position = rect.getPosition();
-	const sf::Vector2f size = rect.getSize();
-
-	// Calculate the center point
-	const float center_x = position.x + size.x / 2;
-	const float center_y = position.y + size.y / 2;
-
-	return {center_x, center_y};
+	return rect.getTransform().transformPoint(rect.getSize() / 2.f);
 }
 
 
 // Function to perform linear interpolation between two colors A and B based on parameter X
 inline sf::Color interpolate_colors(const sf::Color& color_a, const sf::Color& color_b, float x) {
-	// Clamp x within the range [-1, 1]
 	x = std::max(-1.0f, std::min(1.0f, x));
+	const float t = (x + 1.0f) / 2.0f;
 
-	// Calculate interpolation factor transparency based on the normalized X value
-	float t = (x + 1.0f) / 2.0f;
-
-	// Interpolate each color component separately
-	const std::uint8_t r = static_cast<std::uint8_t>(color_a.r + t * (color_b.r - color_a.r));
-	const std::uint8_t g = static_cast<std::uint8_t>(color_a.g + t * (color_b.g - color_a.g));
-	const std::uint8_t b = static_cast<std::uint8_t>(color_a.b + t * (color_b.b - color_a.b));
-	 
-	// Return the interpolated color
-	return {r, g, b};
+	const auto r = static_cast<std::uint8_t>(color_a.r + t * (color_b.r - color_a.r));
+	const auto g = static_cast<std::uint8_t>(color_a.g + t * (color_b.g - color_a.g));
+	const auto b = static_cast<std::uint8_t>(color_a.b + t * (color_b.b - color_a.b));
+	const auto a = static_cast<std::uint8_t>(color_a.a + t * (color_b.a - color_a.a));
+	return { r, g, b, a };
 }
 
 
@@ -261,21 +245,24 @@ inline float get_line_angle(const sf::Vector2f& start_pos, const sf::Vector2f& e
 	float angle_degrees = angle_radians * (180.f / pi);
 
 	// Normalize the angle to be in the range [0, 360)
-	if (angle_degrees < 0)
-		angle_degrees += 360.f;
-
+	if (angle_degrees < 0.f) angle_degrees += 360.f;
+	if (angle_degrees >= 360.f) angle_degrees = 0.f;   // tiny negative + 360 rounds to 360
 	return angle_degrees;
 }
 
 
 // Function to find a point on the line segment pos1 to pos2
 // such that the distance from this point to pos2 is distance_from_pos2
-inline sf::Vector2f find_point_at_distance_from_pos2(const sf::Vector2f& pos1, const sf::Vector2f& pos2, const float distance_from_pos2) {
+inline sf::Vector2f find_point_at_distance_from_pos2(const sf::Vector2f& pos1, const sf::Vector2f& pos2, const float distance_from_pos2) 
+{
 	// Calculate the direction vector from pos1 to pos2
 	const sf::Vector2f dir = pos2 - pos1;
 
 	// Calculate the length (magnitude) of the direction vector
 	const float length = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+
+	if (length == 0.f) 
+		return pos2;
 
 	// Normalize the direction vector (convert it to a unit vector)
 	const sf::Vector2f unit_dir = dir / length;

@@ -225,8 +225,6 @@ namespace genes_ui
 	// ── genes_ui_util.cpp: layout helpers ────────────────────────────────────
 	void draw_property(const char* label, const char* fmt, ...) IM_FMTARGS(2);
 	void draw_property_colored(const char* label, const ImVec4& color, const char* fmt, ...) IM_FMTARGS(3);
-	// Joined rounded buttons; returns true when the selection changed.
-	bool segmented_control(const char* id, const char* const* labels, int count, int& selected);
 
 	// ── genes_tooltips.cpp ───────────────────────────────────────────────────
 	template <class K> void gene_tooltip(const GenesContext& g, int idx, int k, size_t gene, const GeneSample& s);

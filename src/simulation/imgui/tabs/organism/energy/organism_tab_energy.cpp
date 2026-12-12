@@ -1,24 +1,14 @@
 // Energy tab: history recording, card layout, and the organism gauges card.
-#include "energy_ui_common.h"
+#include "../organism_tab.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 
-using namespace en_ui;
+using namespace org_ui;
 
 namespace
 {
-	// ── Gauge slots ──────────────────────────────────────────────────────────
-	// One slot per gauge. The same index is used for EnergyStats' per-gauge arrays and for
-	// EnergyHistory::Series, so the order here must match the history enum.
-	enum GaugeSlot { SlotEnergy = 0, SlotNutrients = 1, SlotIntegrity = 2, SlotCount = 3 };
-
-	static_assert(static_cast<int>(EnergyHistory::Energy) == SlotEnergy
-		&& static_cast<int>(EnergyHistory::Nutrients) == SlotNutrients
-		&& static_cast<int>(EnergyHistory::Integrity) == SlotIntegrity,
-		"GaugeSlot order must match EnergyHistory::Series");
-
 	// ── Trend glyph ──────────────────────────────────────────────────────────
 	// Drawn by hand because the default font has no arrow characters:
 	// green up-triangle (rising), red down-triangle (falling), or a flat dash (steady).
@@ -29,13 +19,13 @@ namespace
 
 		if (slope_per_100_ticks > k_trend_eps)
 			draw_list->AddTriangleFilled({ center.x, center.y - half }, { center.x - half, center.y + half },
-				{ center.x + half, center.y + half }, u32(k_en_col_good));
+				{ center.x + half, center.y + half }, col32(k_en_col_good));
 		else if (slope_per_100_ticks < -k_trend_eps)
 			draw_list->AddTriangleFilled({ center.x - half, center.y - half }, { center.x + half, center.y - half },
-				{ center.x, center.y + half }, u32(k_en_col_bad));
+				{ center.x, center.y + half }, col32(k_en_col_bad));
 		else
 			draw_list->AddRectFilled({ center.x - half, center.y - 1.f }, { center.x + half, center.y + 1.f },
-				u32(k_en_col_dim));
+				col32(k_en_col_dim));
 	}
 
 	// ── Instant stats ────────────────────────────────────────────────────────
@@ -66,7 +56,7 @@ namespace
 			const Cell& cell = tracker.cells[i];
 
 			total_integrity += cell.get_integrity();
-			max_integrity += cell.max_integrity;   // rename to your accessor
+			max_integrity += cell.max_integrity;
 
 			energy_threshold_sum += static_cast<float>(cell.energy_threshold());
 			nutrient_threshold_sum += static_cast<float>(cell.nutrients_threshold());
@@ -85,14 +75,14 @@ namespace
 		stats.max_integrity = max_integrity;
 
 		// How full the organism is, per gauge
-		stats.fill_fraction[SlotEnergy] = safe_frac(tracker.total_energy, tracker.max_energy);
-		stats.fill_fraction[SlotNutrients] = safe_frac(tracker.total_nutrients, tracker.max_nutrients);
-		stats.fill_fraction[SlotIntegrity] = safe_frac(total_integrity, max_integrity);
+		stats.fill_fraction[EnergyHistory::Energy] = safe_frac(tracker.total_energy, tracker.max_energy);
+		stats.fill_fraction[EnergyHistory::Nutrients] = safe_frac(tracker.total_nutrients, tracker.max_nutrients);
+		stats.fill_fraction[EnergyHistory::Integrity] = safe_frac(total_integrity, max_integrity);
 
 		// Where reproduction kicks in, as a fraction of each gauge's capacity
-		stats.repro_threshold_fraction[SlotEnergy] = safe_frac(energy_threshold_sum, tracker.max_energy);
-		stats.repro_threshold_fraction[SlotNutrients] = safe_frac(nutrient_threshold_sum, tracker.max_nutrients);
-		stats.repro_threshold_fraction[SlotIntegrity] = safe_frac(integrity_threshold_sum, max_integrity);
+		stats.repro_threshold_fraction[EnergyHistory::Energy] = safe_frac(energy_threshold_sum, tracker.max_energy);
+		stats.repro_threshold_fraction[EnergyHistory::Nutrients] = safe_frac(nutrient_threshold_sum, tracker.max_nutrients);
+		stats.repro_threshold_fraction[EnergyHistory::Integrity] = safe_frac(integrity_threshold_sum, max_integrity);
 
 		stats.cell_energy_min = lowest_energy_fill;
 		stats.cell_energy_max = highest_energy_fill;
@@ -164,28 +154,28 @@ namespace
 		draw_trend_glyph(draw_list, { center_x, top_y + geo.trend_row_h * 0.5f }, gauge.slope_per_tick);
 
 		// Bar: empty track, filled portion, outline
-		draw_list->AddRectFilled(bar_min, bar_max, u32({ 1.f, 1.f, 1.f, 0.06f }), 3.f);
+		draw_list->AddRectFilled(bar_min, bar_max, col32({ 1.f, 1.f, 1.f, 0.06f }), 3.f);
 		const float fill_h = geo.bar_h * gauge.fill;
 		if (fill_h > 0.5f)
-			draw_list->AddRectFilled({ bar_min.x, bar_bottom - fill_h }, bar_max, u32(gauge.color), 3.f);
-		draw_list->AddRect(bar_min, bar_max, u32(k_en_col_card_border), 3.f);
+			draw_list->AddRectFilled({ bar_min.x, bar_bottom - fill_h }, bar_max, col32(gauge.color), 3.f);
+		draw_list->AddRect(bar_min, bar_max, col32(k_en_col_card_border), 3.f);
 
 		// Reproduction threshold tick, drawn slightly wider than the bar
 		if (gauge.threshold > 0.f)
 		{
 			const float tick_y = bar_bottom - gauge.threshold * geo.bar_h;
-			draw_list->AddLine({ bar_min.x - 3.f, tick_y }, { bar_max.x + 3.f, tick_y }, u32({ 1.f, 1.f, 1.f, 0.9f }), 1.5f);
+			draw_list->AddLine({ bar_min.x - 3.f, tick_y }, { bar_max.x + 3.f, tick_y }, col32({ 1.f, 1.f, 1.f, 0.9f }), 1.5f);
 		}
 
 		// Labels under the bar: name, then percent full
 		const ImVec2 label_size = ImGui::CalcTextSize(gauge.label);
-		draw_list->AddText({ center_x - label_size.x * 0.5f, bar_bottom + 3.f }, u32(k_en_col_dim), gauge.label);
+		draw_list->AddText({ center_x - label_size.x * 0.5f, bar_bottom + 3.f }, col32(k_en_col_dim), gauge.label);
 
 		char percent_text[16];
 		std::snprintf(percent_text, sizeof percent_text, "%.0f%%", gauge.fill * 100.f);
 		const ImVec2 percent_size = ImGui::CalcTextSize(percent_text);
 		draw_list->AddText({ center_x - percent_size.x * 0.5f, bar_bottom + 3.f + geo.text_h },
-			u32({ 0.92f, 0.93f, 0.96f, 1.f }), percent_text);
+			col32({ 0.92f, 0.93f, 0.96f, 1.f }), percent_text);
 
 		// Hover area covers the whole column (trend glyph, bar, labels)
 		ImGui::SetCursorScreenPos({ column_x, top_y });
@@ -241,11 +231,11 @@ void OrganismTab::record_energy_history(const SimSnapshot& snapshot)
 	m_history_last_clock_ = clock;
 
 	const EnergyStats stats = compute_instant_stats(tracker);
-	EnergyHistory::Sample sample{};
+	EnergySample sample{};
 	sample.tick = m_history_tick_;
-	sample.v[EnergyHistory::Energy] = stats.fill_fraction[SlotEnergy];
-	sample.v[EnergyHistory::Nutrients] = stats.fill_fraction[SlotNutrients];
-	sample.v[EnergyHistory::Integrity] = stats.fill_fraction[SlotIntegrity];
+	sample.v[EnergyHistory::Energy] = stats.fill_fraction[EnergyHistory::Energy];
+	sample.v[EnergyHistory::Nutrients] = stats.fill_fraction[EnergyHistory::Nutrients];
+	sample.v[EnergyHistory::Integrity] = stats.fill_fraction[EnergyHistory::Integrity];
 	sample.v[EnergyHistory::CellMin] = stats.cell_energy_min;
 	sample.v[EnergyHistory::CellMean] = stats.cell_energy_mean;
 	sample.v[EnergyHistory::CellMax] = stats.cell_energy_max;
@@ -269,7 +259,7 @@ void OrganismTab::draw_energy_tab(ImGuiContext& ctx, const SimSnapshot& snapshot
 
 	// Instant stats from this frame's snapshot, plus recent trends from the recorded history
 	EnergyStats stats = compute_instant_stats(tracker);
-	for (int slot = 0; slot < SlotCount; ++slot)
+	for (int slot = 0; slot < EnergyHistory::gauge_count; ++slot)
 		stats.slope_per_tick[slot] = m_energy_history_.slope(static_cast<EnergyHistory::Series>(slot), k_trend_window);
 
 	const EnergyLayout layout = plan_energy_layout(ImGui::GetContentRegionAvail().x, ImGui::GetStyle().ItemSpacing.x);
@@ -313,26 +303,26 @@ void OrganismTab::draw_energy_gauges(const EnergyStats& stats, const OrganismTra
 
 		// Bars fill whatever height is left after the trend row and the label block
 		GaugeGeometry geo{};
-		geo.column_w = std::floor(available.x / static_cast<float>(SlotCount));
+		geo.column_w = std::floor(available.x / static_cast<float>(EnergyHistory::gauge_count));
 		geo.trend_row_h = 16.f;
 		geo.text_h = ImGui::GetTextLineHeight();
 		geo.label_block_h = geo.text_h * 2.f + 6.f;
 		geo.bar_h = std::max(available.y - geo.trend_row_h - geo.label_block_h, 10.f);
 		geo.bar_w = std::min(geo.column_w - 10.f, 34.f);
 
-		const GaugeView gauges[SlotCount] = {
-			{ "NRG", tracker.total_energy,    tracker.max_energy,    stats.fill_fraction[SlotEnergy],
-			  stats.repro_threshold_fraction[SlotEnergy],    stats.slope_per_tick[SlotEnergy],
-			  fraction_color(stats.fill_fraction[SlotEnergy]) },
-			{ "NUT", tracker.total_nutrients, tracker.max_nutrients, stats.fill_fraction[SlotNutrients],
-			  stats.repro_threshold_fraction[SlotNutrients], stats.slope_per_tick[SlotNutrients],
+		const GaugeView gauges[EnergyHistory::gauge_count] = {
+			{ "NRG", tracker.total_energy,    tracker.max_energy,    stats.fill_fraction[EnergyHistory::Energy],
+			  stats.repro_threshold_fraction[EnergyHistory::Energy],    stats.slope_per_tick[EnergyHistory::Energy],
+			  fraction_color(stats.fill_fraction[EnergyHistory::Energy]) },
+			{ "NUT", tracker.total_nutrients, tracker.max_nutrients, stats.fill_fraction[EnergyHistory::Nutrients],
+			  stats.repro_threshold_fraction[EnergyHistory::Nutrients], stats.slope_per_tick[EnergyHistory::Nutrients],
 			  k_en_col_nutrients },
-			{ "INT", stats.total_integrity,   stats.max_integrity,   stats.fill_fraction[SlotIntegrity],
-			  stats.repro_threshold_fraction[SlotIntegrity], stats.slope_per_tick[SlotIntegrity],
+			{ "INT", stats.total_integrity,   stats.max_integrity,   stats.fill_fraction[EnergyHistory::Integrity],
+			  stats.repro_threshold_fraction[EnergyHistory::Integrity], stats.slope_per_tick[EnergyHistory::Integrity],
 			  k_en_col_integrity },
 		};
 
-		for (int slot = 0; slot < SlotCount; ++slot)
+		for (int slot = 0; slot < EnergyHistory::gauge_count; ++slot)
 		{
 			const float column_x = origin.x + geo.column_w * static_cast<float>(slot);
 			draw_gauge_column(draw_list, slot, gauges[slot], geo, column_x, origin.y);

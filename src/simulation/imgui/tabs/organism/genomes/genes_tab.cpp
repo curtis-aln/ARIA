@@ -166,7 +166,7 @@ namespace genes_ui
 
 			static const char* const metric_labels[] = { "Value", "Gene", "Sigma" };
 			int metric = static_cast<int>(st.metric);
-			if (segmented_control("##gn_metric", metric_labels, 3, metric))
+			if (org_ui::segmented_control("##gn_metric", metric_labels, 3, metric))
 				st.metric = static_cast<GenesMetric>(metric);
 
 			ImGui::SameLine(0.f, 14.f);

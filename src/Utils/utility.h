@@ -1,7 +1,12 @@
 #pragma once
 
-#include <cmath> 
 #include <chrono>
+#include <cmath>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+#include <SFML/Graphics/RenderWindow.hpp>
 
 inline std::string format_variables(const std::vector<std::pair<std::string, double>>& variables) {
 	std::ostringstream oss;
@@ -40,11 +45,8 @@ std::string denary_to_str(T number, const size_t precision, const bool round=tru
 
 	if (const size_t dot_position = result.find('.'); dot_position != std::string::npos)
 	{
-		// Check if there are enough characters after the dot
 		if (result.length() - dot_position > precision + 1)
-		{
-			result = result.substr(0, dot_position + precision + 1);
-		}
+			result = result.substr(0, dot_position + (precision ? precision + 1 : 0));
 	}
 
 	return result;
@@ -55,12 +57,8 @@ inline constexpr float pi = 3.14159265358979323846264338327950f;
 
 inline void normalize_angle(float& angle_radians)
 {
-	while (angle_radians < 0.f)
-	{
-		angle_radians += 2.f * pi;
-	}
-	while (angle_radians >= 2.f * pi)
-	{
-		angle_radians -= 2.f * pi;
-	}
+	constexpr float two_pi = 2.f * pi;
+	angle_radians = std::fmod(angle_radians, two_pi);   // inf -> NaN, no hang
+	if (angle_radians < 0.f) angle_radians += two_pi;
+	if (angle_radians >= two_pi) angle_radians = 0.f;   // += can round up to exactly 2*pi
 }

@@ -2,6 +2,9 @@
 
 #include <array>
 
+#include <array>
+#include <cassert>
+
 // Fixed-capacity ring buffer: once full, push() overwrites the oldest element.
 // at(0) is the oldest element, at(size() - 1) the newest.
 template <typename T, int Capacity>
@@ -16,8 +19,16 @@ public:
 	int  size()  const { return count_; }
 	bool empty() const { return count_ == 0; }
 
-	const T& at(const int k) const { return buf_[(head_ + k) % Capacity]; }
-	const T& newest() const { return at(count_ - 1); }
+	const T& at(const int k) const
+	{
+		assert(k >= 0 && k < count_);
+		return buf_[(head_ + k) % Capacity];
+	}
+	const T& newest() const
+	{
+		assert(count_ > 0);
+		return at(count_ - 1);
+	}
 
 	void push(const T& value)
 	{

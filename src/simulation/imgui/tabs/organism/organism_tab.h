@@ -78,9 +78,9 @@ static constexpr uint32_t k_no_key = 0xFFFFFFFFu;
 struct EnergyStats
 {
 	int   cell_count = 0;
-	float fill_fraction[3] = {};     // energy, nutrients, integrity
-	float repro_threshold_fraction[3] = {};     // reproduction threshold as a fraction of organism max
-	float slope_per_tick[3] = {};     // measured change per tick (fraction), from EnergyHistory
+	float fill_fraction[EnergyHistory::gauge_count] = {};     // energy, nutrients, integrity
+	float repro_threshold_fraction[EnergyHistory::gauge_count] = {};     // reproduction threshold as a fraction of organism max
+	float slope_per_tick[EnergyHistory::gauge_count] = {};     // measured change per tick (fraction), from EnergyHistory
 	float total_integrity = 0.f, max_integrity = 0.f;
 	float net_energy_delta = 0.f, net_integrity_delta = 0.f;                    // sum of per-cell delta_energy / delta_integrity
 	float cell_energy_min = 0.f, cell_energy_mean = 0.f, cell_energy_max = 0.f; // per-cell energy fractions
@@ -113,6 +113,9 @@ struct WaveParam
 	CommandType type;
 };
 
+
+// What the Energy tab's Feed card injects.
+enum class FeedMode : uint8_t { Energy, Nutrients };
 
 // Which sub-tab of the cell detail view is open; decides what the right-hand panel shows.
 enum class CellDetailTab : uint8_t { Cell, Body, Growth, Death };
@@ -154,7 +157,7 @@ private:
 	int  m_wave_cycles_ = 8;   // number of full periods shown in the sinwave graph
 
 	// ── Feed state (owned here, shared by Energy tab) ─────────────────────
-	int   m_feed_mode_ = 0;     // 0 = energy,  1 = nutrients
+	FeedMode m_feed_mode_ = FeedMode::Energy;
 	int   cell_selection_mode = 0;
 	float m_feed_amount_ = 50.f;
 

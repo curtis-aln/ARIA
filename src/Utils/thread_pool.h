@@ -5,6 +5,9 @@
 #include <atomic>
 #include <semaphore>
 
+#include <memory>
+#include <stdexcept>
+
 class BarrierThreadPool
 {
     struct Worker
@@ -73,6 +76,8 @@ public:
         jobs_ = &jobs;
         job_count_ = (int)jobs.size();
     }
+
+    void set_jobs(std::vector<std::function<void()>>&&) = delete;   // would dangle
 
     // Just signal and wait — no copies, no allocation
     void run_and_wait()

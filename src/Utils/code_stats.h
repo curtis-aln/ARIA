@@ -110,7 +110,9 @@ namespace code_stats {
 
             FileStats f;
             f.path = p;
-            f.bytes = static_cast<std::size_t>(fs::file_size(p, ec));
+
+            const auto sz = fs::file_size(p, ec);
+            f.bytes = ec ? 0 : static_cast<std::size_t>(sz);
 
             bool in_block = false;
             std::string line;
