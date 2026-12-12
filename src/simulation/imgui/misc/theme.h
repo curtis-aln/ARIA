@@ -78,7 +78,7 @@ inline void apply_aria_theme()
 #endif
 }
 
-void apply_aria_implot_theme()
+inline void apply_aria_implot_theme()
 {
 	ImPlotStyle& ps = ImPlot::GetStyle();
 	ps.PlotBorderSize = 1.f;

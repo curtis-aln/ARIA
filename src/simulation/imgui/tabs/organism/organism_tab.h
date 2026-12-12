@@ -146,6 +146,7 @@ private:
 	uint32_t m_sel_cell_key_ = k_no_key;
 	uint32_t m_sel_spring_key_ = k_no_key;
 	uint32_t m_pushed_highlight_ = k_no_key; // last cell ID sent to the world for the white circle
+	float    m_mutation_strength_ = 0.2f;   // strength used by "Apply Mutation"
 
 	// Sorted-by-ID views of the tracker, rebuilt every frame.
 	//   m_cell_order_[k] = tracker index of the k-th cell (k is the displayed "Cell k")
@@ -153,6 +154,7 @@ private:
 	std::vector<int>      m_cell_order_, m_cell_rank_;
 	std::vector<int>      m_spring_order_, m_spring_rank_;
 	std::vector<uint32_t> m_sorted_cell_keys_;   // cell IDs in sorted order, for lookup by absolute ID
+	std::vector<uint32_t> m_sorted_spring_keys_;   // spring IDs in sorted order
 
 	int  m_wave_cycles_ = 8;   // number of full periods shown in the sinwave graph
 
@@ -190,8 +192,11 @@ private:
 
 	// ── Drawing ───────────────────────────────────────────────────────────
 	void draw_overview(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
+	void draw_debug_overlays(const SimSnapshot& snap, ImGuiContext& ctx);
 	static void draw_no_selection();
-	void draw_cells_springs_tab(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
+	void draw_organism_tabs(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& organism);
+	void draw_cells_springs_tab(ImGuiContext& ctx, const OrganismTracker& organism);
+	void draw_entity_list(const OrganismTracker& organism);          // the cell / spring picker on the left of the tab
 	void draw_mutation_controls(const SimSnapshot& snap, ImGuiContext& ctx, const OrganismTracker& protozoa);
 
 	void draw_genes_tab(ImGuiContext& ctx, const OrganismTracker& protozoa);

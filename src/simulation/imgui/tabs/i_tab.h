@@ -51,12 +51,6 @@ inline ImVec4 fraction_color(const float f)
     : ImVec4{ 1.f, 2.f * f,     0.2f, 1.f };
 }
 
-// Same as colored_bar; kept so existing callers still compile.
-inline void colored_progress(const float fraction, const ImVec4 color,
-    const char* label, const ImVec2 size = { -1.f, 10.f })
-{
-    colored_bar(fraction, color, label, size);
-}
 
 // ── Shared panel layout ───────────────────────────────────────────────────────
 
@@ -114,6 +108,25 @@ struct ScopedIndent
 
     ScopedIndent(const ScopedIndent&) = delete;
     ScopedIndent& operator=(const ScopedIndent&) = delete;
+};
+
+// Tints every button drawn while it is alive: `base` when idle, brighter on hover and on press.
+struct ScopedButtonTint
+{
+    explicit ScopedButtonTint(const ImVec4& base)
+    {
+        const auto lift = [&](const float amount)
+            {
+                return ImVec4{ std::min(base.x + amount, 1.f), std::min(base.y + amount, 1.f), std::min(base.z + amount, 1.f), base.w };
+            };
+        ImGui::PushStyleColor(ImGuiCol_Button, base);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, lift(0.10f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, lift(0.20f));
+    }
+    ~ScopedButtonTint() { ImGui::PopStyleColor(3); }
+
+    ScopedButtonTint(const ScopedButtonTint&) = delete;
+    ScopedButtonTint& operator=(const ScopedButtonTint&) = delete;
 };
 
 struct ITab
@@ -223,6 +236,16 @@ struct ITab
         return changed;
     }
 
+    // Button that pushes a command with no payload when clicked. Full width unless `size` says otherwise.
+    static bool command_button(ImGuiContext& ctx, const CommandSection section, const CommandType type,
+        const char* label, const ImVec2& size = { -1.f, 0.f })
+    {
+        const bool clicked = ImGui::Button(label, size);
+        if (clicked)
+            ctx.push({ .section = section, .type = type });
+        return clicked;
+    }
+
     // Slider for a command the caller has already filled in (section, type, targets...); only float_val comes from the slider.
     static bool cmd_slider_float_for(ImGuiContext& ctx, const SimCommand& command, const float live, const float lo, const float hi,
         const char* fmt, const float width = -FLT_MIN)
@@ -312,30 +335,12 @@ struct ITab
             store->SetInt(ImGui::GetID("hold_value"), static_cast<int>(value));
     }
 
-    // Slider that mirrors a value from the sim and pushes `type` only when the user moves it.
-    // Older API; cmd_slider_float does the same plus holding the edited value.
-    bool synced_slider(ImGuiContext& ctx, const char* id, float& value, const float synced,
-        const float lo, const float hi, const char* fmt,
-        const CommandSection section, const CommandType type, const char* tooltip,
-        const ImGuiSliderFlags flags = 0)
-    {
-        value = synced;
-        ImGui::SetNextItemWidth(-1.f);
-        const bool changed = ImGui::SliderFloat(id, &value, lo, hi, fmt, flags);
-        if (changed)
-        {
-            SimCommand cmd{ .section = section, .type = type, .float_val = value };
-            ctx.push(cmd);
-        }
-        tip(tooltip);
-        return changed;
-    }
 
     // Draws a single button that is visually "pressed" when current_value == option_value,
     // and on click pushes a SimCommand carrying option_value in the given SimCommand field.
     // ValueT must match the type of `field` (int, float, bool, or a scoped enum stored as int).
     template <typename ValueT>
-    bool mode_button(ImGuiContext& ctx, CommandSection section, CommandType type,
+    static bool mode_button(ImGuiContext& ctx, CommandSection section, CommandType type,
         ValueT SimCommand::* field, const char* label,
         ValueT current_value, ValueT option_value,
         const ImVec4& active_color, const ImVec2& size = { 0.f, 0.f })
@@ -373,7 +378,7 @@ struct ITab
     };
 
     template <typename ValueT, size_t N>
-    void mode_button_row(ImGuiContext& ctx, CommandSection section, CommandType type,
+    static void mode_button_row(ImGuiContext& ctx, CommandSection section, CommandType type,
         ValueT SimCommand::* field, const ModeOption<ValueT>(&options)[N],
         ValueT current_value, const ImVec4& active_color, float height = 0.f)
     {
@@ -389,19 +394,6 @@ struct ITab
         }
     }
 
-    void slider_float_cmd(ImGuiContext& ctx, const char* label, float current, float min, float max,
-        const char* fmt, CommandSection section, CommandType type)
-    {
-        float val = current;
-        if (ImGui::SliderFloat(label, &val, min, max, fmt))
-        {
-            SimCommand cmd;
-            cmd.section = section;
-            cmd.type = type;
-            cmd.float_val = val;
-            ctx.push(cmd);
-        }
-    }
 
 private:
     // Slider body shared by the float command sliders; call inside the caller's PushID scope.
@@ -435,7 +427,7 @@ private:
 
         ImGui::BeginGroup();
         const bool changed = ImGui::Checkbox(label, &val);
-        if (shortcut)
+        if (shortcut && *shortcut)
         {
             ImGui::SameLine();
             ImGui::TextDisabled("[%s]", shortcut);

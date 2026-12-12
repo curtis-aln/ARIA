@@ -76,12 +76,8 @@ namespace
 	// Green full-width button; hover and press brighten it.
 	bool draw_inject_button()
 	{
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{ 0.18f, 0.45f, 0.22f, 1.f });
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{ 0.25f, 0.58f, 0.30f, 1.f });
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{ 0.32f, 0.70f, 0.38f, 1.f });
-		const bool pressed = ImGui::Button("Inject##en_inject", { -1.f, 0.f });
-		ImGui::PopStyleColor(3);
-		return pressed;
+		const ScopedButtonTint green(ImVec4{ 0.18f, 0.45f, 0.22f, 1.f });
+		return ImGui::Button("Inject##en_inject", { -1.f, 0.f });
 	}
 }
 

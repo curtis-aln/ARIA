@@ -193,7 +193,7 @@ add_executable(ProjectARIA
  "src/simulation/imgui/tabs/organism/cells_springs/death_history.h" 
  "src/simulation/imgui/tabs/organism/organism_ui.h" 
  "src/simulation/imgui/tabs/organism/cells_springs/wave_panel.cpp" 
- "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h")
+ "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h" "src/simulation/imgui/tabs/organism/cells_springs/cells_springs_tab.cpp" "src/simulation/imgui/tabs/organism/overview.cpp" "src/simulation/imgui/tabs/organism/cells_springs/mutation_controls.cpp")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
