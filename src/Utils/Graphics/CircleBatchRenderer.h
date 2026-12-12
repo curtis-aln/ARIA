@@ -49,9 +49,15 @@ public:
 	void init(sf::RenderWindow* window, float circle_texture_radius, size_t max_entities)
 	{
 		window_ = window;
+
 		max_circles_ = max_entities;
+		vertex_array.resize(max_entities * 6);   // optional: one-time allocation
+
 		texture = generateCircleTexture(circle_texture_radius);
 		texture.setSmooth(true);
+
+		// removes shimmer when zoomed out
+		texture.generateMipmap();
 	}
 
 	void set_colors(const std::vector<sf::Color>& colors) { colors_ = colors; }
@@ -67,19 +73,29 @@ public:
 		}
 	}
 	void set_radii(const std::vector<float>& radii) { radii_ = radii; }
-	void set_size(size_t size) { circle_count_ = size; }
+
+	void set_size(const size_t size)
+	{
+		// max_circles_ == 0 means "unlimited" (the default-constructed value)
+		circle_count_ = max_circles_ ? std::min(size, max_circles_) : size;
+	}
 
 	void update()
 	{
-		const size_t vertex_count = circle_count_ * 6;
+		// catch the caller bug in debug...
+		assert(circle_count_ <= positions_x_.size());
+		assert(circle_count_ <= radii_.size());
+		assert(circle_count_ <= colors_.size());
 
-		vertex_array.resize(vertex_count);
+		// ...and never read out of bounds in release
+		const size_t n = std::min({ circle_count_, positions_x_.size(), radii_.size(), colors_.size() });
 
+		vertex_array.resize(n * 6);
 		tex_size = static_cast<float>(texture.getSize().x);
 		const float u0 = 0.f, v0 = 0.f;
 		const float u1 = tex_size, v1 = tex_size;
 
-		for (size_t i = 0; i < circle_count_; ++i)
+		for (size_t i = 0; i < n; ++i)
 		{
 			const size_t base = i * 6;
 			const float pos_x = (positions_x_)[i];
@@ -100,6 +116,7 @@ public:
 
 	void render()
 	{
+		if (!window_ || vertex_array.getVertexCount() == 0) return;
 		window_->draw(vertex_array, &texture);
 	}
 };

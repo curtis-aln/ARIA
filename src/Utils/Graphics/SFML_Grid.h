@@ -80,8 +80,11 @@ public:
 		: window_(window), world_dimensions_(world_dimensions), max_nest_level_(max_nest_level)
 	{
 		const float aspect_ratio = world_dimensions.size.x / world_dimensions.size.y;
-		const size_t cells_y = static_cast<size_t>(static_cast<float>(cells_x) * aspect_ratio);
+
 		const float cell_size = world_dimensions.size.x / static_cast<float>(cells_x);
+		const size_t cells_y = std::max<size_t>(1, std::lround(world_dimensions.size.y / cell_size));
+		const float cell_h = world_dimensions.size.y / static_cast<float>(cells_y);
+		// horizontal lines: posY = top + y * cell_h
 
 		// +1 on each axis so the right-most and bottom-most edges actually get drawn.
 		const size_t line_count_x = cells_x + 1;

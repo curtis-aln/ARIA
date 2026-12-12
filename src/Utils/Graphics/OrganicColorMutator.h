@@ -2,6 +2,10 @@
 #include "../random.h"
 #include <SFML/Graphics/Color.hpp>
 
+#include <algorithm> 
+#include <cmath>
+#include <cstdint>
+
 
 // ================================================================
 // Settings
@@ -24,6 +28,8 @@ struct ColorMutationSettings
 	// How strongly values are pulled back into range [0,1]
 	float saturation_softness = 0.20f;
 	float lightness_softness = 0.20f;
+
+	float hue_softness = 0.20f;
 };
 
 
@@ -86,26 +92,12 @@ inline HSL rgb_to_hsl(const sf::Color& c)
 
 inline sf::Color hsl_to_rgb(const HSL& hsl, const std::uint8_t alpha)
 {
-	const float chroma = (1.f - std::abs(2.f * hsl.l - 1.f)) * hsl.s;
-	const float sector = hsl.h / 60.f;
-	const float x = chroma * (1.f - std::abs(std::fmod(sector, 2.f) - 1.f));
-	const float m = hsl.l - 0.5f * chroma;
-
-	float r = 0.f, g = 0.f, b = 0.f;
-
-	if (sector < 1.f) { r = chroma; g = x; }
-	else if (sector < 2.f) { r = x;      g = chroma; }
-	else if (sector < 3.f) { g = chroma; b = x; }
-	else if (sector < 4.f) { g = x;      b = chroma; }
-	else if (sector < 5.f) { r = x;                  b = chroma; }
-	else { r = chroma;              b = x; }
-
-	return {
-		static_cast<std::uint8_t>((r + m) * 255.f),
-		static_cast<std::uint8_t>((g + m) * 255.f),
-		static_cast<std::uint8_t>((b + m) * 255.f),
-		alpha
+	auto to_byte = [](float v) 
+	{ 
+		return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); 
 	};
+
+	return { to_byte(r + m), to_byte(g + m), to_byte(b + m), alpha };
 }
 
 
@@ -119,9 +111,9 @@ inline sf::Color mutate_color(const sf::Color& input_color,
 {
 	HSL hsl = rgb_to_hsl(input_color);
 
-	// Grey inputs have no meaningful hue — randomise to avoid red drift
+	// Grey inputs have no meaningful hue: pick one inside the palette, not 0..360
 	if (hsl.s < 1e-4f)
-		hsl.h = Random::rand_range(0.f, 360.f);
+		hsl.h = Random::rand_range(settings.hue_min, settings.hue_max);
 
 	// Mutate in perceptual HSL space
 	hsl.h += Random::rand_range(-settings.hue_mutation * mutation_rate,
@@ -129,8 +121,10 @@ inline sf::Color mutate_color(const sf::Color& input_color,
 	hsl.s += Random::rand_range(-mutation_rate, mutation_rate);
 	hsl.l += Random::rand_range(-mutation_rate, mutation_rate);
 
-	// Hue is circular — wrap cleanly
-	hsl.h = std::fmod(hsl.h + 360.f, 360.f);
+	// No wrap: the palette is an interval (20..320), not a circle. Wrapping would
+	// teleport a hue across the excluded 320..20 gap.
+	hsl.h = soften_clamp(hsl.h, settings.hue_min, settings.hue_max, settings.hue_softness);
+	hsl.h = std::clamp(hsl.h, 0.f, 359.99f);   // safety only; keeps hsl_to_rgb's sector math valid
 
 	// Soft-clamp S/L to biological range, then hard-clamp for safety
 	hsl.s = soften_clamp(hsl.s, settings.saturation_min, settings.saturation_max, settings.saturation_softness);

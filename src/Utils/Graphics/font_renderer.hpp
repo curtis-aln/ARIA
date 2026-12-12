@@ -1,142 +1,150 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
-#include <iostream>
 #include <filesystem>
+#include <iostream>
+#include <string>
 
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #endif
 
-// Helper: returns the directory containing the running executable
-inline std::filesystem::path exe_dir()
+// Directory containing the running executable. Computed once.
+inline const std::filesystem::path& exe_dir()
 {
+	static const std::filesystem::path dir = []() -> std::filesystem::path
+		{
 #ifdef _WIN32
-    wchar_t buf[MAX_PATH];
-    GetModuleFileNameW(nullptr, buf, MAX_PATH);
-    return std::filesystem::path(buf).parent_path();
+			std::wstring buf(MAX_PATH, L'\0');
+			for (;;)   // grow until the path fits (long paths overflow MAX_PATH)
+			{
+				const DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+				if (n == 0) return std::filesystem::current_path();
+				if (n < buf.size()) { buf.resize(n); break; }
+				buf.resize(buf.size() * 2);
+			}
+			return std::filesystem::path(buf).parent_path();
 #else
-    return std::filesystem::canonical("/proc/self/exe").parent_path();
+			std::error_code ec;
+			const auto p = std::filesystem::canonical("/proc/self/exe", ec);
+			return ec ? std::filesystem::current_path() : p.parent_path();   // macOS etc: cwd
 #endif
+		}();
+	return dir;
 }
 
+// Relative to the exe first, then as given (absolute paths pass straight through).
 inline std::string resolve_media_path(const std::string& relative)
 {
-    // Try relative to exe first, fall back to cwd
-    auto candidate = exe_dir() / relative;
-    if (std::filesystem::exists(candidate))
-        return candidate.string();
-    return relative; // fallback — lets SFML produce its own error
+	std::error_code ec;
+	const auto candidate = exe_dir() / relative;
+	if (std::filesystem::exists(candidate, ec))
+		return candidate.string();
+	return relative;   // lets SFML report its own error
 }
 
 struct TextPacket
 {
-    sf::Vector2f position{};
-    std::string text{};
-    float rotation{};
-    bool centered{};
+	sf::Vector2f position{};
+	std::string  text{};
+	float        rotation{};
+	bool         centered{};
 };
 
+// One font + one reusable sf::Text. Not copyable/movable: m_text_ points at m_font_.
 class Font
 {
-    sf::Font m_font_;
-    sf::Text m_text_;
-    sf::RenderWindow* m_window_;
-    std::string font_location_;
+	sf::Font          m_font_;
+	sf::Text          m_text_;
+	sf::RenderWindow* m_window_;
+	std::string       font_location_;
+	std::string       last_string_;   // what m_text_ currently holds
+	bool              loaded_ = false;
 
-public:
-    // Constructor taking m_font_ size and file location
-    Font(sf::RenderWindow* window = nullptr, const unsigned font_size = 0,
-        const std::string& font_location = "media/fonts/Roboto-Bold.ttf") : m_window_(window), m_text_{m_font_}
-    {
-        font_location_ = font_location;
-        if (!font_location.empty())
-        {
-            set_font(resolve_media_path(font_location));
-            set_font_size(font_size);
-        }
-    }
-
-    void set_font_size(const unsigned font_size)
-    {
-        m_text_.setCharacterSize(font_size);
-    }
-
-    void set_fill_color(const sf::Color color = sf::Color::White)
-    {
-	    m_text_.setFillColor(color);
-    }
-
-    void set_font(const std::string& font_location)
-    {
-        font_location_ = font_location;
-        const auto resolved = resolve_media_path(font_location);
-        if (!m_font_.openFromFile(resolved))
-        {
-            std::cerr << "[ERROR]: Failed to load font from: " << resolved << '\n';
-        }
-        m_text_.setFont(m_font_);
-    }
-
-    std::string& get_font_location()
-    {
-        return font_location_;
+	// Skips the UTF-8 -> sf::String conversion (heap allocation) when the text hasn't changed.
+	void set_string(const std::string& s)
+	{
+		if (s == last_string_) return;
+		m_text_.setString(sf::String::fromUtf8(s.begin(), s.end()));
+		last_string_ = s;
 	}
 
-    void set_render_window(sf::RenderWindow* window)
-    {
-        m_window_ = window;
-    }
+public:
+	Font(const Font&) = delete;
+	Font& operator=(const Font&) = delete;
 
+	explicit Font(sf::RenderWindow* window = nullptr, const unsigned font_size = 16,
+		const std::string& font_location = "media/fonts/Roboto-Bold.ttf")
+		: m_text_(m_font_), m_window_(window)
+	{
+		set_font_size(font_size);
+		if (!font_location.empty())
+			set_font(font_location);
+	}
 
-    void draw(const sf::Vector2f& position, const std::string& string_text, const bool centered = false, const float rotation = 0.0f, sf::RenderWindow* render_window = nullptr)
-    {
-        if (string_text.empty())
-            return;
+	bool set_font(const std::string& location)
+	{
+		font_location_ = location;
+		const std::string resolved = resolve_media_path(location);
 
-        m_text_.setString(string_text);
+		loaded_ = m_font_.openFromFile(resolved);
+		if (!loaded_)
+			std::cerr << "[ERROR]: Failed to load font from: " << resolved << '\n';
 
-        // Adjust position for centering if needed
-        if (centered)
-        {
-            const sf::FloatRect text_bounds = m_text_.getLocalBounds();
-            m_text_.setOrigin(text_bounds.position + text_bounds.size / 2.0f);
-        }
-        else
-        {
-            m_text_.setOrigin(sf::Vector2f(0.0f, 0.0f)); // Reset origin when not centered
-        }
+		// Reloading in place keeps m_font_'s address, so sf::Text::setFont would be a no-op and the
+		// old glyph geometry would stay cached. Changing the string forces a rebuild.
+		m_text_.setString("");
+		last_string_.clear();
+		return loaded_;
+	}
 
-        // Set text rotation around its center
-        // SFML 3.x change: setRotation takes sf::Angle, use sf::degrees()
-        m_text_.setRotation(sf::degrees(rotation));
+	void set_font_size(const unsigned font_size)
+	{
+		if (font_size > 0)   // size 0 is invisible
+			m_text_.setCharacterSize(font_size);
+	}
 
-        m_text_.setPosition(position);
+	void set_fill_color(const sf::Color color = sf::Color::White) { m_text_.setFillColor(color); }
+	void set_render_window(sf::RenderWindow* window) { m_window_ = window; }
 
-        // Draw using the specified window or the default one
-        if (render_window != nullptr)
-        {
-            render_window->draw(m_text_);
-        }
-        else
-        {
-            m_window_->draw(m_text_);
-        }
-    }
+	const std::string& get_font_location() const { return font_location_; }
+	bool is_loaded() const { return loaded_; }
 
+	// `rotation` (degrees) pivots around the text centre if `centered`, otherwise around the top-left.
+	void draw(const sf::Vector2f& position, const std::string& string_text, const bool centered = false,
+		const float rotation = 0.f, sf::RenderWindow* render_window = nullptr)
+	{
+		sf::RenderWindow* target = render_window ? render_window : m_window_;
+		if (!loaded_ || !target || string_text.empty())
+			return;
 
+		set_string(string_text);
 
-    void draw(const TextPacket& text_packet)
-    {
-        draw(text_packet.position, text_packet.text, text_packet.centered, text_packet.rotation);
-    }
+		if (centered)
+		{
+			const sf::FloatRect b = m_text_.getLocalBounds();
+			m_text_.setOrigin(b.position + b.size / 2.f);
+		}
+		else
+			m_text_.setOrigin({ 0.f, 0.f });
 
+		m_text_.setRotation(sf::degrees(rotation));
+		m_text_.setPosition(position);
+		target->draw(m_text_);
+	}
 
-    sf::Vector2f get_text_size(const std::string& string_text)
-    {
-        m_text_.setString(string_text);
-        const sf::FloatRect text_bounds = m_text_.getLocalBounds();
-        // SFML 3.x change: use getSize() instead of width/height
-        return text_bounds.size;
-    }
+	void draw(const TextPacket& p) { draw(p.position, p.text, p.centered, p.rotation); }
+
+	sf::Vector2f get_text_size(const std::string& string_text)
+	{
+		if (!loaded_) return {};
+		set_string(string_text);
+		return m_text_.getLocalBounds().size;
+	}
 };

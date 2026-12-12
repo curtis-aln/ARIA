@@ -3,6 +3,11 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Mouse.hpp>
 #include <SFML/System/Vector2.hpp>
+#include <optional>
+#include <algorithm>
+#include <cmath>
+
+#include <chrono> 
 
 
 class Camera
@@ -12,6 +17,9 @@ public:
 
     float m_pan_friction_ = 8.0f;   // lower = slides longer after release
     float m_pan_lerp_ = 10.0f;  // lower = more lag when starting/changing direction
+
+    float m_min_zoom_ = 0.001f;
+	float m_max_zoom_ = 1000.f;
 
 private:
     using cam_clock = std::chrono::steady_clock;
@@ -104,11 +112,9 @@ public:
 
     void zoom(const float scroll_delta)
     {
+        if (scroll_delta == 0.f) return;
         m_zoom_anchor_is_mouse_ = true;
-        if (scroll_delta > 0)
-            m_target_zoom_ *= (1.0f + m_zoom_strength_);
-        else
-            m_target_zoom_ *= (1.0f - m_zoom_strength_);
+        m_target_zoom_ = std::clamp(m_target_zoom_ * std::pow(1.f + m_zoom_strength_, scroll_delta), m_min_zoom_, m_max_zoom_);
     }
 
     sf::Vector2f get_world_mouse_pos() const
@@ -139,57 +145,52 @@ public:
     // smoothly sets zoom to an absolute level.
     // if 'center' is given, the view also smoothly pans so that world point
     // becomes the new view center. if omitted, current center is left alone.
-    void set_zoom(const float zoom_level, const sf::Vector2f center = { 0.f, 0.f })
+    void set_zoom(const float zoom_level, const std::optional<sf::Vector2f> center = std::nullopt)
     {
-        m_target_zoom_ = zoom_level;
+        m_target_zoom_ = std::clamp(zoom_level, m_min_zoom_, m_max_zoom_);
         m_zoom_anchor_is_mouse_ = false;
-
-        if (center != sf::Vector2f{ 0.f, 0.f })
-        {
-            m_zoom_anchor_ = center;
-            m_zoom_has_anchor_ = true;
-        }
-        else
-        {
-            m_zoom_has_anchor_ = false;
-        }
+        m_zoom_has_anchor_ = center.has_value();
+        if (center) m_zoom_anchor_ = *center;
     }
 
 private:
+    // sets the zoom level; if the zoom is mouse-anchored, keeps the world point under the cursor fixed
+    void apply_zoom(const float z)
+    {
+        const sf::Vector2f before = get_world_mouse_pos();
+        m_current_zoom_ = z;
+        m_view_.setSize(sf::Vector2f(m_window_->getSize()) / z);
+        if (m_zoom_anchor_is_mouse_)
+            m_view_.move(before - get_world_mouse_pos());
+    }
+
     void smooth_zoom(const float dt)
     {
-        const bool zoom_settled = std::abs(m_current_zoom_ - m_target_zoom_) < 0.0001f;
+        // relative tolerance: 0.01% of the target, so it behaves the same at 0.03x and 30x
+        const bool zoom_settled = std::abs(m_current_zoom_ - m_target_zoom_) < 1e-4f * m_target_zoom_;
         const bool anchor_active = m_zoom_has_anchor_ && !m_zoom_anchor_is_mouse_;
 
         if (zoom_settled && !anchor_active)
-            return;
-
-        if (m_zoom_anchor_is_mouse_)
         {
-            if (zoom_settled) return;
-
-            const sf::Vector2f before = get_world_mouse_pos();
-            m_current_zoom_ += (m_target_zoom_ - m_current_zoom_) * m_smooth_zoom_speed_ * dt;
-            m_view_.setSize(sf::Vector2f(m_window_->getSize()) / m_current_zoom_);
-            const sf::Vector2f after = get_world_mouse_pos();
-            m_view_.move(before - after);
+            if (m_current_zoom_ != m_target_zoom_)
+                apply_zoom(m_target_zoom_);   // snap the last 0.01% so zoom ends exactly on target
             return;
         }
+
+        // one frame-rate-independent factor shared by zoom and pan, so they finish together
+        const float a = 1.f - std::exp(-m_smooth_zoom_speed_ * dt);
 
         if (!zoom_settled)
-        {
-            m_current_zoom_ += (m_target_zoom_ - m_current_zoom_) * m_smooth_zoom_speed_ * dt;
-            m_view_.setSize(sf::Vector2f(m_window_->getSize()) / m_current_zoom_);
-        }
+            apply_zoom(m_current_zoom_ * std::pow(m_target_zoom_ / m_current_zoom_, a));   // log-space lerp
 
         if (anchor_active)
         {
-            const sf::Vector2f current_center = m_view_.getCenter();
-            const sf::Vector2f new_center = current_center + (m_zoom_anchor_ - current_center) * m_smooth_zoom_speed_ * dt;
-            m_view_.setCenter(new_center);
+            const sf::Vector2f c = m_view_.getCenter();
+            const sf::Vector2f new_c = c + (m_zoom_anchor_ - c) * a;
+            m_view_.setCenter(new_c);
 
-            if (const sf::Vector2f diff = m_zoom_anchor_ - new_center;
-                std::abs(diff.x) < 0.5f && std::abs(diff.y) < 0.5f)
+            const sf::Vector2f diff = m_zoom_anchor_ - new_c;
+            if (std::abs(diff.x) < 0.5f && std::abs(diff.y) < 0.5f)
                 m_zoom_has_anchor_ = false;
         }
     }
