@@ -7,7 +7,6 @@
 #include <SFML/System/Time.hpp>
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include <simulation/context/state.h>
 #include <string.h>
 
 

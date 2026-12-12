@@ -1,6 +1,17 @@
 #pragma once
 
-#include "state.h"
+#include "render_data.h"
+#include "spatial_grid_data.h"
+
+#include "toggles/food_manager_toggles.h"
+#include "toggles/cell_manager_toggles.h"
+
+#include "toggles/world_toggles.h"
+#include "stats/cell_manager_stats.h"
+#include "stats/food_manager_stats.h"
+#include "stats/simulation_stats.h"
+#include "stats/world_stats.h"
+
 #include "simulation/imgui/tabs/graphs/population_history.h"
 #include "../../managers/cell_manager/organism_tracker/organism_tracker.h"
 

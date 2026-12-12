@@ -4,7 +4,6 @@
 #include <managers/cell_manager/cell_manager_settings.h>
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include <simulation/context/state.h>
 #include <world/world_settings.h>
 
 #include "../../../settings/settings.h"

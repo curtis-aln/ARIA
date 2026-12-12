@@ -7,7 +7,6 @@
 
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include <simulation/context/state.h>
 #include "../../../../Utils/Graphics/post_fx.h"   // adjust the relative path
 #include <world/world_settings.h>
 #include <simulation/settings/settings.h>

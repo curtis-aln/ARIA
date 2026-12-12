@@ -4,14 +4,18 @@
 #include "../../entities/body/body.h"
 #include "../../entities/food/food.h"
 
-#include "../../simulation/context/state.h"
+#include "../../simulation/context/render_data.h"
+#include "../../simulation/context/stats/food_manager_stats.h"
+
+#include <simulation/context/sim_command.h>
+
+
 #include "../../Utils/o_vec/o_vector.hpp"
 #include "../../Utils/spatial_grid/simple_spatial_grid.h"
 #include "food_manager_settings.h"
 #include "world/world_border.h"
 #include <Utils/thread_pool.h>
 
-#include <simulation/context/sim_command.h>
 #include <world/world_settings.h>
 
 #include "../../Utils/pheromones/pheromone_grid.h"

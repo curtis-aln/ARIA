@@ -8,7 +8,8 @@
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/System/Vector2.hpp>
 
-#include "../../../simulation/context/state.h"
+#include "../../../simulation/context/render_data.h"
+
 
 #include "../../../Utils/spatial_grid/simple_spatial_grid.h"
 #include "../../../entities/food/food.h"

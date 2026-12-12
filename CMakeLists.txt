@@ -11,6 +11,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Generates compile_commands.json — useful for clangd / IDE tooling
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
 # ── Dependencies (FetchContent) ───────────────────────────────────────────────
 # FetchContent downloads and builds dependencies at configure time.
 # Order matters: ImGui must be available before ImGui-SFML and ImPlot,
@@ -24,6 +27,9 @@ FetchContent_Declare(SFML
     GIT_SHALLOW ON
     EXCLUDE_FROM_ALL
     SYSTEM)
+
+set(SFML_BUILD_AUDIO OFF CACHE BOOL "" FORCE)
+set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(SFML)
 
 FetchContent_Declare(ImGui
@@ -193,7 +199,7 @@ add_executable(ProjectARIA
  "src/simulation/imgui/tabs/organism/cells_springs/death_history.h" 
  "src/simulation/imgui/tabs/organism/organism_ui.h" 
  "src/simulation/imgui/tabs/organism/cells_springs/wave_panel.cpp" 
- "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h" "src/simulation/imgui/tabs/organism/cells_springs/cells_springs_tab.cpp" "src/simulation/imgui/tabs/organism/overview.cpp" "src/simulation/imgui/tabs/organism/cells_springs/mutation_controls.cpp" "src/simulation/context/thread_role.h" "src/simulation/context/latest_value.h")
+ "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h" "src/simulation/imgui/tabs/organism/cells_springs/cells_springs_tab.cpp" "src/simulation/imgui/tabs/organism/overview.cpp" "src/simulation/imgui/tabs/organism/cells_springs/mutation_controls.cpp" "src/simulation/context/thread_role.h" "src/simulation/context/latest_value.h" "src/simulation/context/stats/cell_manager_stats.h" "src/simulation/context/stats/world_stats.h" "src/simulation/context/stats/food_manager_stats.h" "src/simulation/context/stats/simulation_stats.h" "src/simulation/context/toggles/world_toggles.h" "src/simulation/context/toggles/sim_toggles.h" "src/simulation/context/toggles/cell_manager_toggles.h" "src/simulation/context/toggles/food_manager_toggles.h" "src/simulation/context/spatial_grid_data.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
@@ -250,15 +256,12 @@ if(MSVC)
         /EHa                 # enable SEH exceptions (needed for some SFML/Windows interop)
         /FS                  # force synchronous PDB writes (required for parallel builds)
         /W3                  # warning level 3 (reasonable default)
-        $<$<CONFIG:Debug>:/Zi>           # full debug info in Debug builds
-        $<$<CONFIG:RelWithDebInfo>:/Zi>  # also in RelWithDebInfo
-        $<$<CONFIG:Release>:/Z7>         # embed debug info in .obj for Release (no .pdb)
     )
 endif()
 
 # ── Post-build: copy media assets next to the executable ─────────────────────
 add_custom_command(TARGET ProjectARIA POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/media"
         "$<TARGET_FILE_DIR:ProjectARIA>/media"
     COMMENT "Copying media assets..."

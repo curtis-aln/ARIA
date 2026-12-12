@@ -13,7 +13,6 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include <simulation/context/state.h>
 #include <Utils/pheromones/pheromone_grid.h>
 #include <Utils/o_vec/o_vec_snapshot.h>
 #include <world/world_border.h>

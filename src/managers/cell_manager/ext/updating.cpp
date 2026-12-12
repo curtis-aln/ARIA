@@ -11,7 +11,6 @@
 #include <SFML/System/Vector2.hpp>
 #include <SFML/Window/Mouse.hpp>
 #include <simulation/context/sim_snapshot.h>
-#include <simulation/context/state.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 
 bool CellManager::deselect_cell()

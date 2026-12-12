@@ -9,7 +9,6 @@
 
 #include "../managers/cell_manager/cell_manager_settings.h"
 #include "../managers/cell_manager/organism_tracker/organism_tracker.h"
-#include "../simulation/context/state.h"
 #include "world_settings.h"
 
 #include "collision_resolver/collision_resolver.h"

@@ -1,6 +1,11 @@
 #pragma once
 #include "../../context/sim_snapshot.h"
 #include "../../context/sim_command.h"
+#include "../../context/toggles/sim_toggles.h"
+#include "../../context/toggles/cell_manager_toggles.h"
+#include "../../context/toggles/food_manager_toggles.h"
+
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>

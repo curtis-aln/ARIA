@@ -16,7 +16,6 @@
 
 #include "context/sim_command.h"
 #include "context/sim_snapshot.h"
-#include "context/state.h"
 #include "context/triple_buffer.h"
 #include <atomic>
 #include <cstdint>

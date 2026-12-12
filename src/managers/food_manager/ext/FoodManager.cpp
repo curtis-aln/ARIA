@@ -8,7 +8,6 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <simulation/context/sim_command.h>
-#include <simulation/context/state.h>
 #include <Utils/pheromones/pheromone_grid.h>
 #include <Utils/o_vec/o_vector.hpp>
 #include <world/world_border.h>

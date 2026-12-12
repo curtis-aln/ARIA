@@ -44,12 +44,5 @@ all_protozoa_ - has a constant size, so when there is 100 protozoa it can hold t
 - Birth and Death Requests need an imgui visuliser attached to it
 
 #### Today
-- Add cell, add spring, remove cell, remove spring do not work
-- add the ability to pinch, pin, and throw organisms around 
-
 - No way to see how many cells or food are in the circle
 - Highlighted cells and Highlighted food isnt live
-- you cant change the spring constant or damping of springs which are selected
-- you cant change any of the spring values when selected
-- Apply mutation does not work and you cannot choose between a cell and a whole organism
-- you should be able to deselect the mouse right click effects, and when you select it should show the radius by defualt

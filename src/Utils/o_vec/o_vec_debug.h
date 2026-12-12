@@ -1,7 +1,6 @@
 #pragma once
 
 #include "o_vector.hpp"
-#include "o_vector.hpp"
 #include <algorithm>
 #include <cassert>
 #include <chrono>

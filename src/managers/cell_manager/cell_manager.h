@@ -9,6 +9,8 @@
 #include "world/world_border.h"
 
 #include "../../simulation/context/sim_snapshot.h"
+#include "../../simulation/context/render_data.h"
+
 #include "organism_tracker/organism_tracker.h"
 
 #include <array>
@@ -22,12 +24,12 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <simulation/context/sim_command.h>
-#include <simulation/context/state.h>
 #include <Utils/spatial_grid/fixed_span.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 #include <Utils/thread_pool.h>
 #include <vector>
 #include <world/world_settings.h>
+
 
 
 struct CellBodyPair

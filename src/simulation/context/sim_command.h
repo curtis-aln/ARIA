@@ -1,5 +1,9 @@
 #pragma once
-#include "state.h"
+
+#include "toggles/sim_toggles.h"
+#include "toggles/world_toggles.h"
+#include "toggles/cell_manager_toggles.h"
+#include "toggles/food_manager_toggles.h"
 
 #include <mutex>
 #include <queue>

@@ -1,7 +1,6 @@
 #include "../world.h"
 #include <algorithm>
 #include <cstdint>
-#include <simulation/context/state.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 
 void World::update_statistics()
