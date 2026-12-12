@@ -210,6 +210,8 @@ public:
 private: // only functions this class can access
 	// Utility
 
+	void create_offspring(Cell& parent, Body& parent_body, Cell& child, Body& child_body, const bool mutate);
+
 	bool is_protozoa_selected();
 
 

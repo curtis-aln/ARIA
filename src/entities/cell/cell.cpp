@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <entities/body/body.h>
 #include <entities/growth/growth.h>
 #include <random>
 #include <SFML/Graphics/Rect.hpp>
@@ -78,42 +77,23 @@ sf::Vector2f Cell::get_pos_nearby_min_max(const sf::Vector2f parent_pos, float m
 	return parent_pos + sf::Vector2f(std::cos(angle) * radius, std::sin(angle) * radius);
 }
 
-void Cell::create_offspring(Body* this_body, Cell* child, Body* child_body, const bool mutate)
+void Cell::give_birth_to(Cell& child, const bool mutate)
 {
-	// This function takes in blank child and child_body data and creates an offspring with it
-
-	child_body->copy(this_body); // copies the body 
-	float min_r = this_body->get_radius() + child_body->get_radius() + 1.f; // minimum distance between the two cells
-	child_body->set_pos(get_pos_nearby_min_max(this_body->get_pos(), min_r, min_r * 2.f)); // moves the position to somewhere near the parent
-
-	// Updating this cell's (parent)'s statistics
 	repro_timer_ = 0;
 	offspring_count++;
 
-
-	// a fraction of the energy of the parent is given to the child
 	const float give = std::clamp(get<OffspringEnergyToGive>(), 0.1f, 0.9f);
 	const float total_energy = energy;
 	energy = total_energy * (1.f - give);
-	child->energy = total_energy * give;
+	child.energy = total_energy * give;
 
-	// Finally the genetics, we copy the cell and tendon genetics and only mutate them if permissable
-	child->copy(*this);
-	child->tendon_genome.copy(tendon_genome);
-
+	child.copy(*this);
+	child.tendon_genome.copy(tendon_genome);
 	if (mutate)
 	{
-		child->mutate();
-		child->tendon_genome.mutate();
+		child.mutate();
+		child.tendon_genome.mutate();
 	}
-
-	// The mass is an evolutionary paramater that needs to be told to the body
-	child->apply_to_body(child_body);
-	child->set_init_mass_curve_ceiling();
-
-	child->phase_ = phase_; // newborn starts in step with its parent
-
-	child->set_max_energy_nut_integrity(child_body->get_mass());
 }
 
 void Cell::set_init_mass_curve_ceiling()
@@ -127,19 +107,6 @@ void Cell::set_init_mass_curve_ceiling()
 void Cell::turn_off_reproduction()
 {
 	reproduce_ = false;
-}
-
-
-// When a child cell is created, it should be spawned somewhere near the parent cell.
-[[nodiscard]] sf::Vector2f  Cell::get_pos_nearby(const Body* body, const float range) const
-{
-	// Range in terms of radii
-	const sf::Vector2f pos = body->get_pos();
-	const float radius = body->get_radius();
-	return Random::rand_pos_in_rect(sf::FloatRect{
-		{ pos.x - radius * range, pos.y - radius * range },
-		{ radius * range * 2 , radius * range * 2 }
-		});
 }
 
 [[nodiscard]] float Cell::calculate_sin_output() const
@@ -251,29 +218,22 @@ void Cell::update_reproduction_flag()
 		&& check_repro_cooldown();
 }
 
-void Cell::grow(Body* body)
+float Cell::grow(const float body_mass)
 {
 	mass_curve_ceiling += growth_rate;
 	growth_rate = std::max(0.f, growth_rate - get<GrowthDecay>());
 
-
-	last_growth_ = growth::resolve(mass_curve_ceiling - body->get_mass(), growth_rate_cap, energy / growth_cost);
+	last_growth_ = growth::resolve(mass_curve_ceiling - body_mass, growth_rate_cap, energy / growth_cost);
 	const float delta_mass = last_growth_.delta_mass;
-
-	if (delta_mass < 0)
-		return;
+	if (delta_mass < 0.f)
+		return 0.f;
 
 	const float cost = delta_mass * growth_cost;
-	body->add_mass(delta_mass);
 	delta_energy -= cost;
 	total_growth_energy_ += cost;
 
-	set_max_energy_nut_integrity(body->get_mass());
-	body->set_radius();
-
-	const float old_max_integrity = max_integrity;
-	set_max_energy_nut_integrity(body->get_mass());
-	integrity += (max_integrity - old_max_integrity);   // growth isn't damage
+	set_max_energy_nut_integrity(body_mass + delta_mass);
+	return delta_mass;
 }
 
 // ------------------------------------- ENERGY , NUTRIENTS, INTEGRITY -------------------------------------

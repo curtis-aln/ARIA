@@ -57,12 +57,20 @@ void FoodManager::reproduce_food(Food* parent_food)
 
 	bool launch_child = toggles_.food_launch_offspring && Random::rand01_float() < food_launch_chance;
 
+	Body* parent_body = bodies_->at(parent_food->body_id_);
+	Body* child_body = bodies_->at(pair.body_id);
 
-	parent_food->reproduce(
-		bodies_->at(parent_food->body_id_),
-		food_vector.at(pair.food_id),
-		bodies_->at(pair.body_id),
-		launch_child, food_launch_strength);
+	// The child appears within a short distance of the parent
+	const sf::Vector2f parent_pos = parent_body->get_pos();
+	const float r = FoodSettings::food_offspring_spawn_distance;
+	const sf::FloatRect spawn_rect = { { parent_pos.x - r, parent_pos.y - r },{ r * 2.f, r * 2.f } };
+	child_body->set_pos(Random::rand_pos_in_rect(spawn_rect));
+
+	// To spread, the child is sometimes launched with a random velocity
+	if (launch_child)
+		child_body->set_vel(Random::rand_vector(-food_launch_strength, food_launch_strength));
+
+	parent_food->on_reproduced();
 }
 
 

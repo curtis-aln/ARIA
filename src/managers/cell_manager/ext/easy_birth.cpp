@@ -371,7 +371,7 @@ int32_t CellManager::clone_cell(const cell_idx parent_cell_id, const sf::Vector2
 	Body* offspring_body = bodies_->at(pair.body_id);
 
 	// energy split, genetics copy, mutation, generation++, parent cooldown reset
-	parent_cell->create_offspring(parent_body, offspring_cell, offspring_body, true);
+	create_offspring(*parent_cell, *parent_body, *offspring_cell, *offspring_body, true);
 
 	// create_offspring scatters the child randomly; override with the rigid offset
 	offspring_body->set_pos(parent_body->get_pos() + offset);
@@ -400,4 +400,18 @@ bool CellManager::clone_tendon(const uint32_t parent_tendon_id, const cell_idx o
 	TendonGenome& genome_b = all_cells_.at(offspring_cell_b)->tendon_genome;
 	offspring_tendon->genome.sexually_reproduce(genome_a, genome_b);
 	return true;
+}
+
+void CellManager::create_offspring(Cell& parent, Body& parent_body, Cell& child, Body& child_body, const bool mutate)
+{
+	child_body.copy(&parent_body);
+	const float min_radius = parent_body.get_radius() + child_body.get_radius() + 1.f;
+	child_body.set_pos(Cell::get_pos_nearby_min_max(parent_body.get_pos(), min_radius, min_radius * 2.f));
+
+	parent.give_birth_to(child, mutate);
+
+	child.apply_to_body(&child_body);
+	child.set_init_mass_curve_ceiling();
+	child.phase_ = parent.phase_;   // newborn starts in step with its parent
+	child.set_max_energy_nut_integrity(child_body.get_mass());
 }

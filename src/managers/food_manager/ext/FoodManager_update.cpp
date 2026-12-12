@@ -14,8 +14,8 @@ void FoodManager::update_food_item(Food* food)
 	Body* body = bodies_->at(food->body_id_);
 	food->update();
 
-	if (toggles_.food_vibration)
-		food->vibrate_food(body, vibration_frequency, vibration_strength);
+	if (toggles_.food_vibration && food->roll_vibration(vibration_frequency, vibration_strength))
+		body->apply_force({ food->vibration_x, food->vibration_y });
 
 	if (food->age % radius_update_interval == 0)
 	{

@@ -9,9 +9,7 @@
 #include "../genome/tendon_genome.h"
 #include "../growth/growth.h"
 
-
 #include "cell_settings.h"
-#include "entities/body/body.h"
 #include <array>
 #include <cstdint>
 #include <string.h>
@@ -19,6 +17,8 @@
 #include "tendon_links.h"
 
 #include "../../Utils/fast_funcs.h"
+
+class Body;
 
 // Each organism consists of cells which work together via tendons
 // Each cell has their own radius and drag  coefficient, as well as cosmetic factors such as color
@@ -148,7 +148,6 @@ public:
 
 	[[nodiscard]] bool should_reproduce() const { return reproduce_; }
 
-	[[nodiscard]] sf::Vector2f get_pos_nearby(const Body* body, const float range) const;
 	[[nodiscard]] float calculate_sin_output() const;
 
 	[[nodiscard]] float energy_fraction() const
@@ -184,7 +183,6 @@ public:
 
 	[[nodiscard]] bool eat(const float nutrients);
 
-	void create_offspring(Body* this_body, Cell* child, Body* child_body, const bool mutate);
 	void set_init_mass_curve_ceiling();
 	static bool consume_food_check(const sf::Vector2f& cell_pos, const sf::Vector2f& food_pos, const float combined_rad);
 
@@ -210,10 +208,15 @@ public:
 	[[nodiscard]] float nutrients_threshold() const { return get<BirthNutrientsThresh>() * max_nutrients; }
 
 
-	void grow(Body* body);
+	float grow(const float body_mass);
 
 	[[nodiscard]] static float old_age_cost_mult_at(uint32_t age);
 	[[nodiscard]] static float age_of_full_decay();
+
+	void give_birth_to(Cell& child, const bool mutate);
+
+	static sf::Vector2f get_pos_nearby_min_max(const sf::Vector2f parent_pos, float min_radius, float max_mass);
+
 
 private:
 	// ------------ Organics sub-steps, run in this order by update_organics ------------
@@ -229,6 +232,7 @@ private:
 	void process_nutrients();
 	void repair_integrity();
 
-	sf::Vector2f get_pos_nearby_min_max(const sf::Vector2f parent_pos, float min_radius, float max_mass);
+
+	
 
 };

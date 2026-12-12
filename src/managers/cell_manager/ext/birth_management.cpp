@@ -112,7 +112,7 @@ void CellManager::normal_reproduce(const BirthRequest& req)
 	Body* offspring_body = bodies_->at(pair.body_id);
 	Cell* offspring_cell = all_cells_.at(pair.cell_id);
 	// create the offspring by filling in its genetics and other properties based on the parent cell
-	parent_cell->create_offspring(parent_body, offspring_cell, offspring_body, true);
+	create_offspring(*parent_cell, *parent_body, *offspring_cell, *offspring_body, true);
 	// connecting the parent and childS
 	create_temporary_tendon_connection(parent_cell->id_, offspring_cell->id_);
 	// small random chance that this offspring has its own cell addition

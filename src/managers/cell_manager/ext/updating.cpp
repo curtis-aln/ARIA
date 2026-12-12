@@ -119,7 +119,10 @@ void CellManager::update_cell(Cell* cell)
 	Body* body = bodies_->at(cell->body_id_);
 	cell->update_statistics();
 	cell->update_organics(spawn_immune, toggles_.friction_energy_loss, toggles_.old_age_death);
-	cell->grow(body);
+	
+	const float delta_mass = cell->grow(body->get_mass());
+	body->add_mass(delta_mass);
+	body->set_radius();
 	
 	body->apply_drag(cell->cell_calculated_drag_);
 

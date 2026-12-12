@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <SFML/Graphics/Color.hpp>
-#include "../body/body.h"
 
 
 struct Food : FoodSettings
@@ -78,20 +77,10 @@ struct Food : FoodSettings
 		return is_fully_grown && has_sufficient_nutrients && is_cooldown_over && !is_dying;
 	}
 
-	void reproduce(Body* this_body, Food* child, Body* child_body, bool launch_child=false, float launch_strength = 0.f)
+	// The parent's side of a birth: restart the cooldown and spend the nutrients.
+	// Placing and launching the child is the caller's job.
+	void on_reproduced()
 	{
-		const sf::Vector2f parent_pos = this_body->get_pos();
-
-		// The child should be spawned within a reasonable radius to the parent food
-		float r = food_offspring_spawn_distance;
-		sf::FloatRect spawn_rect = {{ parent_pos.x - r, parent_pos.y - r }, { r * 2, r * 2 } };
-		child_body->set_pos(Random::rand_pos_in_rect(spawn_rect));
-
-		// To spread, the child can sometimes be launched with a random velocity
-		if (launch_child)
-			child_body->set_vel(Random::rand_vector(-launch_strength, launch_strength));
-
-
 		time_since_last_reproduced = 0;
 		nutrients -= FoodSettings::initial_nutrients;
 	}
@@ -120,10 +109,11 @@ struct Food : FoodSettings
 		}
 	}
 
-	void vibrate_food(Body* body, int freq, float strength)
+	// True on the frames this food should vibrate, with the new force in vibration_x / vibration_y.
+	bool roll_vibration(const int freq, const float strength)
 	{
-		if ((int)age % freq != 0)
-			return;
+		if (freq <= 0 || static_cast<int>(age) % freq != 0)
+			return false;
 
 		const uint32_t bits = FastRandom::next_bits();
 
@@ -131,8 +121,7 @@ struct Food : FoodSettings
 		constexpr float inv = 2.f / 2047.f;
 		vibration_x = (static_cast<int32_t>((bits >> 11) & 0x7FF) * inv - 1.f) * strength;
 		vibration_y = (static_cast<int32_t>(bits & 0x7FF) * inv - 1.f) * strength;
-
-		body->apply_force(sf::Vector2f{ vibration_x, vibration_y });
+		return true;
 	}
 
 	void update_food_nutrients()
