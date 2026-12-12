@@ -76,7 +76,7 @@ void CollisionResolver::resolve_pair_collision(Body* a, Body* b)
 	const float inv_mass_a = a->inv_mass();
 	const float inv_mass_b = b->inv_mass();
 	const float inv_mass_sum = inv_mass_a + inv_mass_b;
-	assert(a->mass_ > 0.f && b->mass_ > 0.f);   // both massless/recycled: nothing to resolve
+	assert(a->get_mass() > 0.f && b->get_mass() > 0.f);   // both massless/recycled: nothing to resolve
 
 	const float contact_dist = a->get_radius() + b->get_radius();
 	const sf::Vector2f offset = a->get_pos() - b->get_pos();   // points B -> A
