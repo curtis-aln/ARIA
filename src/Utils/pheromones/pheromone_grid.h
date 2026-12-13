@@ -9,6 +9,8 @@
 
 #include <SFML/System/Vector2.hpp>
 
+struct PheromoneStats { float total = 0.f, max = 0.f; int active = 0; };
+
 struct PheromoneGridSettings
 {
     inline static float decay_rate = 0.0015f;  // fraction of pheromone lost per step
@@ -102,12 +104,12 @@ public:
 
     const uint8_t* pixel_data() const { return reinterpret_cast<const uint8_t*>(pixel_buffer.data()); }
 
-    void track_stats();
-
     size_t get_total_cells() const { return static_cast<size_t>(CellsX) * CellsY; }
 
     sf::Vector2i get_cell_dimensions() const { return { static_cast<int>(CellsX), static_cast<int>(CellsY) }; }
     sf::Vector2f get_grid_size() const { return { cell_width, cell_height }; }
+
+    PheromoneStats compute_stats() const;
 
 private:
     enum class Task : uint8_t { Diffuse, Bake };
@@ -127,7 +129,6 @@ private:
     void replicate_border();
 
     // rendering / stats (pheromone_grid_render.cpp)
-    void compute_stats();
     void resize_pixels();
 
     // ---- data ------------------------------------------------------------------------------
@@ -164,11 +165,6 @@ private:
 
     uint64_t version_ = 1;
     uint64_t baked_version_ = 0;
-
-    uint64_t stats_version_ = 0;
-    float stat_total_ = 0.f;
-    float stat_max_ = 0.f;
-    int   stat_active_ = 0;
 
     // declared last so the pool (and its worker threads) is destroyed before the data it uses
     struct Pool;

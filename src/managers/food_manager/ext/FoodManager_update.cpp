@@ -144,4 +144,14 @@ void FoodManager::update_statistics()
 
 	statistics_.pheromone_cell_width = pheromone_grid.get_grid_size().x;
 	statistics_.pheromone_cell_height = pheromone_grid.get_grid_size().y;
+
+	if (++m_stats_stride_ >= 30)
+	{
+		m_stats_stride_ = 0;
+		const PheromoneStats s = pheromone_grid.compute_stats();
+		statistics_.pheromone_total = s.total;
+		statistics_.pheromone_max = s.max;
+		statistics_.pheromone_active = s.active;
+		statistics_.pheromone_cells = static_cast<int>(pheromone_grid.get_total_cells());
+	}
 }

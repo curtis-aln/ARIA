@@ -62,6 +62,7 @@ class FoodManager : public FoodManagerSettings
 
 	// pheromone grid
 	PheromoneGrid pheromone_grid;
+	int m_stats_stride_ = 0;
 
 	FoodManagerStatistics statistics_{};
 
