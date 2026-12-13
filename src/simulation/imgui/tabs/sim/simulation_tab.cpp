@@ -1,4 +1,5 @@
 #include "../graphs/plot_utils.h"
+
 #include "simulation_tab.h"
 #include <cstdint>
 #include <cstdio>
@@ -7,7 +8,8 @@
 
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include "../../../../Utils/Graphics/post_fx.h"   // adjust the relative path
+#include "../../../../Utils/Graphics/post_fx.h" 
+#include "../../../../Utils/Graphics/backdrop/depth_backdrop.h"
 #include <world/world_settings.h>
 #include <simulation/settings/settings.h>
 
@@ -356,4 +358,6 @@ void SimulationTab::draw_view_panel(const SimSnapshot& snap, UiContext& ctx, con
 	tip("Pull everything gently toward the centre of the world.");
 
 	draw_background_options(snap, ctx);
+
+	draw_backdrop_ui();
 }

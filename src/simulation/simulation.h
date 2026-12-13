@@ -35,6 +35,8 @@
 
 #include "../Utils/Graphics/post_fx.h"
 
+#include "../Utils/Graphics/backdrop/depth_backdrop.h"
+
 
 class Simulation : SimulationSettings
 {
@@ -65,6 +67,7 @@ class Simulation : SimulationSettings
 
 	Camera camera_{ &m_window_, 1.f };
 	PostFx m_post_fx_;
+	DepthBackdrop m_backdrop_;
 
 	World           m_world_{};
 	ControlPanel    m_control_panel_;

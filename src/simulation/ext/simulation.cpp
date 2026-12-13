@@ -203,7 +203,12 @@ void Simulation::render()
 
 	m_window_.clear(window_color);
 	if (toggles_.m_rendering_)
+	{
+		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), camera_.get_current_zoom(), dt);
+		m_backdrop_.draw_back(m_window_);
 		m_world_.render(snap, camera_.get_world_mouse_pos());
+		m_backdrop_.draw_front(m_window_);
+	}
 
 	m_post_fx_.apply(m_window_, camera_.get_current_zoom());
 	handle_imGUI(snap, dt);
@@ -246,6 +251,9 @@ Simulation::Simulation() : m_world_(&m_window_)
 
 	if (!m_post_fx_.init())
 		std::cerr << "[ERROR]: post-process shader failed to load, microscope effects disabled\n";
+
+	if (!m_backdrop_.init())
+		std::cerr << "[ERROR]: depth backdrop atlas failed to build, backdrop disabled\n";
 
 	// The simulation is designed to run at 30 iterations per second
 	sim_state_.max_frame_rate_updating = SimulationSettings::initial_frame_rate_updating;

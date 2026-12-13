@@ -97,6 +97,21 @@ inline sf::Color hsl_to_rgb(const HSL& hsl, const std::uint8_t alpha)
 		return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); 
 	};
 
+	const float c = (1.f - std::abs(2.f * hsl.l - 1.f)) * hsl.s;
+	const float hp = hsl.h / 60.f;
+	const float x = c * (1.f - std::abs(std::fmod(hp, 2.f) - 1.f));
+	float r = 0.f, g = 0.f, b = 0.f;
+	switch (static_cast<int>(hp))
+	{
+	case 0:  r = c; g = x; break;
+	case 1:  r = x; g = c; break;
+	case 2:  g = c; b = x; break;
+	case 3:  g = x; b = c; break;
+	case 4:  r = x; b = c; break;
+	default: r = c; b = x; break;
+	}
+	const float m = hsl.l - c * 0.5f;
+
 	return { to_byte(r + m), to_byte(g + m), to_byte(b + m), alpha };
 }
 

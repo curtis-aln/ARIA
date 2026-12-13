@@ -39,5 +39,5 @@ struct WorldToggles
 
 	bool show_influence_radius = false; // whether to show the influence radius of the mouse tool
 
-	bool draw_world_border = true; // whether to render the circular world border
+	bool draw_world_border = false; // whether to render the circular world border
 };

@@ -187,6 +187,9 @@ add_executable(ProjectARIA
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_details.cpp
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_plot.cpp
 
+ src/Utils/Graphics/backdrop/depth_backdrop.cpp
+ src/Utils/Graphics/backdrop/backdrop_atlas.cpp
+
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_common.h" 
  "src/simulation/imgui/tabs/organism/genomes/genes_inspector.cpp" 
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_util.cpp" 
@@ -199,7 +202,27 @@ add_executable(ProjectARIA
  "src/simulation/imgui/tabs/organism/cells_springs/death_history.h" 
  "src/simulation/imgui/tabs/organism/organism_ui.h" 
  "src/simulation/imgui/tabs/organism/cells_springs/wave_panel.cpp" 
- "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h" "src/simulation/imgui/tabs/organism/cells_springs/cells_springs_tab.cpp" "src/simulation/imgui/tabs/organism/overview.cpp" "src/simulation/imgui/tabs/organism/cells_springs/mutation_controls.cpp" "src/simulation/context/thread_role.h" "src/simulation/context/latest_value.h" "src/simulation/context/stats/cell_manager_stats.h" "src/simulation/context/stats/world_stats.h" "src/simulation/context/stats/food_manager_stats.h" "src/simulation/context/stats/simulation_stats.h" "src/simulation/context/toggles/world_toggles.h" "src/simulation/context/toggles/sim_toggles.h" "src/simulation/context/toggles/cell_manager_toggles.h" "src/simulation/context/toggles/food_manager_toggles.h" "src/simulation/context/spatial_grid_data.h" "src/Utils/pheromones/pheromone_heatmap.h" "src/Utils/pheromones/pheromone_heatmap.cpp" "src/Utils/pheromones/pheromone_image.h" "src/world/world_renderer/connection.h" "src/Utils/camera/camera.cpp" "src/Utils/random/random_sfml.h")
+ "src/simulation/imgui/tabs/organism/cells_springs/cell_history.h" 
+ "src/simulation/imgui/tabs/organism/cells_springs/cells_springs_tab.cpp" 
+ "src/simulation/imgui/tabs/organism/overview.cpp" 
+ "src/simulation/imgui/tabs/organism/cells_springs/mutation_controls.cpp" 
+ "src/simulation/context/thread_role.h" 
+ "src/simulation/context/latest_value.h" 
+ "src/simulation/context/stats/cell_manager_stats.h" 
+ "src/simulation/context/stats/world_stats.h"
+ "src/simulation/context/stats/food_manager_stats.h" 
+ "src/simulation/context/stats/simulation_stats.h" 
+ "src/simulation/context/toggles/world_toggles.h" 
+ "src/simulation/context/toggles/sim_toggles.h" 
+ "src/simulation/context/toggles/cell_manager_toggles.h" 
+ "src/simulation/context/toggles/food_manager_toggles.h" 
+ "src/simulation/context/spatial_grid_data.h" 
+ "src/Utils/pheromones/pheromone_heatmap.h" 
+ "src/Utils/pheromones/pheromone_heatmap.cpp" 
+ "src/Utils/pheromones/pheromone_image.h" 
+ "src/world/world_renderer/connection.h" 
+ "src/Utils/camera/camera.cpp" 
+ "src/Utils/random/random_sfml.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
