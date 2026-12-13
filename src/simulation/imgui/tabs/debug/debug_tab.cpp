@@ -7,7 +7,8 @@
 #include <world/world_settings.h>
 
 #include "../../../settings/settings.h"
-#include "../../../../Utils/Graphics/post_fx.h"
+#include "../../../../Utils/Graphics/microscope/post_fx.h"
+#include <Utils/cell_look/cell_look.h>
 
 namespace
 {
@@ -132,6 +133,8 @@ void DebugTab::draw_cognition_panel([[maybe_unused]] const SimSnapshot& snap, [[
 	//   const bool on = toggle(snap, ctx, "label", &CellManagerToggles::field);  tip("...");
 	//   cmd_slider_float(ctx, kSection, "", live, lo, hi, "name %.2f", CommandType::SetX, "tooltip");
 	ImGui::TextDisabled("No cognition settings yet.");
+
+	draw_cell_look_ui();
 }
 
 // ── Background / post fx ──────────────────────────────────────────────────────

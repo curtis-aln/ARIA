@@ -177,7 +177,7 @@ add_executable(ProjectARIA
  "src/entities/spring/tendon.cpp" 
  "src/Utils/fast_funcs.h" 
  "src/Utils/oscillator.h" 
- "src/Utils/Graphics/post_fx.h" 
+ "src/Utils/Graphics/microscope/post_fx.h" 
  "src/entities/genome/tendon_genome.h" 
  "src/entities/genome/gene.h" 
  "src/entities/genome/helpers.h" 
@@ -222,7 +222,15 @@ add_executable(ProjectARIA
  "src/Utils/pheromones/pheromone_image.h" 
  "src/world/world_renderer/connection.h" 
  "src/Utils/camera/camera.cpp" 
- "src/Utils/random/random_sfml.h" "src/Utils/Graphics/infinite_grid/infinite_grid.cpp" "src/Utils/cell_look/cell_profiles.h" "src/Utils/cell_look/cell_look.h" "src/Utils/cell_look/cell_look.cpp")
+ "src/Utils/random/random_sfml.h" 
+ "src/Utils/Graphics/infinite_grid/infinite_grid.cpp" 
+ "src/Utils/cell_look/cell_profiles.h" 
+ "src/Utils/cell_look/cell_look.h" 
+ "src/Utils/cell_look/cell_look.cpp" 
+ "src/Utils/Graphics/microscope/microscope_hud.h" 
+ "src/Utils/Graphics/microscope/microscope_hud.cpp" 
+ "src/Utils/Graphics/microscope/microscope_scale.h" 
+ "src/Utils/Graphics/microscope/lens_focus.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

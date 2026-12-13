@@ -43,6 +43,8 @@ void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 	push_toggle_diffs(ctx, food_copy, snap.food_toggles, CommandSection::FoodManagerEvent, CommandType::SetFoodToggle);
 	toggles_ = sim_copy;
 
+	draw_microscope_hud(camera_.get_current_zoom(), m_window_.getSize());
+
 	for (const SimCommand& c : m_render_commands_)
 		handle_render_command(c);
 	m_render_commands_.clear();

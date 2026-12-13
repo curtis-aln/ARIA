@@ -15,7 +15,7 @@ using CellProfile = cell_profiles::Kind;
 struct CellLookSettings
 {
 	inline static float absorb = 0.30f;        // light removed behind a cell, tinted by its colour (0 = none)
-	inline static float body_glow = 1.3f;      // strength of the interior glow and halo
+	inline static float body_glow = 2.3f;      // strength of the interior glow and halo
 	inline static float rim_glow = 0.5f;       // strength of the membrane ring
 	inline static float rim_whiten = 0.12f;    // how far the ring is pushed towards white
 	inline static bool  rim_uses_outer = false; // true: tint the ring with the cell's outer colour, false: a lightened inner colour

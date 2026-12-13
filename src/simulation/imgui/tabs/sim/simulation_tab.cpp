@@ -8,7 +8,7 @@
 
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include "../../../../Utils/Graphics/post_fx.h" 
+#include "../../../../Utils/Graphics/microscope/post_fx.h" 
 #include "../../../../Utils/Graphics/backdrop/depth_backdrop.h"
 #include <world/world_settings.h>
 #include <simulation/settings/settings.h>

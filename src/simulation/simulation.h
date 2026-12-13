@@ -33,7 +33,8 @@
 #include <thread>
 
 
-#include "../Utils/Graphics/post_fx.h"
+#include "../Utils/Graphics/microscope/microscope_hud.h"
+#include "../Utils/Graphics/microscope/post_fx.h"
 
 #include "../Utils/Graphics/backdrop/depth_backdrop.h"
 
