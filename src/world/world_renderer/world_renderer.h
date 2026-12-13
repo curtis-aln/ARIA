@@ -16,7 +16,7 @@
 #include "connection_renderer.h"
 
 #include "../../Utils/Graphics/CircleBatchRenderer.h"
-#include "../../Utils/Graphics/SFML_Grid.h"
+#include "../../Utils/Graphics/infinite_grid/infinite_grid.h"
 
 #include "../../simulation/context/sim_snapshot.h"
 #include "../../Utils/pheromones/pheromone_heatmap.h"
@@ -40,7 +40,7 @@ class WorldRenderer : public WorldSettings
 
 	// this is used as a frame of reference to see how fast cells are moving
 	size_t cells_along_axis_;
-	SFML_Grid visual_grid_;
+	InfiniteGrid visual_grid_{};
 
 	// Rendering the Cells, Food, and Cell matter
 	CircleBatchRenderer outer_circle_renderer_{};

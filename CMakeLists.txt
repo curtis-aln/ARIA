@@ -222,7 +222,7 @@ add_executable(ProjectARIA
  "src/Utils/pheromones/pheromone_image.h" 
  "src/world/world_renderer/connection.h" 
  "src/Utils/camera/camera.cpp" 
- "src/Utils/random/random_sfml.h")
+ "src/Utils/random/random_sfml.h" "src/Utils/Graphics/infinite_grid/infinite_grid.cpp")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

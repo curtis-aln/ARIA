@@ -40,12 +40,12 @@ WorldRenderer::WorldRenderer(
 	WorldBorder& circular_bounds)
 	:
 	m_window_(window),
-	cells_along_axis_(compute_grid_cell_count(WorldSettings::bounds_radius, WorldSettings::target_visual_cell_size)),
-	visual_grid_(*m_window_, bounds_rect, cells_along_axis_, 3, grid_color, grid_line_thickness),
 	collision_grid_renderer_(collision_grid),
 	food_grid_renderer_(food_grid),
 	newborn_grid_renderer_(newborn_grid)
 {
+	InfiniteGridSettings::color = grid_color;
+
 	init_circle_renderers();
 	init_world_border_renderer(circular_bounds);
 	init_influence_renderer();
@@ -116,17 +116,11 @@ void WorldRenderer::render_pheromone_grid(const SimSnapshot& snapshot)
 
 void WorldRenderer::render_visual_grid(const SimSnapshot& snapshot)
 {
-	// The visual grid is the faint grid that is drawn in the background of the simulation.
-	// It is used to help visualize the scale of the simulation and to help with debugging.
-
 	if (!snapshot.world_toggles.draw_background_grid)
 		return;
 
-	float zoom = snapshot.sim_stats.camera_zoom;
-	float alpha_value = 1.f;
-	if (zoom < start_fading_zoom)
-		alpha_value = std::clamp(1.f - (start_fading_zoom - zoom) / fade_zoom_dist, 0.f, 1.f);
-	visual_grid_.draw(alpha_value);
+	visual_grid_.update(*m_window_);   // reads the camera from the window's current view
+	visual_grid_.draw(*m_window_);
 }
 
 void WorldRenderer::render_spatial_grids(const SimSnapshot& snapshot, const sf::Vector2f mouse_pos)
