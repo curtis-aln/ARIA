@@ -30,6 +30,9 @@ namespace post_fx_detail
 {
 	inline constexpr int k_taps = 12;
 
+	// Blur radius in px at 1080p when the world is fully out of focus (before the strength slider).
+	inline constexpr float k_world_blur_px = 6.f;
+
 	// Rotation speed of the dim side of the field, radians per second (one turn takes about two minutes).
 	inline constexpr double k_tilt_rate = 0.05;
 	// Speed of the brightness drift, radians per second (one cycle takes about ten seconds).
@@ -60,7 +63,7 @@ float illumination(vec2 sp) { return illum_bias + dot(sp - 0.5, illum_dir); }
 	inline const std::string k_dof_frag = k_common + R"(
 uniform sampler2D tex;
 uniform vec2  taps[)" + std::to_string(k_taps) + R"(];
-uniform float focus_strength, focus_radius, blur_px;
+uniform float focus_strength, focus_radius, blur_px, world_blur_px;
 uniform float ca_px;
 uniform float grain_amount, grain_size;
 uniform vec2  grain_seed;
@@ -93,7 +96,7 @@ void main()
 
     vec3 col = fetch(uv, shift);
 
-    float defocus = focus_strength * smoothstep(focus_radius, 1.0, d) * blur_px;
+    float defocus = max(focus_strength * smoothstep(focus_radius, 1.0, d) * blur_px, world_blur_px);
     if (defocus > 0.3)
     {
         vec2 texel = defocus * inv_res;
@@ -187,7 +190,7 @@ public:
 
 	// Call after the world is drawn, before ImGui renders and before display().
 	// time_s is any steadily increasing clock in seconds; it only drives the slow lighting drift.
-	void apply(sf::RenderWindow& win, const float zoom, const float time_s = 0.f)
+	void apply(sf::RenderWindow& win, const float zoom, const float time_s = 0.f, const float world_defocus = 0.f)
 	{
 		using S = PostFxSettings;
 		using L = LensSettings;
@@ -205,7 +208,8 @@ public:
 
 		// Chromatic aberration and grain need to read the scene, so they need the frame copy.
 		// Vignette and uneven lighting only darken, so they can still use the copy-free multiply pass.
-		const bool needs_frame = dof || ca > 0.f || grain > 0.f;
+		const bool world_blurred = world_defocus > 0.01f;
+		const bool needs_frame = dof || world_blurred || ca > 0.f || grain > 0.f;
 		if (!ok_ || (!needs_frame && !vig && !uneven))
 			return;                                       // everything off = zero cost
 
@@ -265,6 +269,7 @@ public:
 			dof_shader_.setUniform("focus_strength", dof ? S::focus_strength * k : 0.f);
 			dof_shader_.setUniform("focus_radius", S::focus_radius);
 			dof_shader_.setUniform("blur_px", S::focus_max_blur_px * static_cast<float>(size.y) / 1080.f);
+			dof_shader_.setUniform("world_blur_px", std::max(world_defocus, 0.f) * k_world_blur_px * static_cast<float>(size.y) / 1080.f);
 			dof_shader_.setUniform("vig_strength", vig_strength);
 			dof_shader_.setUniform("vig_radius", S::vignette_radius);
 			dof_shader_.setUniform("vig_soft", vig_soft);

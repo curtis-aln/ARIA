@@ -10,17 +10,25 @@
 #include <simulation/settings/settings.h>
 
 #include "backdrop_hash.h"
+#include "../microscope/lens_focus.h"
+#include "../microscope/lens_fx.h"
 
 namespace
 {
 	constexpr float       k_two_pi = 6.2831853f;
 	constexpr std::size_t k_verts_per_quad = 6;
-	constexpr std::size_t k_max_back_quads = 4096;
-	constexpr std::size_t k_max_front_quads = 512;
+	// A sprite can now be two quads (sharp and soft, cross-fading), so the quad caps are doubled to keep
+	// the same sprite capacity as before.
+	constexpr std::size_t k_max_back_quads = 8192;
+	constexpr std::size_t k_max_front_quads = 1024;
 
 	constexpr float k_min_size_px = 1.5f;        // smaller sprites are culled
 	constexpr float k_full_alpha_size_px = 5.f;  // below this they fade out so they don't shimmer
 	constexpr float k_fallback_hue = 185.f;      // when the preset has no usable colour (Void Black)
+
+	constexpr float k_world_depth = 1.f;         // depth of the world plane, where the lens rests
+	constexpr float k_min_weight = 0.02f;        // a cross-fade quad lighter than this is not worth drawing
+
 
 	using Offsets = std::array<sf::Vector2<double>, k_backdrop_total_layers>;
 
@@ -40,15 +48,21 @@ namespace
 		float               parallax;
 		double              time;
 		Palette             palette;
+		bool                dof;           // depth of field on
+		float               focus_depth;   // depth the lens is focused at; 1 = the world plane
+		float               dof_width;
+		float               bokeh_growth;
 	};
 
 	struct LayerCtx
 	{
-		const BackdropLayer&     layer;
+		const BackdropLayer& layer;
 		int                      index;
 		double                   scale;  // pixels per layer unit
 		sf::Vector2<double>      center; // layer-space point under the screen centre (camera minus drift)
 		std::array<sf::Color, 3> tint;
+		float                    soft_chance; // chance a sprite is soft, after the focus has been applied
+		float                    growth;      // size multiplier from defocus, 1 = unchanged
 	};
 
 	struct TileCtx
@@ -122,9 +136,9 @@ namespace
 	sf::Color lerp_color(const sf::Color a, const sf::Color b, const float t)
 	{
 		const auto ch = [t](const std::uint8_t x, const std::uint8_t y)
-		{
-			return static_cast<std::uint8_t>(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t + 0.5f);
-		};
+			{
+				return static_cast<std::uint8_t>(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t + 0.5f);
+			};
 		return sf::Color(ch(a.r, b.r), ch(a.g, b.g), ch(a.b, b.b));
 	}
 
@@ -234,7 +248,7 @@ namespace
 	bool emit_slot(Batch& out, const Frame& f, const LayerCtx& ctx, const TileCtx& tile,
 		const std::int64_t tx, const std::int64_t ty, const int slot)
 	{
-		if (out.verts.size() + k_verts_per_quad > out.max_verts)
+		if (out.verts.size() + 2 * k_verts_per_quad > out.max_verts) // room for a sharp and a soft quad
 			return false;
 
 		const BackdropLayer& layer = ctx.layer;
@@ -248,7 +262,7 @@ namespace
 		const float size_roll = rng.next();
 		const float size_frac = layer.size_min + (layer.size_max - layer.size_min) * size_roll * size_roll; // favour small
 		const float base_alpha = rng.range(0.35f, 1.f);
-		const int   softness = rng.next() < layer.soft_chance ? 1 : 0;
+		const float soft_roll = rng.next(); // same draw as before, so every other value in the stream is unchanged
 		const float tint_roll = rng.next();
 		const float wander_phase_x = rng.range(0.f, k_two_pi);
 		const float wander_phase_y = rng.range(0.f, k_two_pi);
@@ -267,10 +281,10 @@ namespace
 		Instance in;
 		in.screen = { static_cast<float>((lx - ctx.center.x) * ctx.scale) + f.half_window.x,
 					  static_cast<float>((ly - ctx.center.y) * ctx.scale) + f.half_window.y };
-		in.size_px = size_frac * static_cast<float>(tile.size_px);
+		in.size_px = size_frac * static_cast<float>(tile.size_px) * ctx.growth;
 		in.angle = angle0 + spin * static_cast<float>(f.time);
 		in.shape = shape;
-		in.softness = softness;
+		in.softness = 0;
 
 		if (in.size_px < k_min_size_px)
 			return true;
@@ -282,15 +296,31 @@ namespace
 
 		const float size_fade = std::min(in.size_px / k_full_alpha_size_px, 1.f);
 		const float breathe = 0.7f + 0.3f * static_cast<float>(std::sin(f.time * breathe_rate + breathe_phase));
-		const float alpha = layer.alpha * f.intensity * tile.weight * base_alpha * size_fade * breathe;
+		// A bigger sprite is spread over more area, so divide by the area gain: out of focus highlights
+		// get bigger and fainter, and the total light stays the same. growth = 1 changes nothing.
+		const float alpha = layer.alpha * f.intensity * tile.weight * base_alpha * size_fade * breathe / (ctx.growth * ctx.growth);
 
-		const auto alpha_byte = static_cast<std::uint8_t>(std::clamp(alpha, 0.f, 1.f) * 255.f + 0.5f);
-		if (alpha_byte == 0)
-			return true;
+		// How soft this sprite is. With depth of field off this is the old hard test, so the result is
+		// exactly the old single quad. With it on, the same test becomes a cross-fade (see soft_weight).
+		const float soft_weight = f.dof ? lens_focus::soft_weight(soft_roll, ctx.soft_chance)
+			: (soft_roll < layer.soft_chance ? 1.f : 0.f);
 
 		sf::Color color = ctx.tint[tint_roll < 0.62f ? 0 : (tint_roll < 0.88f ? 1 : 2)];
-		color.a = alpha_byte;
-		push_quad(out.verts, in, color);
+		const auto emit_variant = [&](const int softness, const float weight)
+			{
+				if (weight < k_min_weight)
+					return;
+
+				const auto alpha_byte = static_cast<std::uint8_t>(std::clamp(alpha * weight, 0.f, 1.f) * 255.f + 0.5f);
+				if (alpha_byte == 0)
+					return;
+
+				color.a = alpha_byte;
+				in.softness = softness;
+				push_quad(out.verts, in, color);
+			};
+		emit_variant(0, 1.f - soft_weight);
+		emit_variant(1, soft_weight);
 		return true;
 	}
 
@@ -306,7 +336,8 @@ namespace
 
 		const double half_w = f.half_window.x / ctx.scale;
 		const double half_h = f.half_window.y / ctx.scale;
-		const int    pad = static_cast<int>(std::ceil(layer.size_max * 0.5f + layer.wobble)); // sprites overhang their tile
+		// Sprites overhang their tile, and defocused ones overhang more.
+		const int    pad = static_cast<int>(std::ceil(layer.size_max * 0.5f * ctx.growth + layer.wobble));
 
 		const auto first = [&](const double c, const double half) { return static_cast<std::int64_t>(std::floor((c - half) / size_layer)) - pad; };
 		const auto last = [&](const double c, const double half) { return static_cast<std::int64_t>(std::floor((c + half) / size_layer)) + pad; };
@@ -331,9 +362,27 @@ namespace
 		const float  t = static_cast<float>(e - k0);
 		const float  s = t * t * (3.f - 2.f * t);
 
+		// Depth of field. Everything is measured against where the lens rests (the world plane), so with
+		// no focus change a layer looks exactly as designed; moving the focus then pulls layers softer or
+		// sharper from there. Raw layer depth is used (not the parallax-scaled one) so the look does not
+		// change when the parallax slider is moved.
+		float soft_chance = layer.soft_chance;
+		float growth = 1.f;
+		if (f.dof)
+		{
+			// Unclamped shift in log-depth distance from the focus plane, relative to rest. Unlike the
+			// clamped coc difference, layers that are already fully soft at rest can still respond.
+			const float ld = std::log(layer.depth);
+			const float shift = (std::fabs(ld - std::log(f.focus_depth)) - std::fabs(ld - std::log(k_world_depth))) / f.dof_width;
+
+			soft_chance = std::clamp(layer.soft_chance + shift, 0.f, 1.f);
+			growth = std::min(1.f + f.bokeh_growth * std::max(shift, 0.f), 3.f);   // cap: alpha is divided by growth^2
+		}
+
 		const LayerCtx ctx{ .layer = layer, .index = index, .scale = scale,
 							.center = { f.center.x - offset.x, f.center.y - offset.y },
-							.tint = make_tints(f.palette, layer.fog) };
+							.tint = make_tints(f.palette, layer.fog),
+							.soft_chance = soft_chance, .growth = growth };
 
 		emit_octave(out, f, ctx, k0, 1.f - s);
 		emit_octave(out, f, ctx, k0 + 1, s);
@@ -349,9 +398,11 @@ bool DepthBackdrop::init()
 	return m_ready_;
 }
 
-void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom, const float dt)
+void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom, const float dt,
+	const float focus_depth)
 {
 	using S = BackdropSettings;
+	using L = LensSettings;
 
 	m_back_.clear();
 	m_front_.clear();
@@ -369,7 +420,11 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 		.density = S::density,
 		.parallax = S::parallax,
 		.time = m_time_,
-		.palette = make_palette(m_time_) };
+		.palette = make_palette(m_time_),
+		.dof = L::enabled && L::depth_of_field,
+		.focus_depth = (std::isfinite(focus_depth) && focus_depth > 0.f) ? focus_depth : k_world_depth,
+		.dof_width = std::max(L::dof_width, 0.05f),
+		.bokeh_growth = std::max(L::bokeh_growth, 0.f) };
 
 	advance_drift(m_offsets_, frame, step);
 

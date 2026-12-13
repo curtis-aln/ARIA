@@ -12,7 +12,7 @@ namespace lens_focus
 	{
 		float focus_depth_world = 1.f;  // the depth of the world plane
 		float kick = 0.6f;              // how strongly a change in log(zoom) throws the focus off
-		float settle_seconds = 0.35f;   // time constant of the exponential return to focus
+		float settle_seconds = 1.15f;   // time constant of the exponential return to focus
 		float max_offset = 0.8f;        // clamp of the log-depth offset
 		float dof_width = 1.0f;         // log-depth distance at which a layer is fully out of focus
 	};
@@ -25,6 +25,9 @@ namespace lens_focus
 	};
 
 	inline constexpr float k_max_dt = 0.1f;
+
+	// Width of the sharp/soft cross-fade, in units of the per-sprite roll (0..1).
+	inline constexpr float k_soft_band = 0.2f;
 
 	// Advances the focus pull. Zooming in or out shoves `offset`; it then decays back to 0.
 	// Zooming in pushes the focus plane in front of the world (offset > 0), zooming out behind it.
@@ -86,5 +89,23 @@ namespace lens_focus
 	[[nodiscard]] inline float world_defocus(const State& s, const Params& p)
 	{
 		return coc(p.focus_depth_world, focus_depth(s, p), p.dof_width);
+	}
+
+	// Weight of the soft variant of a sprite, in [0, 1]. The old hard test was `roll < chance`; this is the
+	// same test turned into a smooth cross-fade, so a sprite eases between sharp and soft as `chance` moves
+	// (focus pull) instead of popping.
+	// The threshold is stretched to chance * (1 + band) so chance = 0 gives exactly 0 for every roll and
+	// chance = 1 gives exactly 1. The cost is that the mean soft fraction drifts slightly from `chance`
+	// near the ends (exact at 0, 0.5 and 1); a narrower band keeps it closer.
+	[[nodiscard]] inline float soft_weight(const float roll, const float chance)
+	{
+		if (!(chance > 0.f))
+			return 0.f;
+		if (!(chance < 1.f))
+			return 1.f;
+
+		const float threshold = chance * (1.f + k_soft_band);
+		const float t = std::clamp((threshold - roll) / k_soft_band, 0.f, 1.f);
+		return t * t * (3.f - 2.f * t);
 	}
 }

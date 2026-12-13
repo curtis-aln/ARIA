@@ -39,7 +39,9 @@ public:
 	bool init();
 
 	// Rebuilds both vertex lists for this frame. Cheap when disabled.
-	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float dt);
+	// focus_depth is the depth the lens is focused at (see LensFocus::update): 1 = the world plane, so the
+	// default leaves the backdrop looking exactly as designed.
+	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float dt, float focus_depth = 1.f);
 
 	void draw_back(sf::RenderTarget& target) const;  // before the world
 	void draw_front(sf::RenderTarget& target) const; // after the world, before post fx

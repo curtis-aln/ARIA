@@ -201,16 +201,19 @@ void Simulation::render()
 	update_tab_selection(snap);
 	camera_follow(snap, dt);
 
+	const float zoom = camera_.get_current_zoom();
+	const float focus_depth = m_lens_focus_.update(zoom, dt); 
+
 	m_window_.clear(window_color);
 	if (toggles_.m_rendering_)
 	{
-		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), camera_.get_current_zoom(), dt);
+		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, dt, focus_depth);
 		m_backdrop_.draw_back(m_window_);
 		m_world_.render(snap, camera_.get_world_mouse_pos());
 		m_backdrop_.draw_front(m_window_);
 	}
 
-	m_post_fx_.apply(m_window_, camera_.get_current_zoom(), render_state_.total_time_elapsed);
+	m_post_fx_.apply(m_window_, zoom, render_state_.total_time_elapsed, m_lens_focus_.world_defocus());
 	handle_imGUI(snap, dt);
 	m_sim_buffer_.end_read();
 

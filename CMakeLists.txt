@@ -187,7 +187,6 @@ add_executable(ProjectARIA
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_details.cpp
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_plot.cpp
 
- src/Utils/Graphics/backdrop/depth_backdrop.cpp
  src/Utils/Graphics/backdrop/backdrop_atlas.cpp
 
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_common.h" 
@@ -230,7 +229,10 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/microscope_hud.h" 
  "src/Utils/Graphics/microscope/microscope_hud.cpp" 
  "src/Utils/Graphics/microscope/microscope_scale.h" 
- "src/Utils/Graphics/microscope/lens_focus.h" "src/Utils/Graphics/microscope/lens_fx.h")
+ "src/Utils/Graphics/microscope/lens_focus.h" 
+ "src/Utils/Graphics/microscope/lens_fx.h" 
+ "src/Utils/Graphics/backdrop/depth_backdrop.cpp" 
+ "src/Utils/Graphics/backdrop/depth_backdrop.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
