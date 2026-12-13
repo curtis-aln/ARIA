@@ -4,8 +4,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <imgui.h>
+
+#include "lens_fx.h"
 
 struct PostFxSettings
 {
@@ -27,28 +30,68 @@ namespace post_fx_detail
 {
 	inline constexpr int k_taps = 12;
 
+	// Rotation speed of the dim side of the field, radians per second (one turn takes about two minutes).
+	inline constexpr double k_tilt_rate = 0.05;
+	// Speed of the brightness drift, radians per second (one cycle takes about ten seconds).
+	inline constexpr double k_breath_rate = 0.6;
+
 	// Shared by both shaders. d_scale folds the aspect correction and the corner normalisation into
 	// one vec2, so d = 0 at the centre and 1 at the corners for any window shape.
+	//
+	// Illumination only ever darkens (the result is in [1 - tilt, 1]) so that it also works in the
+	// multiply-blended vignette-only pass, where a value above 1 would be clamped away.
 	inline const std::string k_common = R"(
 uniform vec2  inv_res;
 uniform vec2  d_scale;
 uniform float vig_strength, vig_radius, vig_soft;
+uniform vec2  illum_dir;
+uniform float illum_bias;
 
 float corner_dist(vec2 uv) { return length((uv - 0.5) * d_scale); }
 float vignette(float d)    { return 1.0 - vig_strength * smoothstep(vig_radius, vig_radius + vig_soft, d); }
+
+// sp is the screen position in 0..1. Uses gl_FragCoord-based coordinates in both shaders so the
+// uneven lighting does not flip when the frame copy path is switched on or off.
+float illumination(vec2 sp) { return illum_bias + dot(sp - 0.5, illum_dir); }
 )";
 
-	// Depth of field + vignette. Tap offsets are precomputed on the CPU (they're identical for every pixel).
+	// Depth of field + chromatic aberration + vignette + uneven lighting + grain.
+	// Tap offsets are precomputed on the CPU (they're identical for every pixel).
 	inline const std::string k_dof_frag = k_common + R"(
 uniform sampler2D tex;
 uniform vec2  taps[)" + std::to_string(k_taps) + R"(];
 uniform float focus_strength, focus_radius, blur_px;
+uniform float ca_px;
+uniform float grain_amount, grain_size;
+uniform vec2  grain_seed;
+
+// Cheap hash with good precision for pixel coordinates up to a few thousand.
+float hash12(vec2 p)
+{
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// Red and blue are read either side of green along the radius. With ca_px = 0 this is one plain read.
+vec3 fetch(vec2 p, vec2 shift)
+{
+    if (ca_px <= 0.0)
+        return texture2D(tex, p).rgb;
+    return vec3(texture2D(tex, p + shift).r, texture2D(tex, p).g, texture2D(tex, p - shift).b);
+}
 
 void main()
 {
-    vec2  uv  = gl_TexCoord[0].xy;
-    float d   = corner_dist(uv);
-    vec3  col = texture2D(tex, uv).rgb;
+    vec2  uv = gl_TexCoord[0].xy;
+    float d  = corner_dist(uv);
+
+    // Lateral colour error: zero on the axis, ca_px pixels at the corner, growing with d squared.
+    vec2 radial = (uv - 0.5) / inv_res;
+    radial /= max(length(radial), 0.0001);
+    vec2 shift = radial * (ca_px * d * d) * inv_res;
+
+    vec3 col = fetch(uv, shift);
 
     float defocus = focus_strength * smoothstep(focus_radius, 1.0, d) * blur_px;
     if (defocus > 0.3)
@@ -56,24 +99,33 @@ void main()
         vec2 texel = defocus * inv_res;
         vec3 acc = col;
         for (int i = 0; i < )" + std::to_string(k_taps) + R"(; i++)
-            acc += texture2D(tex, uv + taps[i] * texel).rgb;
+            acc += fetch(uv + taps[i] * texel, shift);
         col = acc / )" + std::to_string(k_taps + 1) + R"(.0;
     }
 
-    col *= vignette(d);
+    col *= vignette(d) * illumination(gl_FragCoord.xy * inv_res);
+
+    // Grain is re-rolled every frame (grain_seed changes) and fades out as the pixel gets brighter.
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    float n   = hash12(floor(gl_FragCoord.xy / grain_size) + grain_seed) - 0.5;
+    col += n * grain_amount * (1.0 - lum);
+
     gl_FragColor = vec4(col, 1.0);
 }
 )";
 
-	// Vignette only: no texture read. Drawn with multiply blending over the finished frame, so the
-	// whole-frame copy isn't needed.
+	// Vignette and uneven lighting only: no texture read. Drawn with multiply blending over the finished
+	// frame, so the whole-frame copy isn't needed.
 	inline const std::string k_vig_frag = k_common + R"(
 void main()
 {
-    float v = vignette(corner_dist(gl_FragCoord.xy * inv_res));
+    vec2  sp = gl_FragCoord.xy * inv_res;
+    float v  = vignette(corner_dist(sp)) * illumination(sp);
     gl_FragColor = vec4(v, v, v, 1.0);
 }
 )";
+
+	inline double fract(const double x) { return x - std::floor(x); }
 }
 
 class PostFx
@@ -83,6 +135,7 @@ class PostFx
 	sf::Texture        frame_;
 	sf::RectangleShape vig_quad_;
 	sf::Vector2u       last_size_{};
+	std::uint64_t      frame_count_ = 0;   // drives the grain, so it re-rolls every frame even if time is paused
 	bool               ok_ = false;
 
 	// Everything that only depends on the window size.
@@ -133,13 +186,28 @@ public:
 	}
 
 	// Call after the world is drawn, before ImGui renders and before display().
-	void apply(sf::RenderWindow& win, const float zoom)
+	// time_s is any steadily increasing clock in seconds; it only drives the slow lighting drift.
+	void apply(sf::RenderWindow& win, const float zoom, const float time_s = 0.f)
 	{
 		using S = PostFxSettings;
+		using L = LensSettings;
+		using namespace post_fx_detail;
+
 		const bool dof = S::focus_enabled && S::focus_strength > 0.f;
 		const bool vig = S::vignette_enabled && S::vignette_strength > 0.f;
-		if (!ok_ || (!dof && !vig))
-			return;                                       // both off = zero cost
+
+		// Lens effects, with the master switch folded in so everything below just reads these.
+		const float ca = L::enabled ? std::max(L::chromatic_px, 0.f) : 0.f;
+		const float grain = L::enabled ? std::max(L::grain, 0.f) : 0.f;
+		const float tilt = L::enabled ? std::clamp(L::illum_gradient, 0.f, 1.f) : 0.f;
+		const float breath = L::enabled ? std::clamp(L::illum_breathing, 0.f, 1.f) : 0.f;
+		const bool  uneven = tilt > 0.f || breath > 0.f;
+
+		// Chromatic aberration and grain need to read the scene, so they need the frame copy.
+		// Vignette and uneven lighting only darken, so they can still use the copy-free multiply pass.
+		const bool needs_frame = dof || ca > 0.f || grain > 0.f;
+		if (!ok_ || (!needs_frame && !vig && !uneven))
+			return;                                       // everything off = zero cost
 
 		const sf::Vector2u size = win.getSize();
 		if (size.x == 0 || size.y == 0)
@@ -147,14 +215,27 @@ public:
 
 		if (size != last_size_)
 			on_size_changed(size);
+		++frame_count_;
 
 		const float vig_soft = std::max(S::vignette_softness, 0.01f);
 		const float vig_strength = vig ? S::vignette_strength : 0.f;
 
+		// Uneven lighting: the dim side rotates slowly, and the whole field breathes a little.
+		// illumination() = gain * (1 - tilt/2 + tilt * dot(centred_pos, dir)), dir scaled so that dot is in [-0.5, 0.5]
+		const double t = static_cast<double>(time_s);
+		float dx = static_cast<float>(std::cos(t * k_tilt_rate));
+		float dy = static_cast<float>(std::sin(t * k_tilt_rate));
+		const float dir_norm = std::abs(dx) + std::abs(dy);   // >= 1, never zero
+		dx /= dir_norm;
+		dy /= dir_norm;
+		const float gain = 1.f - breath * static_cast<float>(0.5 + 0.5 * std::sin(t * k_breath_rate));
+		const sf::Vector2f illum_dir{ dx * tilt * gain, dy * tilt * gain };
+		const float illum_bias = gain * (1.f - 0.5f * tilt);
+
 		const sf::View saved = win.getView();
 		win.setView(win.getDefaultView());
 
-		if (dof)
+		if (needs_frame)
 		{
 			if (frame_.getSize() != size)
 			{
@@ -171,16 +252,28 @@ public:
 			float k = 1.f;
 			if (S::focus_tie_zoom)
 			{
-				const float t = std::clamp((zoom - 0.03f) / 0.97f, 0.f, 1.f);
-				k = 0.35f + 1.25f * (t * t * (3.f - 2.f * t));   // 0.35x zoomed out .. 1.6x zoomed in
+				const float tz = std::clamp((zoom - 0.03f) / 0.97f, 0.f, 1.f);
+				k = 0.35f + 1.25f * (tz * tz * (3.f - 2.f * tz));   // 0.35x zoomed out .. 1.6x zoomed in
 			}
 
-			dof_shader_.setUniform("focus_strength", S::focus_strength * k);
+			// Different fractions of the golden ratio conjugates keep the two seed axes from correlating.
+			const double f = static_cast<double>(frame_count_);
+			const sf::Vector2f grain_seed{ static_cast<float>(fract(f * 0.7548776662) * 1000.0),
+										   static_cast<float>(fract(f * 0.5698402909) * 1000.0) };
+
+			// focus_strength 0 skips the blur loop entirely when only the lens effects are on
+			dof_shader_.setUniform("focus_strength", dof ? S::focus_strength * k : 0.f);
 			dof_shader_.setUniform("focus_radius", S::focus_radius);
 			dof_shader_.setUniform("blur_px", S::focus_max_blur_px * static_cast<float>(size.y) / 1080.f);
 			dof_shader_.setUniform("vig_strength", vig_strength);
 			dof_shader_.setUniform("vig_radius", S::vignette_radius);
 			dof_shader_.setUniform("vig_soft", vig_soft);
+			dof_shader_.setUniform("illum_dir", illum_dir);
+			dof_shader_.setUniform("illum_bias", illum_bias);
+			dof_shader_.setUniform("ca_px", ca);
+			dof_shader_.setUniform("grain_amount", grain);
+			dof_shader_.setUniform("grain_size", std::max(L::grain_size_px, 0.5f));
+			dof_shader_.setUniform("grain_seed", grain_seed);
 
 			sf::RenderStates rs;
 			rs.shader = &dof_shader_;
@@ -192,6 +285,8 @@ public:
 			vig_shader_.setUniform("vig_strength", vig_strength);
 			vig_shader_.setUniform("vig_radius", S::vignette_radius);
 			vig_shader_.setUniform("vig_soft", vig_soft);
+			vig_shader_.setUniform("illum_dir", illum_dir);
+			vig_shader_.setUniform("illum_bias", illum_bias);
 
 			sf::RenderStates rs;
 			rs.shader = &vig_shader_;

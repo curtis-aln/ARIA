@@ -210,7 +210,7 @@ void Simulation::render()
 		m_backdrop_.draw_front(m_window_);
 	}
 
-	m_post_fx_.apply(m_window_, camera_.get_current_zoom());
+	m_post_fx_.apply(m_window_, camera_.get_current_zoom(), render_state_.total_time_elapsed);
 	handle_imGUI(snap, dt);
 	m_sim_buffer_.end_read();
 

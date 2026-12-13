@@ -230,7 +230,7 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/microscope_hud.h" 
  "src/Utils/Graphics/microscope/microscope_hud.cpp" 
  "src/Utils/Graphics/microscope/microscope_scale.h" 
- "src/Utils/Graphics/microscope/lens_focus.h")
+ "src/Utils/Graphics/microscope/lens_focus.h" "src/Utils/Graphics/microscope/lens_fx.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

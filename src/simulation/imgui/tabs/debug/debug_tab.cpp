@@ -142,6 +142,7 @@ void DebugTab::draw_background_panel(const float w, const float h)
 {
 	TabPanel panel("Background", w, h);
 	draw_post_fx_ui();
+	draw_lens_ui();
 }
 
 void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, UiContext& ctx)
