@@ -5,6 +5,7 @@
 #include <cmath>
 #include <algorithm>
 #include "connection.h"
+#include "../../Utils/cell_look/cell_look.h"
 
 /*
 This class renders the connections between cells
@@ -14,6 +15,9 @@ The Thickness of the lines is preportional to the distance between the two posit
 The color of the lines is preportional to the distance too
 
 no_curves: when the zoom is low, the lines are rendered as straight lines between the two positions
+
+With CellLookSettings::soft_tendons each connection is a glowing additive ribbon instead: bright along its middle,
+fading out towards both edges and towards the cell centres at either end. It has no caps, so no_curves has no effect.
 */
 
 struct ConnectionSettings
@@ -36,6 +40,12 @@ class ConnectionRenderer
 {
 	sf::VertexArray body_verts_{ sf::PrimitiveType::Triangles };
 	sf::VertexArray cap_verts_{ sf::PrimitiveType::Triangles };
+	bool soft_ = false;   // what the vertices were last built as, so draw() blends them to match
+
+	// soft ribbon grid: k_ribbon_rows stations along the length, k_ribbon_cols across the width
+	static constexpr size_t k_ribbon_rows = 4;
+	static constexpr size_t k_ribbon_cols = 5;
+	static constexpr size_t k_ribbon_verts = (k_ribbon_rows - 1) * (k_ribbon_cols - 1) * 6;
 
 public:
 	ConnectionRenderer()
@@ -43,7 +53,7 @@ public:
 		// Pre-warm both vertex arrays to their worst-case size so the first few
 		// frames (while the population is ramping up) don't trigger internal
 		// reallocations. resize(0) afterwards keeps the reserved capacity.
-		body_verts_.resize(ConnectionSettings::max_connections_hint * 6);
+		body_verts_.resize(ConnectionSettings::max_connections_hint * k_ribbon_verts);
 		body_verts_.resize(0);
 
 		const size_t verts_per_cap = static_cast<size_t>(ConnectionSettings::cap_segments) * 3;
@@ -56,6 +66,13 @@ public:
 	void update(const std::vector<Connection>& connections, bool no_curves)
 	{
 		const size_t count = connections.size();
+
+		soft_ = CellLookSettings::soft_tendons;
+		if (soft_)
+		{
+			update_soft(connections);
+			return;
+		}
 
 		body_verts_.resize(count * 6);
 
@@ -81,12 +98,28 @@ public:
 
 	void draw(sf::RenderTarget& target) const
 	{
-		target.draw(body_verts_);
+		sf::RenderStates states;
+		if (soft_)
+			states.blendMode = sf::BlendAdd;   // light adds to the backdrop instead of covering it
+
+		target.draw(body_verts_, states);
 		if (cap_verts_.getVertexCount() > 0)
-			target.draw(cap_verts_);
+			target.draw(cap_verts_, states);
 	}
 
 private:
+	void update_soft(const std::vector<Connection>& connections)
+	{
+		cap_verts_.resize(0);
+		body_verts_.resize(connections.size() * k_ribbon_verts);
+
+		size_t body_i = 0;
+		for (const Connection& conn : connections)
+			build_ribbon(conn, compute_render_info(conn), body_i);
+
+		body_verts_.resize(body_i);   // degenerate connections write nothing
+	}
+
 	struct RenderInfo
 	{
 		float thickness;
@@ -126,7 +159,7 @@ private:
 		if (dist > 0.0001f)
 			normal = { -diff.y / dist, diff.x / dist };
 		sf::Color col = conn.col;
-		
+
 		return { thickness, conn.col, normal };
 	}
 
@@ -148,6 +181,48 @@ private:
 		body_verts_[vertex_index + 5] = sf::Vertex{ p3, info.color };
 
 		vertex_index += 6;
+	}
+
+	// A grid of vertices whose alpha is shaped by gouraud interpolation: a bell across the width, and a fade to nothing
+	// at each end so the ribbon emerges from the cell instead of starting with a hard edge.
+	void build_ribbon(const Connection& conn, const RenderInfo& info, size_t& vertex_index)
+	{
+		const sf::Vector2f diff = conn.pos_b - conn.pos_a;
+		const float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y);
+		if (dist < 0.0001f)
+			return;
+
+		const sf::Vector2f dir = diff / dist;
+		const float fade = std::min(dist * 0.5f, conn.min_dist * 0.25f);
+
+		const float along[k_ribbon_rows] = { 0.f, fade, dist - fade, dist };
+		const float along_w[k_ribbon_rows] = { 0.f, 1.f, 1.f, 0.f };
+		const float across[k_ribbon_cols] = { -1.f, -0.5f, 0.f, 0.5f, 1.f };
+		const float across_w[k_ribbon_cols] = { 0.f, 0.44f, 1.f, 0.44f, 0.f };
+
+		const float half = info.thickness * 0.5f;
+		const float peak = static_cast<float>(info.color.a) * CellLookSettings::tendon_glow;
+
+		sf::Vertex grid[k_ribbon_rows][k_ribbon_cols];
+		for (size_t i = 0; i < k_ribbon_rows; ++i)
+			for (size_t j = 0; j < k_ribbon_cols; ++j)
+			{
+				const sf::Vector2f pos = conn.pos_a + dir * along[i] + info.normal * (across[j] * half);
+				const float alpha = std::clamp(peak * along_w[i] * across_w[j] + 0.5f, 0.f, 255.f);
+				grid[i][j] = sf::Vertex{ pos, sf::Color(info.color.r, info.color.g, info.color.b, static_cast<std::uint8_t>(alpha)) };
+			}
+
+		for (size_t i = 0; i + 1 < k_ribbon_rows; ++i)
+			for (size_t j = 0; j + 1 < k_ribbon_cols; ++j)
+			{
+				body_verts_[vertex_index + 0] = grid[i][j];
+				body_verts_[vertex_index + 1] = grid[i][j + 1];
+				body_verts_[vertex_index + 2] = grid[i + 1][j + 1];
+				body_verts_[vertex_index + 3] = grid[i][j];
+				body_verts_[vertex_index + 4] = grid[i + 1][j + 1];
+				body_verts_[vertex_index + 5] = grid[i + 1][j];
+				vertex_index += 6;
+			}
 	}
 
 	void build_cap(const sf::Vector2f& center, const RenderInfo& info, size_t& vertex_index)

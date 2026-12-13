@@ -3,18 +3,20 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 
 #include <entities/body/body.h>
 #include <entities/cell/cell.h>
 #include <managers/cell_manager/cell_manager_settings.h>
 #include <managers/cell_manager/organism_tracker/organism_tracker.h>
 
+#include "../../Utils/cell_look/cell_look.h"
 #include "../../Utils/utility_SFML.h" // draw_protozoa_bounding_box
 
 
 namespace
 {
-	constexpr float inner_circle_min_zoom = 0.05f;   // below this the inner circle layer is skipped
+	constexpr float body_min_zoom = 0.05f;           // below this the absorb and body layers are skipped
 	constexpr float spring_min_zoom = 0.012f;        // below this springs aren't drawn at all
 	constexpr float spring_curve_min_zoom = 0.08f;   // below this springs are drawn straight (curves aren't visible)
 
@@ -31,18 +33,49 @@ namespace
 		return sign * eased * margin;
 	}
 
-	void utilise_circle_renderer(CircleBatchRenderer& circle_renderer,
-		const std::vector<sf::Color>& colors, const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii)
+	std::uint8_t to_byte(const float v) { return static_cast<std::uint8_t>(std::clamp(v + 0.5f, 0.f, 255.f)); }
+
+	// Additive passes: the colour's alpha is the strength of the light, so scaling it scales the glow.
+	void glow_colors(const std::vector<sf::Color>& src, const float gain, std::vector<sf::Color>& dst)
 	{
-		assert(positions.size() == colors.size() && radii.size() == colors.size());
+		dst.resize(src.size());
+		for (size_t i = 0; i < src.size(); ++i)
+			dst[i] = { src[i].r, src[i].g, src[i].b, to_byte(static_cast<float>(src[i].a) * gain) };
+	}
 
-		circle_renderer.set_size(colors.size());
-		circle_renderer.set_colors(colors);
-		circle_renderer.set_positions(positions);
-		circle_renderer.set_radii(radii);
+	// Same, with the colour pushed towards white: the membrane scatters more than the body does.
+	void rim_colors_from_inner(const std::vector<sf::Color>& src, const float gain, const float whiten, std::vector<sf::Color>& dst)
+	{
+		const auto lift = [whiten](const std::uint8_t c) { return to_byte(static_cast<float>(c) + (255.f - static_cast<float>(c)) * whiten); };
 
-		circle_renderer.update();
-		circle_renderer.render();
+		dst.resize(src.size());
+		for (size_t i = 0; i < src.size(); ++i)
+			dst[i] = { lift(src[i].r), lift(src[i].g), lift(src[i].b), to_byte(static_cast<float>(src[i].a) * gain) };
+	}
+
+	// Absorption is applied as dst *= 1 - rgb. Using the complement of the cell colour makes it keep the light of its own
+	// colour and remove the rest, which is what a pigment does.
+	void absorb_colors(const std::vector<sf::Color>& src, const float strength, std::vector<sf::Color>& dst)
+	{
+		const auto take = [](const std::uint8_t c, const float k) { return to_byte((255.f - static_cast<float>(c)) * k); };
+
+		dst.resize(src.size());
+		for (size_t i = 0; i < src.size(); ++i)
+		{
+			const float k = strength * static_cast<float>(src[i].a) * (1.f / 255.f);
+			dst[i] = { take(src[i].r, k), take(src[i].g, k), take(src[i].b, k), 255 };
+		}
+	}
+
+	void submit_batch(CircleBatchRenderer& renderer, const size_t count,
+		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii)
+	{
+		renderer.set_size(count);
+		renderer.set_positions(positions);
+		renderer.set_radii(radii);
+
+		renderer.update();
+		renderer.render();
 	}
 }
 
@@ -52,6 +85,8 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 {
+	using L = CellLookSettings;
+
 	const auto& rd = snapshot.render;
 	const size_t count = rd.positions.size();
 	const float zoom = snapshot.sim_stats.camera_zoom;
@@ -59,15 +94,24 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	assert(rd.velocities.size() == count && rd.radii.size() == count);
 	assert(rd.inner_colors.size() == count && rd.outer_colors.size() == count);
 
-	// The inner fill is skipped entirely when zoomed far out (cells are sub-pixel there).
-	if (zoom >= inner_circle_min_zoom)
-		utilise_circle_renderer(inner_circle_renderer_, rd.inner_colors, rd.positions, rd.radii);
+	// Absorption and the interior glow are skipped entirely when zoomed far out (cells are sub-pixel there).
+	if (zoom >= body_min_zoom)
+	{
+		if (L::absorb > 0.f)
+		{
+			absorb_colors(rd.inner_colors, L::absorb, absorb_renderer_.color_buffer());
+			submit_batch(absorb_renderer_, count, rd.positions, rd.radii);
+		}
 
-	// The outer circle is the outline: larger than the body, and slid opposite to the
-	// velocity so faster moving protozoa get a trailing edge.
+		glow_colors(rd.inner_colors, L::body_glow, body_renderer_.color_buffer());
+		submit_batch(body_renderer_, count, rd.positions, rd.radii);
+	}
+
+	// The membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
+	// protozoa get a trailing edge.
 	const float outline_scale = CellManagerSettings::cell_outline_thickness;
-	outer_radii_.resize(count);
-	outer_positions_.resize(count);
+	rim_radii_.resize(count);
+	rim_positions_.resize(count);
 
 	for (size_t i = 0; i < count; ++i)
 	{
@@ -76,11 +120,16 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		const float margin = outer_radius - base_radius; // available slack in the outline ring
 
 		const sf::Vector2f vel = rd.velocities[i];
-		outer_positions_[i] = rd.positions[i] - sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
-		outer_radii_[i] = outer_radius;
+		rim_positions_[i] = rd.positions[i] - sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
+		rim_radii_[i] = outer_radius;
 	}
 
-	utilise_circle_renderer(outer_circle_renderer_, rd.outer_colors, outer_positions_, outer_radii_);
+	if (L::rim_uses_outer)
+		glow_colors(rd.outer_colors, L::rim_glow, rim_renderer_.color_buffer());
+	else
+		rim_colors_from_inner(rd.inner_colors, L::rim_glow, L::rim_whiten, rim_renderer_.color_buffer());
+
+	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_);
 }
 
 
@@ -137,7 +186,7 @@ void WorldRenderer::draw_newborn_connection_radius(const OrganismTracker& protoz
 			continue;
 
 		const sf::Vector2f pos = protozoa.bodies[i].get_pos();
-		const float rad = cell.get < CellGenome::NewbornSearchRadius > ();
+		const float rad = cell.get < CellGenome::NewbornSearchRadius >();
 
 		circle_outline.setRadius(rad);
 		circle_outline.setPosition(pos - sf::Vector2f{ rad, rad });

@@ -42,11 +42,12 @@ class WorldRenderer : public WorldSettings
 	size_t cells_along_axis_;
 	InfiniteGrid visual_grid_{};
 
-	// Rendering the Cells, Food, and Cell matter
-	CircleBatchRenderer outer_circle_renderer_{};
-	CircleBatchRenderer inner_circle_renderer_{};
-	std::vector<float>         outer_radii_{};
-	std::vector<sf::Vector2f>  outer_positions_{};
+	// Rendering the Cells and Cell matter, one batch per optical pass (see cell_look.h)
+	CircleBatchRenderer absorb_renderer_{};   // darkens what is behind the cell
+	CircleBatchRenderer body_renderer_{};     // interior glow and halo
+	CircleBatchRenderer rim_renderer_{};      // membrane ring, slid opposite to the velocity
+	std::vector<float>         rim_radii_{};
+	std::vector<sf::Vector2f>  rim_positions_{};
 
 	// rendering the springs
 	ConnectionRenderer connection_renderer_{};

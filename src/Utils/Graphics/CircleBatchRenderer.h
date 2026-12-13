@@ -1,6 +1,11 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <algorithm>
+#include <cassert>
+#include <vector>
+
+#include "../cell_look/cell_look.h"
 
 inline sf::Texture generateCircleTexture(float radius)
 {
@@ -29,6 +34,10 @@ class CircleBatchRenderer
 	// the texture is reused in the vertex array 
 	sf::Texture texture;
 	sf::VertexArray vertex_array{ sf::PrimitiveType::Triangles };
+
+	// How far the sprite reaches past the circle radius, so halos fit in the quad, and how it is blended
+	float quad_scale_ = 1.f;
+	sf::BlendMode blend_ = sf::BlendAlpha;
 
 	size_t max_circles_ = 0;
 	size_t circle_count_ = 0;
@@ -59,6 +68,21 @@ public:
 		// removes shimmer when zoomed out
 		texture.generateMipmap();
 	}
+
+	// One of the cell look passes: its own procedural texture, quad size and blend mode. Needs a live GL context.
+	[[nodiscard]] bool init_profile(sf::RenderWindow* window, const CellProfile profile, const size_t max_entities)
+	{
+		window_ = window;
+		max_circles_ = max_entities;
+		vertex_array.resize(max_entities * 6);
+
+		quad_scale_ = cell_profiles::extent(profile);
+		blend_ = cell_profile_blend(profile);
+		return build_cell_profile_texture(profile, texture);
+	}
+
+	// Fill this in place instead of set_colors() to skip a copy per frame. It must hold at least set_size() entries.
+	std::vector<sf::Color>& color_buffer() { return colors_; }
 
 	void set_colors(const std::vector<sf::Color>& colors) { colors_ = colors; }
 	void set_positions(const std::vector<sf::Vector2f>& positions)
@@ -100,7 +124,7 @@ public:
 			const size_t base = i * 6;
 			const float pos_x = (positions_x_)[i];
 			const float pos_y = (positions_y_)[i];
-			const float r = (radii_)[i];
+			const float r = (radii_)[i] * quad_scale_;
 			const sf::Color col = (colors_)[i];
 
 			vertex_array[base + 0] = { .position = { pos_x - r, pos_y - r }, .color = col, .texCoords = { u0, v0 } };
@@ -117,6 +141,10 @@ public:
 	void render()
 	{
 		if (!window_ || vertex_array.getVertexCount() == 0) return;
-		window_->draw(vertex_array, &texture);
+
+		sf::RenderStates states;
+		states.blendMode = blend_;
+		states.texture = &texture;
+		window_->draw(vertex_array, states);
 	}
 };

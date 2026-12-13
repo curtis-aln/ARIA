@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <iostream>
 
 #include <managers/cell_manager/cell_manager_settings.h>
 
@@ -53,10 +54,15 @@ WorldRenderer::WorldRenderer(
 
 void WorldRenderer::init_circle_renderers()
 {
-	/* Initialize the circle renderers for the outer and inner circles. */
-	constexpr float texture_radius = 120.f;
-	outer_circle_renderer_.init(m_window_, texture_radius, CellManagerSettings::max_cells);
-	inner_circle_renderer_.init(m_window_, texture_radius, CellManagerSettings::max_cells);
+	/* One batch per optical pass. They are submitted in this order every frame: absorb, body, rim. */
+	const size_t max_cells = CellManagerSettings::max_cells;
+
+	bool ok = absorb_renderer_.init_profile(m_window_, CellProfile::Absorb, max_cells);
+	ok = body_renderer_.init_profile(m_window_, CellProfile::Body, max_cells) && ok;
+	ok = rim_renderer_.init_profile(m_window_, CellProfile::Rim, max_cells) && ok;
+
+	if (!ok)
+		std::cout << "[Warning]: Failed to build the cell sprite textures." << std::endl;
 }
 
 void WorldRenderer::init_world_border_renderer(const WorldBorder& circular_bounds)
@@ -88,7 +94,7 @@ void WorldRenderer::render(const SimSnapshot& snapshot, const sf::Vector2f mouse
 	render_tendons(snapshot);                  // renders the springs that connect the cells together
 	render_protozoa(snapshot);                 // renders the protozoa (cells) and their debug overlays
 	draw_protozoa_debug(snapshot);             // If a protozoa is selected and debug mode is enabled, draw additional debug information for it.
-	
+
 	render_influence_radii(snapshot);          // renders a circle around the mouse to show its influence radius when adding or removing entities
 
 	render_world_border(snapshot);             // renders the circular world border
