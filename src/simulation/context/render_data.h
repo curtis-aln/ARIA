@@ -1,11 +1,10 @@
 #pragma once
-
 #include <vector>
 #include <SFML/Graphics/Color.hpp>
-#include <SFML/Graphics/Texture.hpp>
 #include <SFML/System/Vector2.hpp>
-#include <Utils/o_vec/o_vec_snapshot.h>                    // OVecDebugImGuiSnapshot
-#include <world/world_renderer/connection_renderer.h>      // Connection
+#include <Utils/o_vec/o_vec_snapshot.h>
+#include <Utils/pheromones/pheromone_image.h>
+#include <world/world_renderer/connection.h>
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  RenderData
@@ -23,7 +22,7 @@ struct RenderData
 
 	std::vector<Connection> tendon_connections;
 
-	sf::Texture pheromone_texture;
+	PheromoneImage pheromone;
 
 	OVecDebugImGuiSnapshot cell_debug_snapshot;
 	OVecDebugImGuiSnapshot food_debug_snapshot;
@@ -32,12 +31,12 @@ struct RenderData
 
 	void reserve(const int max_cells)
 	{
-		positions.resize(max_cells);
-		velocities.resize(max_cells);
-		outer_colors.resize(max_cells);
-		inner_colors.resize(max_cells);
-		radii.resize(max_cells);
-		tendon_connections.resize(max_cells);
+		positions.reserve(max_cells);
+		velocities.reserve(max_cells);
+		outer_colors.reserve(max_cells);
+		inner_colors.reserve(max_cells);
+		radii.reserve(max_cells);
+		tendon_connections.reserve(max_cells);
 	}
 
 	void clear_render_data()

@@ -99,12 +99,20 @@ void FoodManager::update_position_data(RenderData& food_data, int iterations)
 	food_data.velocities.reserve(reserve_to);
 
 	// update_position_data: no modulo, no texture copy
-	if (toggles_.render_pheromone_grid)
+	if (toggles_.render_pheromone_grid
+		&& iterations % std::max(1, pheromone_render_freq) == 0)
 	{
-		if (iterations % pheromone_render_freq == 0) // only update the texture every N frames
+		if (pheromone_grid.needs_render())
+			pheromone_grid.bake_pixels();
+
+		PheromoneImage& img = food_data.pheromone;
+		if (img.version != pheromone_grid.baked_version())
 		{
-			pheromone_grid.render(); 
-			food_data.pheromone_texture = pheromone_grid.get_texture();
+			img.pixels = pheromone_grid.pixels();
+			const sf::Vector2i d = pheromone_grid.get_cell_dimensions();
+			img.size = { static_cast<unsigned>(d.x), static_cast<unsigned>(d.y) };
+			img.cell_size = pheromone_grid.get_grid_size();
+			img.version = pheromone_grid.baked_version();
 		}
 	}
 

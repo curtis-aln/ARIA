@@ -109,13 +109,9 @@ void WorldRenderer::render_pheromone_grid(const SimSnapshot& snapshot)
 	if (!snapshot.food_toggles.render_pheromone_grid)
 		return;
 
-	pheromone_sprite_.setTexture(snapshot.render.pheromone_texture, true);
-	pheromone_sprite_.setScale({
-		snapshot.food_manager_stats.pheromone_cell_width,
-		snapshot.food_manager_stats.pheromone_cell_height });
-	pheromone_sprite_.setPosition({ 0.f, 0.f });
-
-	m_window_->draw(pheromone_sprite_, sf::RenderStates());
+	heatmap_.update(snapshot.render.pheromone);
+	if (heatmap_.has_image())
+		m_window_->draw(heatmap_.sprite());
 }
 
 void WorldRenderer::render_visual_grid(const SimSnapshot& snapshot)

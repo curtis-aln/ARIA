@@ -4,15 +4,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <vector>
-#include <SFML/Graphics/Sprite.hpp>
-#include <SFML/Graphics/Texture.hpp>
-#include <SFML/System/Vector2.hpp>
-#include "../thread_pool.h"
 
-namespace sf { class RenderWindow; }
+#include <SFML/System/Vector2.hpp>
 
 struct PheromoneGridSettings
 {
@@ -53,6 +48,8 @@ public:
     explicit PheromoneGrid(uint32_t cells_x, uint32_t cells_y,
         float world_width, float world_height, unsigned threads = 1);
 
+    ~PheromoneGrid();
+
     PheromoneGrid(const PheromoneGrid&) = delete;
     PheromoneGrid& operator=(const PheromoneGrid&) = delete;
     PheromoneGrid(PheromoneGrid&&) = delete;
@@ -69,6 +66,9 @@ public:
         const float fy = std::min(std::max(0.f, y * inv_cell_height), max_cy);
         return (static_cast<uint32_t>(fy) + 1) * PaddedW + (static_cast<uint32_t>(fx) + 1);
     }
+
+    const std::vector<uint32_t>& pixels() const { return pixel_buffer; }
+    uint64_t baked_version() const { return baked_version_; }
 
     void add_pheromone(const float x, const float y, float amount = -1.f)
     {
@@ -100,20 +100,12 @@ public:
     // CPU only, no GL calls: safe to run on the simulation thread. Fills pixel_data() (RGBA8).
     void bake_pixels();
 
-    // GL call: must run on the thread that owns the GL context used for drawing.
-    void upload_texture();
-
-    // Convenience: bake + upload only if the field changed, then optionally draw.
-    void render(sf::RenderWindow* window = nullptr);
-
     const uint8_t* pixel_data() const { return reinterpret_cast<const uint8_t*>(pixel_buffer.data()); }
 
     void track_stats();
 
     size_t get_total_cells() const { return static_cast<size_t>(CellsX) * CellsY; }
 
-    const sf::Texture& get_texture() const { return heat_texture; }
-    const sf::Sprite& get_sprite() const { return heat_sprite; }
     sf::Vector2i get_cell_dimensions() const { return { static_cast<int>(CellsX), static_cast<int>(CellsY) }; }
     sf::Vector2f get_grid_size() const { return { cell_width, cell_height }; }
 
@@ -136,7 +128,7 @@ private:
 
     // rendering / stats (pheromone_grid_render.cpp)
     void compute_stats();
-    void resize_render_texture();
+    void resize_pixels();
 
     // ---- data ------------------------------------------------------------------------------
     uint32_t CellsX = 0;
@@ -160,8 +152,6 @@ private:
     std::vector<float> scratch_{};   // per-band rolling rows for the fused diffusion pass
     size_t scratch_stride_ = 0;
 
-    sf::Texture heat_texture{};
-    sf::Sprite  heat_sprite{ heat_texture };
     std::vector<uint32_t> pixel_buffer{}; // one RGBA8 pixel per cell
     std::array<uint32_t, 256> lut_{};
 
@@ -181,6 +171,6 @@ private:
     int   stat_active_ = 0;
 
     // declared last so the pool (and its worker threads) is destroyed before the data it uses
-    std::vector<std::function<void()>> jobs_{};
-    std::unique_ptr<BarrierThreadPool> pool_{};
+    struct Pool;
+    std::unique_ptr<Pool> pool_{};   // still declared last
 };

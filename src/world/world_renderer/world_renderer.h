@@ -7,8 +7,6 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
-#include <SFML/Graphics/Sprite.hpp>
-#include <SFML/Graphics/Texture.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 #include <Utils/spatial_grid/spatial_grid_renderer.h>
@@ -19,10 +17,9 @@
 
 #include "../../Utils/Graphics/CircleBatchRenderer.h"
 #include "../../Utils/Graphics/SFML_Grid.h"
-#include "../../Utils/pheromones/pheromone_grid.h"
 
 #include "../../simulation/context/sim_snapshot.h"
-
+#include "../../Utils/pheromones/pheromone_heatmap.h"
 
 inline constexpr int cells_div_value = 4; // cells_x / cells_div_value is the number of cells in the visual grid
 
@@ -60,8 +57,7 @@ class WorldRenderer : public WorldSettings
 	SpatialGridRenderer newborn_grid_renderer_;
 
 	// rendering the pheromones
-	sf::Texture heat_texture{};
-	sf::Sprite pheromone_sprite_{ heat_texture };
+	PheromoneHeatmap heatmap_{};
 
 	// the circle drawn around the mouse when adding / removing / attracting / repelling.
 	// Kept as a member so the vertex array isn't rebuilt every frame.

@@ -4,6 +4,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include "connection.h"
 
 /*
 This class renders the connections between cells
@@ -30,18 +31,6 @@ struct ConnectionSettings
 	inline static size_t max_connections_hint = 3000;
 };
 
-struct Connection
-{
-	sf::Vector2f pos_a;
-	sf::Vector2f pos_b;
-
-	sf::Color col;
-
-	float min_dist;
-	float max_dist;
-
-	float tension; // for colors
-};
 
 class ConnectionRenderer
 {

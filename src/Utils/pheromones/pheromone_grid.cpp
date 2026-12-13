@@ -1,9 +1,31 @@
 #include "pheromone_grid.h"
 
+#include <functional> 
+#include "../thread_pool.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <utility>
+
+struct PheromoneGrid::Pool
+{
+    std::vector<std::function<void()>> jobs; // declared first, so destroyed after the pool
+    BarrierThreadPool pool;
+    explicit Pool(int n) : pool(n) {}
+};
+
+PheromoneGrid::~PheromoneGrid() = default;
+
+void PheromoneGrid::build_jobs()
+{
+    if (thread_count_ <= 1) return;
+    pool_ = std::make_unique<Pool>(static_cast<int>(thread_count_));
+    for (uint32_t t = 0; t < thread_count_; ++t)
+        pool_->jobs.emplace_back([this, t] { run_band(t); });
+    pool_->pool.set_jobs(pool_->jobs);
+}
+// run(): pool_->pool.run_and_wait();
 
 // ---- construction / resizing ---------------------------------------------------------------
 
@@ -19,7 +41,7 @@ PheromoneGrid::PheromoneGrid(uint32_t cells_x, uint32_t cells_y,
     build_lut();
     allocate();
     update_cell_dimensions();
-    resize_render_texture();
+    resize_pixels();
     build_jobs();
 }
 
@@ -42,7 +64,7 @@ void PheromoneGrid::change_cell_dimensions(uint32_t new_cells_x, uint32_t new_ce
     PaddedH = CellsY + 2;
     update_cell_dimensions();
     allocate();
-    resize_render_texture();
+    resize_pixels();
     ++version_;
 }
 
@@ -101,17 +123,6 @@ void PheromoneGrid::build_lut()
     }
 }
 
-void PheromoneGrid::build_jobs()
-{
-    if (thread_count_ <= 1)
-        return;
-
-    pool_ = std::make_unique<BarrierThreadPool>(static_cast<int>(thread_count_));
-    jobs_.reserve(thread_count_);
-    for (uint32_t t = 0; t < thread_count_; ++t)
-        jobs_.emplace_back([this, t] { run_band(t); });
-    pool_->set_jobs(jobs_); // built once; the jobs read task_/active_bands_ each run
-}
 
 // ---- dispatch ------------------------------------------------------------------------------
 
@@ -121,7 +132,7 @@ void PheromoneGrid::run(Task task)
     if (pool_ && get_total_cells() >= parallel_min_cells)
     {
         active_bands_ = thread_count_;
-        pool_->run_and_wait();
+        pool_->pool.run_and_wait();
     }
     else
     {

@@ -1,8 +1,6 @@
 #include "pheromone_grid.h"
 
-#include <stdexcept>
 #include <Imgui.h>
-#include <SFML/Graphics/RenderWindow.hpp>
 
 void PheromoneGrid::bake_pixels()
 {
@@ -11,35 +9,11 @@ void PheromoneGrid::bake_pixels()
     baked_version_ = version_;
 }
 
-void PheromoneGrid::upload_texture()
+
+void PheromoneGrid::resize_pixels()
 {
-    heat_texture.update(reinterpret_cast<const uint8_t*>(pixel_buffer.data()));
-}
-
-void PheromoneGrid::render(sf::RenderWindow* window)
-{
-    if (needs_render())
-    {
-        bake_pixels();
-        upload_texture();
-    }
-    if (window != nullptr)
-        window->draw(heat_sprite);
-}
-
-void PheromoneGrid::resize_render_texture()
-{
-    // SFML 3 renamed Texture::create to Texture::resize
-    if (!heat_texture.resize({ CellsX, CellsY }))
-        throw std::runtime_error("Failed to resize pheromone heatmap texture.");
-
-    heat_texture.setSmooth(true);
-    heat_sprite.setTexture(heat_texture, true);
-    heat_sprite.setScale({ cell_width, cell_height });
-    heat_sprite.setPosition({ 0.f, 0.f });
-
     pixel_buffer.assign(static_cast<size_t>(CellsX) * CellsY, 0u);
-    baked_version_ = 0; // force a bake on the next render()
+    baked_version_ = 0;   // force a bake on the next request
 }
 
 void PheromoneGrid::track_stats()
