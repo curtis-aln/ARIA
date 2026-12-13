@@ -6,7 +6,7 @@
 
 
 #include "../Utils/custom_clock.h"
-#include "../Utils/UI/Camera.hpp"
+#include "../Utils/camera/camera.hpp"
 
 #include "context/latest_value.h"
 #include "context/thread_role.h"

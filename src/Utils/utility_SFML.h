@@ -1,8 +1,17 @@
 ﻿#pragma once
 
-#include <SFML/Graphics.hpp>
+#include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/Rect.hpp>
+#include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/VertexArray.hpp>
+#include <SFML/System/Angle.hpp>
+#include <SFML/System/Vector2.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <sstream>
+#include <string>
 #include "utility.h"
 
 inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f bottom_right, sf::RenderWindow& window, const sf::RenderStates& render_states = sf::RenderStates())
@@ -271,4 +280,12 @@ inline sf::Vector2f find_point_at_distance_from_pos2(const sf::Vector2f& pos1, c
 	const sf::Vector2f point_on_line = pos2 - unit_dir * distance_from_pos2;
 
 	return point_on_line;
+}
+
+inline void caption_frame_rate(sf::RenderWindow& window, const std::string& title, const int rendering_frame_rate)
+{
+	std::ostringstream oss;
+	oss << title << " " << rendering_frame_rate << "fps \n";
+	const std::string string_frame_rate = oss.str();
+	window.setTitle(string_frame_rate);
 }

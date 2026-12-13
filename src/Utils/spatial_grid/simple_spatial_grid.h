@@ -3,7 +3,11 @@
 #include "fixed_span.h"
 #include <cassert>
 #include <cstdint>
-#include <Imgui.h>
+
+#include <vector> 
+#include <cstring> 
+#include <algorithm> 
+#include <cstddef>
 
 // Source - https://stackoverflow.com/a/14853492
 // Posted by aggsol, modified by community. See post 'Timeline' for change history
@@ -51,8 +55,8 @@ inline uint16_t mortonToY(uint32_t morton)
 	return (uint16_t)y;
 }
 
-static const uint32_t X_MASK = 0x55555555;
-static const uint32_t Y_MASK = 0xAAAAAAAA;
+inline constexpr static const uint32_t X_MASK = 0x55555555;
+inline constexpr static const uint32_t Y_MASK = 0xAAAAAAAA;
 
 inline uint32_t mortonIncX(uint32_t morton) { return ((morton | Y_MASK) + 1) & X_MASK | (morton & Y_MASK); }
 inline uint32_t mortonDecX(uint32_t morton) { return ((morton & X_MASK) - 1) & X_MASK | (morton & Y_MASK); }
@@ -149,49 +153,6 @@ public:
 
 	cell_idx inline add_object(const float x, const float y, const size_t obj_id)
 	{
-#ifdef _DEBUG
-		{
-			const float fcx = x / cell_width;
-			const float fcy = y / cell_height;
-
-			const bool bad_state = CellsX == 0 || CellsY == 0 || cell_width <= 0.f || cell_height <= 0.f
-				|| cell_capacities.empty() || grid.empty();
-			const bool bad_float = !std::isfinite(x) || !std::isfinite(y);
-			const bool neg = x < 0.f || y < 0.f;
-			const bool out_of_world = x >= world_width || y >= world_height;
-			const bool out_of_cells = !(fcx < static_cast<float>(CellsX)) || !(fcy < static_cast<float>(CellsY));
-			const bool u16_overflow = fcx > 65535.f || fcy > 65535.f;
-
-			// Only compute the index if the cast isn't UB
-			const cell_idx dbg_index = (bad_float || neg || u16_overflow) ? 0xFFFFFFFFu : hash(x, y);
-			const bool idx_oob = dbg_index >= cell_capacities.size();
-			const bool grid_oob = (static_cast<size_t>(dbg_index) + 1) * cell_max_capacity > grid.size();
-			const bool id_trunc = obj_id > 0xFFFFFFFFull;
-
-			if (bad_state || bad_float || neg || out_of_world || out_of_cells || u16_overflow
-				|| idx_oob || grid_oob || id_trunc)
-			{
-				std::printf(
-					"[SpatialGrid::add_object] BAD INPUT\n"
-					"  obj_id=%zu  pos=(%f, %f)\n"
-					"  world=(%f x %f)  cells=(%u x %u)  cell_size=(%f x %f)\n"
-					"  cell_coord(float)=(%f, %f)\n"
-					"  dbg_index=%u  cap_table_size=%zu  grid_size=%zu  cell_max_capacity=%u\n"
-					"  flags: bad_state=%d bad_float=%d neg=%d out_of_world=%d out_of_cells=%d "
-					"u16_overflow=%d idx_oob=%d grid_oob=%d id_trunc=%d\n",
-					obj_id, x, y,
-					world_width, world_height, CellsX, CellsY, cell_width, cell_height,
-					fcx, fcy,
-					dbg_index, cell_capacities.size(), grid.size(), (unsigned)cell_max_capacity,
-					bad_state, bad_float, neg, out_of_world, out_of_cells,
-					u16_overflow, idx_oob, grid_oob, id_trunc);
-				std::fflush(stdout);
-				__debugbreak(); // stops here with obj_id/x/y in the Locals window and the full call stack
-				return 0;       // skip the write if you continue past the break
-			}
-		}
-#endif
-
 		const cell_idx index = hash(x, y);
 		uint8_t& cap = cell_capacities[index];
 
@@ -255,37 +216,23 @@ public:
 		cy1 = static_cast<uint32_t>(std::clamp(wy1 / cell_height, 0.f, static_cast<float>(CellsY - 1)));
 	}
 
-	void track_stats(int& total, int& max_in, int& full, int& empty, float& inv)
+	struct SpatialGridStats { int total = 0, max_in = 0, full = 0, empty = 0; float inv = 0.f; };
+
+	SpatialGridStats compute_stats() const
 	{
-		// Iterate over logical cells only (not the full Morton table which has gaps)
+		SpatialGridStats s;
 		for (uint32_t cy = 0; cy < CellsY; ++cy)
-		{
 			for (uint32_t cx = 0; cx < CellsX; ++cx)
 			{
-				const cell_idx i = calcZOrder(static_cast<uint16_t>(cx),
-					static_cast<uint16_t>(cy));
-				const int c = static_cast<int>(cell_capacities[i]);
-				total += c;
-				if (c == 0)                                    ++empty;
-				if (c >= static_cast<int>(cell_max_capacity))  ++full;
-				if (c > max_in)                                 max_in = c;
+				const int c = cell_capacities[calcZOrder(static_cast<uint16_t>(cx), static_cast<uint16_t>(cy))];
+				s.total += c;
+				if (c == 0) ++s.empty;
+				if (c >= cell_max_capacity) ++s.full;
+				if (c > s.max_in) s.max_in = c;
 			}
-		}
-
-		const auto tc = static_cast<float>(get_total_cells());
-		inv = tc > 0.f ? 1.f / tc : 0.f;
-
-		ImGui::Spacing();
-		ImGui::Text("Objects  %d", total);
-		ImGui::Text("Avg/cell %.2f", tc > 0 ? static_cast<float>(total) * inv : 0.f);
-		ImGui::Text("Max cell %d  (%.0f%%)", max_in,
-			cell_max_capacity > 0 ? max_in * 100.f / static_cast<float>(cell_max_capacity) : 0.f);
-		ImGui::Text("Full     %d  (%.1f%%)", full, full * 100.f * inv);
-		ImGui::Text("Empty    %d  (%.1f%%)", empty, empty * 100.f * inv);
-
-		if (full > 0)
-			ImGui::TextColored({ 1.f, 0.4f, 0.4f, 1.f },
-				"[!] %d at cap — objects may drop", full);
+		const float tc = static_cast<float>(get_total_cells());
+		s.inv = tc > 0.f ? 1.f / tc : 0.f;
+		return s;
 	}
 
 private:

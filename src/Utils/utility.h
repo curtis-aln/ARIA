@@ -1,12 +1,11 @@
 #pragma once
 
-#include <chrono>
 #include <cmath>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
-#include <SFML/Graphics/RenderWindow.hpp>
+#include <cstddef>
 
 inline std::string format_variables(const std::vector<std::pair<std::string, double>>& variables) {
 	std::ostringstream oss;
@@ -18,15 +17,6 @@ inline std::string format_variables(const std::vector<std::pair<std::string, dou
 	const std::string result = oss.str();
 	// Remove the last comma and space
 	return result.substr(0, result.size() - 2);
-}
-
-
-inline void caption_frame_rate(sf::RenderWindow& window, const std::string& title, const int rendering_frame_rate)
-{
-	std::ostringstream oss;
-	oss << title << " " << rendering_frame_rate << "fps \n";
-	const std::string string_frame_rate = oss.str();
-	window.setTitle(string_frame_rate);
 }
 
 

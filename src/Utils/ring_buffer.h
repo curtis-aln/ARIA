@@ -1,8 +1,6 @@
 #pragma once
 
 #include <array>
-
-#include <array>
 #include <cassert>
 
 // Fixed-capacity ring buffer: once full, push() overwrites the oldest element.

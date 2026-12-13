@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../managers/food_manager/food_manager_settings.h"
-#include "../../Utils/random.h"
+#include "../../Utils/random/random_sfml.h"
 #include "food_settings.h"
 #include <algorithm>
 #include <cstdint>

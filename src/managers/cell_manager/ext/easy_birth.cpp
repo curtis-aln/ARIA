@@ -13,7 +13,7 @@
 #include <SFML/System/Vector2.hpp>
 #include <unordered_set>
 #include <utility>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 #include <Utils/spatial_grid/fixed_span.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 #include <vector>

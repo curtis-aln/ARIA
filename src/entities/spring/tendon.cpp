@@ -6,7 +6,7 @@
 
 #include "../cell/cell.h"
 #include <entities/cell/cell_settings.h>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 
 #include "../../Utils/oscillator.h"
 

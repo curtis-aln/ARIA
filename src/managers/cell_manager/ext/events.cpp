@@ -14,7 +14,7 @@
 #include <simulation/context/sim_command.h>
 #include <unordered_map>
 #include <Utils/o_vec/o_vector.hpp>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 #include <Utils/spatial_grid/fixed_span.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 

@@ -15,7 +15,7 @@
 #include <SFML/System/Vector2.hpp>
 #include <SFML/Window/Mouse.hpp>
 #include <thread>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 #include <world/world_border.h>
 #include <world/world_settings.h>
 

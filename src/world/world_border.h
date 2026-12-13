@@ -3,7 +3,7 @@
 #include <iostream>
 
 #include "SFML/System/Vector2.hpp"
-#include "Utils/random.h"
+#include "Utils/random/random_sfml.h"
 
 /*
 The World border is quite important in this simulation as it determines how sparse the world matter is

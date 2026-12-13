@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <array>
 #include <cassert>
-#include "../../Utils/random.h"
+#include "../../Utils/random/random.h"
 
 
 inline float sample_gaussian()

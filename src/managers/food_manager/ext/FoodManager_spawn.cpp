@@ -7,7 +7,7 @@
 #include <managers/food_manager/food_manager_settings.h>
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/System/Vector2.hpp>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 
 
 void FoodManager::spawn_random_food()

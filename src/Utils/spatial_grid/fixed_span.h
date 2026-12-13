@@ -1,5 +1,7 @@
 #pragma once
 #include <memory>
+#include <algorithm> 
+#include <cstdint>
 
 // A non-owning view over a fixed contiguous heap-allocated buffer.
 // Zero overhead — drop-in replacement for query result containers.

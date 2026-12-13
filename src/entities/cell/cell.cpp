@@ -10,7 +10,7 @@
 #include <SFML/System/Vector2.hpp>
 #include <Utils/fast_funcs.h>
 #include <Utils/oscillator.h>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 
 
 void Cell::recreate()

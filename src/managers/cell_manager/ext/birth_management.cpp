@@ -8,7 +8,7 @@
 #include <iostream>
 #include <managers/cell_manager/cell_manager_settings.h>
 #include <SFML/System/Vector2.hpp>
-#include <Utils/random.h>
+#include <Utils/random/random.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
 #include <vector>
 

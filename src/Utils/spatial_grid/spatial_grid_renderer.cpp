@@ -5,10 +5,41 @@
 #include <SFML/Graphics/Vertex.hpp>
 #include <iostream>
 
+#include <string> 
+#include <vector> 
+#include <cmath>
+
+namespace
+{
+    inline constexpr int        char_size = 12;
+    inline constexpr sf::Color  grid_line_color = { 75, 75, 75 };
+    inline constexpr sf::Color  text_color_active = sf::Color::White;
+    inline constexpr sf::Color  text_color_dim = { 80, 80, 80 };
+    inline constexpr const char font_path[] = "media/fonts/Calibri.ttf";
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Construction
 // ─────────────────────────────────────────────────────────────────────────────
 
+struct SpatialGridRenderer::Gfx
+{
+    sf::VertexBuffer lines;
+    sf::Font         font;
+    sf::Text         text{ font };   // declared after font: it references it
+};
+
+SpatialGridRenderer::SpatialGridRenderer(const SimpleSpatialGrid* grid)
+    : m_grid(grid)
+    , m_gfx(std::make_unique<Gfx>())
+{
+    sync_dimensions();
+    load_font();
+    build_line_buffer();
+}
+
+// Must be defined here, where Gfx is a complete type.
+SpatialGridRenderer::~SpatialGridRenderer() = default;
 
 void SpatialGridRenderer::rebuild()
 {
@@ -25,7 +56,7 @@ void SpatialGridRenderer::render(sf::RenderWindow& window,
     float             query_radius) const
 {
     // Draw the grid lines first (single GPU draw call via VertexBuffer).
-    window.draw(m_line_buffer);
+    window.draw(m_gfx->lines);
 
     const float radius_sq = query_radius * query_radius;
 
@@ -59,10 +90,10 @@ void SpatialGridRenderer::render(sf::RenderWindow& window,
 
             // const_cast is safe here — Text::setString/setFillColor/setPosition
             // only modify the Text object's own state, not the grid.
-            auto& text = const_cast<sf::Text&>(m_text);
+            auto& text = const_cast<sf::Text&>(m_gfx->text);
             text.setFillColor(obj_count > 0
-                ? GridRendererSettings::text_color_active
-                : GridRendererSettings::text_color_dim);
+                ? text_color_active
+                : text_color_dim);
             text.setString(info);
             text.setPosition(top_left + sf::Vector2f{ 4.f, 4.f });
             window.draw(text);
@@ -109,23 +140,23 @@ void SpatialGridRenderer::build_line_buffer()
     }
 
     for (std::size_t i = 0; i < vi; ++i)
-        vertices[i].color = GridRendererSettings::grid_line_color;
+        vertices[i].color = grid_line_color;
 
-    m_line_buffer = sf::VertexBuffer(sf::PrimitiveType::Lines,
+    m_gfx->lines = sf::VertexBuffer(sf::PrimitiveType::Lines,
         sf::VertexBuffer::Usage::Static);
 
-    m_line_buffer.create(vertex_count);
-    m_line_buffer.update(vertices.data(), vertex_count, 0);
+    m_gfx->lines.create(vertex_count);
+    m_gfx->lines.update(vertices.data(), vertex_count, 0);
 }
 
 void SpatialGridRenderer::load_font()
 {
-    m_text.setCharacterSize(GridRendererSettings::char_size);
+    m_gfx->text.setCharacterSize(char_size);
 
-    if (!m_font.openFromFile(GridRendererSettings::font_path))
+    if (!m_gfx->font.openFromFile(font_path))
     {
         std::cerr << "[SpatialGridRenderer] Failed to load font from: "
-            << GridRendererSettings::font_path << '\n';
+            << font_path << '\n';
     }
 }
 
