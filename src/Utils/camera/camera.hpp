@@ -16,7 +16,7 @@ public:
 	float m_pan_lerp_ = 10.0f;      // lower = more lag when starting/changing direction
 
 	float m_min_zoom_ = 0.001f;
-	float m_max_zoom_ = 1000.f;
+	float m_max_zoom_ = 10000000000000000000000000000.f;
 
 private:
 	using cam_clock = std::chrono::steady_clock;
@@ -27,7 +27,7 @@ private:
 	// zoom
 	float m_current_zoom_ = 1.f;
 	float m_target_zoom_ = 1.f;
-	float m_zoom_strength_ = 0.08f;
+	float m_zoom_strength_ = 0.38f;
 	float m_smooth_zoom_speed_ = 8.0f;
 
 	// pan
@@ -41,6 +41,8 @@ private:
 
 public:
 	explicit Camera(sf::RenderWindow* window_ptr, float scale = 1.f);
+
+	void set_initial_position(const sf::Vector2f position);
 
 	float get_current_zoom() const { return m_current_zoom_; }
 

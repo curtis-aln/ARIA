@@ -9,6 +9,7 @@
 #include "../../../settings/settings.h"
 #include "../../../../Utils/Graphics/microscope/post_fx.h"
 #include <Utils/cell_look/cell_look.h>
+#include <Utils/Graphics/microscope/imaging_fx.h>
 
 namespace
 {
@@ -143,6 +144,7 @@ void DebugTab::draw_background_panel(const float w, const float h)
 	TabPanel panel("Background", w, h);
 	draw_post_fx_ui();
 	draw_lens_ui();
+	draw_imaging_ui();
 }
 
 void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, UiContext& ctx)

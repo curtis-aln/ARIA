@@ -104,6 +104,14 @@ public:
 		return lens_focus::focus_depth(state_, params_);
 	}
 
+	void kick(const float amount)
+	{
+		if (!std::isfinite(amount))
+			return;
+		const float limit = std::max(params_.max_offset, 0.f);
+		state_.offset = std::clamp(state_.offset + amount, -limit, limit);
+	}
+
 		// Blur amount for the whole frame during a focus pull: 0 = sharp, 1 = full world_blur strength.
 	// Zero when lens effects, depth of field or world blur is off. Can exceed 1 if strength is above 1.
 	[[nodiscard]] float world_defocus() const

@@ -399,7 +399,7 @@ bool DepthBackdrop::init()
 }
 
 void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom, const float dt,
-	const float focus_depth)
+	const float focus_depth, const ImagingStyle& style)
 {
 	using S = BackdropSettings;
 	using L = LensSettings;
@@ -412,15 +412,28 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 	const float step = S::animate ? std::min(dt, 0.1f) : 0.f;
 	m_time_ += step;
 
+	Palette palette = make_palette(m_time_);
+	if (style.backdrop_tint_active)
+	{
+		const auto mul = [&](const sf::Color c)
+			{
+				const auto ch = [](const std::uint8_t v, const float k) { return static_cast<std::uint8_t>(std::clamp(v * k, 0.f, 255.f) + 0.5f); };
+				return sf::Color(ch(c.r, style.backdrop_tint.r), ch(c.g, style.backdrop_tint.g), ch(c.b, style.backdrop_tint.b), c.a);
+			};
+		for (sf::Color& t : palette.tint)
+			t = mul(t);
+		palette.fog = mul(palette.fog);
+	}
+
 	const Frame frame{
 		.center = { camera_center.x, camera_center.y },
 		.half_window = sf::Vector2f(window_size) * 0.5f,
 		.zoom = zoom,
-		.intensity = S::intensity,
+		.intensity = S::intensity * style.backdrop_gain,
 		.density = S::density,
 		.parallax = S::parallax,
 		.time = m_time_,
-		.palette = make_palette(m_time_),
+		.palette = palette,
 		.dof = L::enabled && L::depth_of_field,
 		.focus_depth = (std::isfinite(focus_depth) && focus_depth > 0.f) ? focus_depth : k_world_depth,
 		.dof_width = std::max(L::dof_width, 0.05f),

@@ -201,19 +201,24 @@ void Simulation::render()
 	update_tab_selection(snap);
 	camera_follow(snap, dt);
 
+	const ImagingStyle imaging = m_imaging_.update(dt);
+	m_lens_focus_.kick(m_imaging_.consume_focus_kick());
+
 	const float zoom = camera_.get_current_zoom();
 	const float focus_depth = m_lens_focus_.update(zoom, dt); 
 
-	m_window_.clear(window_color);
+	const auto byte = [](const float v) { return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
+	m_window_.clear(imaging.override_clear ? sf::Color(byte(imaging.clear.r), byte(imaging.clear.g), byte(imaging.clear.b)) : window_color);
+
 	if (toggles_.m_rendering_)
 	{
-		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, dt, focus_depth);
+		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, dt, focus_depth, imaging);
 		m_backdrop_.draw_back(m_window_);
 		m_world_.render(snap, camera_.get_world_mouse_pos());
 		m_backdrop_.draw_front(m_window_);
 	}
 
-	m_post_fx_.apply(m_window_, zoom, render_state_.total_time_elapsed, m_lens_focus_.world_defocus());
+	m_post_fx_.apply(m_window_, zoom, render_state_.total_time_elapsed, m_lens_focus_.world_defocus(), imaging);
 	handle_imGUI(snap, dt);
 	m_sim_buffer_.end_read();
 
