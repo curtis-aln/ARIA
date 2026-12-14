@@ -44,6 +44,7 @@ void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 	toggles_ = sim_copy;
 
 	draw_microscope_hud(camera_.get_current_zoom(), m_window_.getSize());
+	draw_imaging_label(m_imaging_style_, m_window_.getSize());
 
 	for (const SimCommand& c : m_render_commands_)
 		handle_render_command(c);

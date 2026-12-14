@@ -34,9 +34,26 @@ namespace
 		dl->AddLine({ a.x + 1.f, a.y + 1.f }, { b.x + 1.f, b.y + 1.f }, shadow, k_line_px);
 		dl->AddLine(a, b, col, k_line_px);
 	}
+
+	// The mode's ink colour replaces the HUD colour (alpha is kept). Dark ink gets a light shadow.
+	void hud_colours(const ImagingStyle& style, ImU32& col, ImU32& shadow)
+	{
+		using S = MicroscopeHudSettings;
+		sf::Color c = S::color;
+		float lum = 1.f;
+		if (style.mode != ImagingMode::Standard)
+		{
+			const auto b = [](const float v) { return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
+			c = sf::Color(b(style.hud_colour.r), b(style.hud_colour.g), b(style.hud_colour.b), S::color.a);
+			lum = imaging_mode::luma3(style.hud_colour);
+		}
+		const float a = static_cast<float>(S::color.a) / 255.f * 0.6f;
+		col = to_im_color(c);
+		shadow = lum < 0.4f ? to_im_color(sf::Color(255, 255, 255, 255), a) : to_im_color(sf::Color(0, 0, 0, 255), a);
+	}
 }
 
-void draw_microscope_hud(const float zoom, const sf::Vector2u window_size)
+void draw_microscope_hud(const float zoom, const sf::Vector2u window_size, const ImagingStyle& style) 
 {
 	using S = MicroscopeHudSettings;
 	if (!S::enabled || (!S::show_scale_bar && !S::show_magnification))
@@ -83,8 +100,8 @@ void draw_microscope_hud(const float zoom, const sf::Vector2u window_size)
 	const float y0 = std::floor(bottom ? static_cast<float>(window_size.y) - S::margin_px - block_h : S::margin_px);
 
 	ImDrawList* dl = ImGui::GetBackgroundDrawList();
-	const ImU32 col = to_im_color(S::color);
-	const ImU32 shadow = to_im_color(sf::Color(0, 0, 0, 255), static_cast<float>(S::color.a) / 255.f * 0.6f);
+	ImU32 col, shadow;
+	hud_colours(style, col, shadow);
 
 	float y = y0;
 	if (has_bar)
@@ -137,4 +154,18 @@ void draw_microscope_hud_ui()
 	}
 
 	ImGui::EndDisabled();
+}
+
+void draw_imaging_label(const ImagingStyle& style, const sf::Vector2u window_size)
+{
+	using S = MicroscopeHudSettings;
+	if (!S::enabled || style.label == nullptr || style.label[0] == '\0' || window_size.x == 0)
+		return;
+
+	ImU32 col, shadow;
+	hud_colours(style, col, shadow);
+	const std::string text = style.label;
+	const float w = ImGui::CalcTextSize(text.c_str()).x;
+	const ImVec2 pos{ std::floor((static_cast<float>(window_size.x) - w) * 0.5f), std::floor(S::margin_px) };
+	add_text(ImGui::GetBackgroundDrawList(), pos, col, shadow, text);
 }

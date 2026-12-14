@@ -202,6 +202,7 @@ void Simulation::render()
 	camera_follow(snap, dt);
 
 	const ImagingStyle imaging = m_imaging_.update(dt);
+	m_imaging_style_ = imaging;
 	m_lens_focus_.kick(m_imaging_.consume_focus_kick());
 
 	const float zoom = camera_.get_current_zoom();

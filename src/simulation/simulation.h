@@ -75,6 +75,7 @@ class Simulation : SimulationSettings
 	LensFocus m_lens_focus_;
 	DepthBackdrop m_backdrop_;
 	ImagingController m_imaging_;
+	ImagingStyle m_imaging_style_{};
 
 	World           m_world_{};
 	ControlPanel    m_control_panel_;

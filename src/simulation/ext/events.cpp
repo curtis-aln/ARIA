@@ -42,6 +42,11 @@ void Simulation::handle_keyboard_events(const sf::Keyboard::Key& key)
 	case sf::Keyboard::Key::Q:      toggles_.hide_panels = !toggles_.hide_panels; break;
 	case sf::Keyboard::Key::F11:    toggle_fullscreen(); break;
 	case sf::Keyboard::Key::F9:     toggle_titlebar(); break;
+
+	case sf::Keyboard::Key::M:
+		ImagingSettings::mode = static_cast<ImagingMode>((static_cast<int>(ImagingSettings::mode) + 1) % 5);
+		break;
+
 	default:
 		push_command({ .section = CommandSection::WorldEvent, .type = CommandType::KeyShortcut,
 					   .int_val = static_cast<int>(key) });
