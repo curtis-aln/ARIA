@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Utils/Graphics/microscope/lens_fx.h>
+#include <Utils/Graphics/microscope/lens/lens_settings.h>
 
 // Call from inside any tab's draw()
 inline void draw_lens_ui()

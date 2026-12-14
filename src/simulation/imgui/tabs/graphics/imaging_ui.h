@@ -1,7 +1,6 @@
 #pragma once
 
-#include <Utils/Graphics/microscope/imaging_fx.h>
-
+#include "../../../../Utils/Graphics/microscope/imaging/imaging_params.h"
 
 inline void draw_imaging_ui()
 {
@@ -103,7 +102,7 @@ inline void draw_imaging_ui()
 		for (int i = 0; i < n_bottles; ++i)
 		{
 			const bool custom = i == static_cast<int>(StainPreset::Custom);
-			const imaging_mode::Dye dye = custom ? imaging_fx::dye_custom() : imaging_mode::dye_of(static_cast<StainPreset>(i));
+			const Dye dye = custom ? imaging_fx::dye_custom() : dye_of(static_cast<StainPreset>(i));
 			if (i % 4 != 0)
 				ImGui::SameLine(0.f, 10.f);
 

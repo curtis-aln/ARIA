@@ -10,8 +10,9 @@
 #include <simulation/settings/settings.h>
 
 #include "backdrop_hash.h"
-#include "../microscope/lens_focus.h"
-#include "../microscope/lens_fx.h"
+#include "backdrop_settings.h"
+#include "../microscope/lens/lens_focus.h"
+#include "../microscope/lens/lens_settings.h"
 
 namespace
 {

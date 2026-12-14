@@ -14,7 +14,7 @@
 
 #include <implot.h>
 
-#include "../Utils/Graphics/microscope/imaging_fx.h"
+#include "../Utils/Graphics/microscope/imaging/imaging_controller.h"
 
 #include "context/sim_command.h"
 #include "context/sim_snapshot.h"
@@ -36,11 +36,9 @@
 
 
 #include "../Utils/Graphics/microscope/microscope_hud.h"
-#include "../Utils/Graphics/microscope/post_fx.h"
-#include "../Utils/Graphics/microscope/lens_fx.h"
+#include "../Utils/Graphics/microscope/post_fx/post_fx.h"
+#include "../Utils/Graphics/microscope/lens/lens_focus_controller.h"
 #include "../Utils/Graphics/backdrop/depth_backdrop.h"
-
-#include "../Utils/Graphics/microscope/imaging_fx.h"
 
 
 class Simulation : SimulationSettings

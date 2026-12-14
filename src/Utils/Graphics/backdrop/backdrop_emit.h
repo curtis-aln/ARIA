@@ -1,0 +1,83 @@
+#pragma once
+
+#include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/Vertex.hpp>
+#include <SFML/System/Vector2.hpp>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "backdrop_layers.h"
+#include "backdrop_palette.h"
+
+// Turns layers into sprite quads. Render thread only.
+namespace backdrop
+{
+	inline constexpr float       k_world_depth = 1.f;   // depth of the world plane, where the lens rests
+	inline constexpr std::size_t k_verts_per_quad = 6;
+
+	struct Frame
+	{
+		sf::Vector2<double> center;      // camera centre in world units
+		sf::Vector2f        half_window; // pixels
+		float               zoom;
+		float               intensity;
+		float               density;
+		float               parallax;
+		double              time;
+		Palette             palette;
+		bool                dof;           // depth of field on
+		float               focus_depth;   // depth the lens is focused at; 1 = the world plane
+		float               dof_width;
+		float               bokeh_growth;
+	};
+
+	struct LayerCtx
+	{
+		const BackdropLayer& layer;
+		int                      index;
+		double                   scale;  // pixels per layer unit
+		sf::Vector2<double>      center; // layer-space point under the screen centre (camera minus drift)
+		std::array<sf::Color, 3> tint;
+		float                    soft_chance; // chance a sprite is soft, after the focus has been applied
+		float                    growth;      // size multiplier from defocus, 1 = unchanged
+	};
+
+	struct TileCtx
+	{
+		double size_layer; // tile size in layer units
+		double size_px;    // tile size on screen
+		int    octave;
+		float  weight;     // cross-fade weight of this octave
+		float  p_present;
+	};
+
+	struct Batch
+	{
+		std::vector<sf::Vertex>& verts;
+		std::size_t              max_verts;
+	};
+
+	struct Instance
+	{
+		sf::Vector2f screen;
+		float        size_px;
+		float        angle;
+		int          shape;
+		int          softness;
+	};
+
+	// pixels per layer unit
+	double layer_scale(float zoom, float depth, float parallax);
+
+	void push_quad(std::vector<sf::Vertex>& out, const Instance& in, sf::Color color);
+
+	// Returns false once the batch is full.
+	bool emit_slot(Batch& out, const Frame& f, const LayerCtx& ctx, const TileCtx& tile,
+		std::int64_t tx, std::int64_t ty, int slot);
+
+	void emit_octave(Batch& out, const Frame& f, const LayerCtx& ctx, int octave, float weight);
+
+	void emit_layer(Batch& out, const Frame& f, const BackdropLayer& layer, int index, const sf::Vector2<double>& offset);
+}

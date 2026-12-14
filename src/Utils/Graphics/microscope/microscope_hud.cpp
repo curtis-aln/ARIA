@@ -45,7 +45,7 @@ namespace
 		{
 			const auto b = [](const float v) { return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
 			c = sf::Color(b(style.hud_colour.r), b(style.hud_colour.g), b(style.hud_colour.b), S::color.a);
-			lum = imaging_mode::luma3(style.hud_colour);
+			lum = luma3(style.hud_colour);
 		}
 		const float a = static_cast<float>(S::color.a) / 255.f * 0.6f;
 		col = to_im_color(c);

@@ -3,7 +3,7 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/System/Vector2.hpp>
 
-#include "image_mode.h"
+#include "imaging/image_mode.h"
 
 // User-facing knobs. Render thread only (written by the UI, read by the HUD), like PostFxSettings.
 struct MicroscopeHudSettings

@@ -7,9 +7,8 @@
 #include <world/world_settings.h>
 
 #include "../../../settings/settings.h"
-#include "../../../../Utils/Graphics/microscope/post_fx.h"
+#include "../../../../Utils/Graphics/microscope/post_fx/post_fx_settings.h"
 #include <Utils/cell_look/cell_look.h>
-#include <Utils/Graphics/microscope/imaging_fx.h>
 
 namespace
 {
