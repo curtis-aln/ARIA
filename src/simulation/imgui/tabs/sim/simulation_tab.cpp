@@ -9,7 +9,6 @@
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
 #include "../../../../Utils/Graphics/microscope/post_fx.h" 
-#include "../../../../Utils/Graphics/backdrop/depth_backdrop.h"
 #include <world/world_settings.h>
 #include <simulation/settings/settings.h>
 
@@ -67,13 +66,6 @@ namespace
 		ITab::tip(tooltip);
 	}
 
-	sf::Color to_sf_color(const float(&c)[3])
-	{
-		return sf::Color(
-			static_cast<uint8_t>(c[0] * 255.f),
-			static_cast<uint8_t>(c[1] * 255.f),
-			static_cast<uint8_t>(c[2] * 255.f));
-	}
 }
 
 void SimulationTab::draw(const SimSnapshot& snap, UiContext& ctx)
@@ -226,57 +218,6 @@ void SimulationTab::draw_mouse_options(const SimSnapshot& snap, UiContext& ctx)
 	ImGui::Text("Highlighted Food: %u", snap.world_stats.highlighted_food);
 }
 
-void SimulationTab::draw_background_options(const SimSnapshot& snap, UiContext& ctx)
-{
-	const auto& presets = SimulationSettings::bg_presets;
-	static int selected_preset = SimulationSettings::bg_preset_index;
-	static float top_col[3] = {
-		SimulationSettings::bg_colors[0].r / 255.f,
-		SimulationSettings::bg_colors[0].g / 255.f,
-		SimulationSettings::bg_colors[0].b / 255.f };
-	static float bot_col[3] = {
-		SimulationSettings::bg_colors[1].r / 255.f,
-		SimulationSettings::bg_colors[1].g / 255.f,
-		SimulationSettings::bg_colors[1].b / 255.f };
-
-	const bool open = ImGui::BeginCombo("##bg_preset", presets[selected_preset].name.c_str());
-	tip("Colour scheme for the world background. Pick Custom to choose your own colours.");
-	if (open)
-	{
-		for (int i = 0; i < static_cast<int>(presets.size()); ++i)
-		{
-			const bool is_selected = (selected_preset == i);
-			if (ImGui::Selectable(presets[i].name.c_str(), is_selected))
-			{
-				selected_preset = i;
-				if (presets[i].name != "Custom")
-					ctx.push({ .section = kSimSection, .type = CommandType::SetBackgroundPreset, .int_val = i });
-			}
-			if (is_selected)
-				ImGui::SetItemDefaultFocus();
-		}
-		ImGui::EndCombo();
-	}
-
-	if (presets[selected_preset].name == "Custom")
-	{
-		ImGui::Spacing();
-		bool changed = false;
-		changed |= ImGui::ColorEdit3("Top", top_col);
-		tip("Colour at the top of the background gradient.");
-		changed |= ImGui::ColorEdit3("Bottom", bot_col);
-		tip("Colour at the bottom of the background gradient.");
-
-		if (changed)
-		{
-			SimCommand cmd{ .section = kSimSection, .type = CommandType::SetCustomBackground };
-			cmd.color_val_a = to_sf_color(top_col);
-			cmd.color_val_b = to_sf_color(bot_col);
-			ctx.push(cmd);
-		}
-	}
-}
-
 
 void SimulationTab::draw_toggles(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
 {
@@ -356,8 +297,4 @@ void SimulationTab::draw_view_panel(const SimSnapshot& snap, UiContext& ctx, con
 
 	toggle(snap, ctx, "central gravity", &WorldToggles::central_gravity);
 	tip("Pull everything gently toward the centre of the world.");
-
-	draw_background_options(snap, ctx);
-
-	draw_backdrop_ui();
 }

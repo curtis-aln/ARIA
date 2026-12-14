@@ -44,7 +44,6 @@ private:
     void draw_mouse_panel(const SimSnapshot& snap, UiContext& ctx, float w, float h);
     void draw_mouse_mode_buttons(UiContext& ctx);
     void draw_mouse_options(const SimSnapshot& snap, UiContext& ctx);
-    void draw_background_options(const SimSnapshot& snap, UiContext& ctx);
     void draw_toggles(const SimSnapshot& snap, UiContext& ctx, const float w, const float h);
     void draw_view_panel(const SimSnapshot& snap, UiContext& ctx, float w, float h);
 };

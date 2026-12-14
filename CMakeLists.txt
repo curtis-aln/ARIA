@@ -232,7 +232,9 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/lens_focus.h" 
  "src/Utils/Graphics/microscope/lens_fx.h" 
  "src/Utils/Graphics/backdrop/depth_backdrop.cpp" 
- "src/Utils/Graphics/backdrop/depth_backdrop.h" "src/Utils/Graphics/microscope/image_mode.h")
+ "src/Utils/Graphics/backdrop/depth_backdrop.h" 
+ "src/Utils/Graphics/microscope/image_mode.h" 
+ "src/Utils/Graphics/microscope/core/rgb.h" "src/simulation/imgui/tabs/graphics/graphics_tab.h" "src/simulation/imgui/tabs/graphics/graphics_tab.cpp" "src/simulation/imgui/tabs/graphics/imaging_ui.h" "src/simulation/imgui/tabs/graphics/lens_ui.h" "src/simulation/imgui/tabs/graphics/backdrop_ui.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

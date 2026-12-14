@@ -44,25 +44,3 @@ sf::BlendMode cell_profile_blend(const CellProfile profile)
 		return sf::BlendMode(F::Zero, F::OneMinusSrcColor, E::Add, F::Zero, F::One, E::Add);
 	return sf::BlendAdd;
 }
-
-
-void draw_cell_look_ui()
-{
-	using S = CellLookSettings;
-	ImGui::SeparatorText("Cell look");
-
-	ImGui::SliderFloat("Absorption", &S::absorb, 0.f, 0.8f);
-	ImGui::SetItemTooltip("How much light a cell removes from what is behind it, tinted by the cell's colour.");
-	ImGui::SliderFloat("Body glow", &S::body_glow, 0.f, 3.f);
-	ImGui::SetItemTooltip("Faint scattered light from the inside of the cell, and its soft halo.");
-	ImGui::SliderFloat("Membrane glow", &S::rim_glow, 0.f, 2.f);
-	ImGui::SetItemTooltip("The bright ring at the cell edge, where scattering is strongest.");
-	ImGui::SliderFloat("Membrane whiten", &S::rim_whiten, 0.f, 1.f);
-	ImGui::Checkbox("Membrane uses outer colour", &S::rim_uses_outer);
-	ImGui::SetItemTooltip("Off: a lightened version of the inner colour. On: the cell's outer colour (needs to be bright to show).");
-
-	ImGui::Checkbox("Glowing tendons", &S::soft_tendons);
-	ImGui::BeginDisabled(!S::soft_tendons);
-	ImGui::SliderFloat("Tendon glow", &S::tendon_glow, 0.f, 2.f);
-	ImGui::EndDisabled();
-}

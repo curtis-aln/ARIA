@@ -483,25 +483,3 @@ public:
 		win.setView(saved);
 	}
 };
-
-// Call from inside any tab's draw()
-inline void draw_post_fx_ui()
-{
-	using S = PostFxSettings;
-	ImGui::SeparatorText("Microscope");
-
-	ImGui::Checkbox("Focus (depth of field)", &S::focus_enabled);
-	ImGui::BeginDisabled(!S::focus_enabled);
-	ImGui::SliderFloat("Blur strength", &S::focus_strength, 0.f, 2.f);
-	ImGui::SliderFloat("Sharp radius", &S::focus_radius, 0.f, 0.9f);
-	ImGui::SliderFloat("Max blur (px)", &S::focus_max_blur_px, 0.f, 20.f);
-	ImGui::Checkbox("Tie to zoom", &S::focus_tie_zoom);
-	ImGui::EndDisabled();
-
-	ImGui::Checkbox("Vignette", &S::vignette_enabled);
-	ImGui::BeginDisabled(!S::vignette_enabled);
-	ImGui::SliderFloat("Vignette strength", &S::vignette_strength, 0.f, 1.f);
-	ImGui::SliderFloat("Vignette radius", &S::vignette_radius, 0.f, 1.f);
-	ImGui::SliderFloat("Vignette softness", &S::vignette_softness, 0.05f, 1.f);
-	ImGui::EndDisabled();
-}

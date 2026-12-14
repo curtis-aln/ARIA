@@ -135,16 +135,13 @@ void DebugTab::draw_cognition_panel([[maybe_unused]] const SimSnapshot& snap, [[
 	//   cmd_slider_float(ctx, kSection, "", live, lo, hi, "name %.2f", CommandType::SetX, "tooltip");
 	ImGui::TextDisabled("No cognition settings yet.");
 
-	draw_cell_look_ui();
 }
 
 // ── Background / post fx ──────────────────────────────────────────────────────
 void DebugTab::draw_background_panel(const float w, const float h)
 {
 	TabPanel panel("Background", w, h);
-	draw_post_fx_ui();
-	draw_lens_ui();
-	draw_imaging_ui();
+
 }
 
 void DebugTab::draw_cell_matter_settings(const SimSnapshot& snap, UiContext& ctx)

@@ -6,6 +6,8 @@
 #include "../tabs/o_vector/o_vector_tab.h"
 #include "../tabs/organism/organism_tab.h"
 #include "../tabs/sim/simulation_tab.h"
+#include "../tabs/graphics/graphics_tab.h"
+
 #include <algorithm>
 #include <imgui.h>
 
@@ -30,6 +32,7 @@ ControlPanel::ControlPanel()
 	m_tabs_.push_back(std::make_unique<OVecDebugTab>());
 	m_tabs_.push_back(std::make_unique<DebugTab>());
 	m_tabs_.push_back(std::make_unique<FoodTab>());
+	m_tabs_.push_back(std::make_unique<GraphicsTab>());
 }
 
 ControlPanel::~ControlPanel()
