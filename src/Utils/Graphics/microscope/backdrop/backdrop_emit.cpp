@@ -5,7 +5,7 @@
 
 #include "backdrop_atlas.h"
 #include "backdrop_hash.h"
-#include "../microscope/lens/lens_focus.h"
+#include "../lens/lens_focus.h"
 
 namespace
 {

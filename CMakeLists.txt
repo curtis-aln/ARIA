@@ -187,8 +187,6 @@ add_executable(ProjectARIA
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_details.cpp
  src/simulation/imgui/tabs/organism/cells_springs/cell_growth_plot.cpp
 
- src/Utils/Graphics/backdrop/backdrop_atlas.cpp
-
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_common.h" 
  "src/simulation/imgui/tabs/organism/genomes/genes_inspector.cpp" 
  "src/simulation/imgui/tabs/organism/genomes/genes_ui_util.cpp" 
@@ -226,13 +224,11 @@ add_executable(ProjectARIA
  "src/Utils/cell_look/cell_profiles.h" 
  "src/Utils/cell_look/cell_look.h" 
  "src/Utils/cell_look/cell_look.cpp" 
- "src/Utils/Graphics/microscope/microscope_hud.h" 
- "src/Utils/Graphics/microscope/microscope_hud.cpp" 
- "src/Utils/Graphics/microscope/microscope_scale.h" 
+ "src/Utils/Graphics/microscope/hud/microscope_hud.h" 
+ "src/Utils/Graphics/microscope/hud/microscope_hud.cpp" 
+ "src/Utils/Graphics/microscope/hud/microscope_scale.h" 
  "src/Utils/Graphics/microscope/lens/lens_focus.h" 
   
- "src/Utils/Graphics/backdrop/depth_backdrop.cpp" 
- "src/Utils/Graphics/backdrop/depth_backdrop.h" 
  "src/Utils/Graphics/microscope/imaging/image_mode.h" 
  "src/Utils/Graphics/microscope/core/rgb.h" 
  "src/simulation/imgui/tabs/graphics/graphics_tab.h" 
@@ -254,7 +250,16 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/post_fx/post_fx_settings.h" 
  "src/Utils/Graphics/microscope/post_fx/post_fx_shaders.h" 
  "src/Utils/Graphics/microscope/post_fx/post_fx_shaders.cpp" 
- "src/Utils/Graphics/microscope/post_fx/post_fx.cpp" "src/Utils/Graphics/backdrop/backdrop_emit.h" "src/Utils/Graphics/backdrop/backdrop_emit.cpp" "src/Utils/Graphics/backdrop/backdrop_palette.h" "src/Utils/Graphics/backdrop/backdrop_palette.cpp" "src/Utils/Graphics/backdrop/backdrop_layers.h")
+ "src/Utils/Graphics/microscope/post_fx/post_fx.cpp" 
+ "src/Utils/Graphics/microscope/backdrop/depth_backdrop.cpp" 
+ "src/Utils/Graphics/microscope/backdrop/depth_backdrop.h" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_emit.h" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_emit.cpp" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_palette.h" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_palette.cpp" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_atlas.h" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_atlas.cpp" 
+ "src/Utils/Graphics/microscope/backdrop/backdrop_layers.h" "src/Utils/Graphics/microscope/hud/hud_settings.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

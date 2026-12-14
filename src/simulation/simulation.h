@@ -35,10 +35,11 @@
 #include <thread>
 
 
-#include "../Utils/Graphics/microscope/microscope_hud.h"
+
+#include "../Utils/Graphics/microscope/hud/microscope_hud.h"
 #include "../Utils/Graphics/microscope/post_fx/post_fx.h"
 #include "../Utils/Graphics/microscope/lens/lens_focus_controller.h"
-#include "../Utils/Graphics/backdrop/depth_backdrop.h"
+#include "../Utils/Graphics/microscope/backdrop/depth_backdrop.h"
 
 
 class Simulation : SimulationSettings

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "backdrop_layers.h"   // k_backdrop_total_layers
-#include "../microscope/imaging/image_mode.h"
+#include "../imaging/image_mode.h"
 
 namespace sf { class RenderTarget; }
 

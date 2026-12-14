@@ -11,8 +11,8 @@
 
 #include "backdrop_hash.h"
 #include "backdrop_settings.h"
-#include "../microscope/lens/lens_focus.h"
-#include "../microscope/lens/lens_settings.h"
+#include "../lens/lens_focus.h"
+#include "../lens/lens_settings.h"
 
 namespace
 {

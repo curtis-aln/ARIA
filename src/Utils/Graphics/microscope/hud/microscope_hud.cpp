@@ -1,5 +1,6 @@
 #include "microscope_hud.h"
 
+#include "hud_settings.h"
 #include "microscope_scale.h"
 
 #include <algorithm>
@@ -53,7 +54,7 @@ namespace
 	}
 }
 
-void draw_microscope_hud(const float zoom, const sf::Vector2u window_size, const ImagingStyle& style) 
+void draw_microscope_hud(const float zoom, const sf::Vector2u window_size, const ImagingStyle& style)
 {
 	using S = MicroscopeHudSettings;
 	if (!S::enabled || (!S::show_scale_bar && !S::show_magnification))
