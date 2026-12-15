@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <sstream>
 #include <string>
-#include "utility.h"
+#include "../utility.h"
 
 inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f bottom_right, sf::RenderWindow& window, const sf::RenderStates& render_states = sf::RenderStates())
 {

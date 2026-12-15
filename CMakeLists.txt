@@ -218,12 +218,12 @@ add_executable(ProjectARIA
  "src/Utils/pheromones/pheromone_heatmap.cpp" 
  "src/Utils/pheromones/pheromone_image.h" 
  "src/world/world_renderer/connection.h" 
- "src/Utils/camera/camera.cpp" 
+ "src/Utils/Graphics/camera/camera.cpp" 
  "src/Utils/random/random_sfml.h" 
  "src/Utils/Graphics/infinite_grid/infinite_grid.cpp" 
- "src/Utils/cell_look/cell_profiles.h" 
- "src/Utils/cell_look/cell_look.h" 
- "src/Utils/cell_look/cell_look.cpp" 
+ "src/Utils/Graphics/cell_look/cell_profiles.h" 
+ "src/Utils/Graphics/cell_look/cell_look.h" 
+ "src/Utils/Graphics/cell_look/cell_look.cpp" 
  "src/Utils/Graphics/microscope/hud/microscope_scale.h" 
  "src/Utils/Graphics/microscope/lens/lens_focus.h" 
   
@@ -268,7 +268,16 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/ui/hud_ui.cpp" 
  "src/Utils/Graphics/microscope/ui/microscope_hud.h" 
  "src/Utils/Graphics/microscope/ui/microscope_hud.cpp" 
- "src/Utils/Graphics/microscope/ui/depth_backdrop.h")
+ "src/Utils/Graphics/microscope/ui/depth_backdrop.h"  
+ "src/Utils/o_vec/model/o_vec_clock.h" 
+ "src/Utils/o_vec/model/o_vec_records.h" 
+ "src/Utils/o_vec/model/o_vec_reports.h" 
+ "src/Utils/o_vec/adapter/o_vec_view.h" 
+ "src/Utils/o_vec/adapter/o_vec_traits.h" 
+ "src/Utils/o_vec/analysis/o_vec_fragmentation.cpp"
+ "src/Utils/o_vec/analysis/o_vec_integrity.cpp"
+ "src/Utils/o_vec/analysis/o_vec_memory.cpp"
+ "src/Utils/o_vec/o_vec_traits.h" "src/Utils/o_vec/model/o_vec_stats.h" "src/Utils/o_vec/tracking/o_vec_peaks.h" "src/Utils/o_vec/tracking/o_vec_churn.cpp" "src/Utils/o_vec/tracking/o_vec_churn.h" "src/Utils/o_vec/tracking/o_vec_history.h" "src/Utils/o_vec/tracking/o_vec_captures.h" "src/Utils/o_vec/tracking/o_vec_captures.cpp" "src/Utils/o_vec/tracking/o_vec_alerts.h" "src/Utils/o_vec/tracking/o_vec_alerts.cpp" "src/Utils/o_vec/output/o_vec_format.h" "src/Utils/o_vec/output/o_vec_format.cpp" "src/Utils/o_vec/output/o_vec_report.h" "src/Utils/o_vec/output/o_vec_report.cpp" "src/Utils/o_vec/output/o_vec_report_sections.cpp")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"

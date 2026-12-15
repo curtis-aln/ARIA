@@ -5,7 +5,7 @@
 #include <cassert>
 #include <vector>
 
-#include "../cell_look/cell_look.h"
+#include "cell_look/cell_look.h"
 
 inline sf::Texture generateCircleTexture(float radius)
 {

@@ -1,7 +1,7 @@
 
 #include "simulation/settings/settings.h"
 #include "simulation/simulation.h"
-#include "Utils/UI/CrashLogger.h"
+#include "Utils/CrashLogger.h"
 #include "Utils/code_stats.h"
 
 

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <imgui.h>
 #include <simulation/context/sim_command.h>
-#include <Utils/cell_look/cell_look.h>
+#include <Utils/Graphics/cell_look/cell_look.h>
 #include <Utils/Graphics/microscope/ui/microscope_ui.h>
 
 #include "../../../settings/settings.h"

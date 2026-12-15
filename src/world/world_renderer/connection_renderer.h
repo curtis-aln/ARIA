@@ -5,7 +5,7 @@
 #include <cmath>
 #include <algorithm>
 #include "connection.h"
-#include "../../Utils/cell_look/cell_look.h"
+#include "../../Utils/Graphics/cell_look/cell_look.h"
 
 /*
 This class renders the connections between cells

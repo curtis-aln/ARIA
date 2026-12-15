@@ -10,8 +10,8 @@
 #include <managers/cell_manager/cell_manager_settings.h>
 #include <managers/cell_manager/organism_tracker/organism_tracker.h>
 
-#include "../../Utils/cell_look/cell_look.h"
-#include "../../Utils/utility_SFML.h" // draw_protozoa_bounding_box
+#include "../../Utils/Graphics/cell_look/cell_look.h"
+#include "../../Utils/Graphics/utility_SFML.h" // draw_protozoa_bounding_box
 
 
 namespace

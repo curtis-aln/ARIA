@@ -8,7 +8,7 @@
 
 #include "../../../settings/settings.h"
 #include "../../../../Utils/Graphics/microscope/post_fx/post_fx_settings.h"
-#include <Utils/cell_look/cell_look.h>
+#include <Utils/Graphics/cell_look/cell_look.h>
 
 namespace
 {
