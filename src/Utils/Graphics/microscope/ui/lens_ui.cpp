@@ -1,17 +1,15 @@
-#pragma once
+#include "microscope_ui.h"
 
-#include <Utils/Graphics/microscope/lens/lens_settings.h>
+#include <imgui.h>
 
-// Call from inside any tab's draw()
-inline void draw_lens_ui()
+#include "ui_common.h"
+#include "../lens/lens_settings.h"
+
+using microscope_ui::tip;
+
+void draw_lens_ui()
 {
 	using S = LensSettings;
-
-	const auto tip = [](const char* text)
-		{
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", text);
-		};
 
 	ImGui::SeparatorText("Lens");
 	ImGui::Checkbox("Lens effects", &S::enabled);

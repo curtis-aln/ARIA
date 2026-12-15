@@ -1,112 +1,74 @@
 #include "graphics_tab.h"
-#include <entities/matter/matter_settings.h>
+
+#include <cstdint>
 #include <imgui.h>
-#include <managers/cell_manager/cell_manager_settings.h>
 #include <simulation/context/sim_command.h>
-#include <simulation/context/sim_snapshot.h>
-#include <world/world_settings.h>
+#include <Utils/cell_look/cell_look.h>
+#include <Utils/Graphics/microscope/ui/microscope_ui.h>
 
 #include "../../../settings/settings.h"
-#include "../../../../Utils/Graphics/microscope/post_fx/post_fx_settings.h"
-#include <Utils/cell_look/cell_look.h>
-
-#include "imaging_ui.h"
-#include "lens_ui.h"
-#include "backdrop_ui.h"
 
 namespace
 {
-	constexpr auto kSection = CommandSection::CellManagerEvent;
 	constexpr auto kSimSection = CommandSection::SimulationEvent;
-	constexpr auto kWorldSection = CommandSection::WorldEvent;
 
 	sf::Color to_sf_color(const float(&c)[3])
 	{
 		return sf::Color(
-			static_cast<uint8_t>(c[0] * 255.f),
-			static_cast<uint8_t>(c[1] * 255.f),
-			static_cast<uint8_t>(c[2] * 255.f));
+			static_cast<std::uint8_t>(c[0] * 255.f),
+			static_cast<std::uint8_t>(c[1] * 255.f),
+			static_cast<std::uint8_t>(c[2] * 255.f));
 	}
 }
 
-void GraphicsTab::draw(const SimSnapshot& snap, UiContext& ctx)
+void GraphicsTab::draw([[maybe_unused]] const SimSnapshot& snap, UiContext& ctx)
 {
 	const float cw = tab_column_width(4);
 	const float ch = -1.f;
 
-	draw_cell_ui_look(snap, ctx, cw, ch);     
-	ImGui::SameLine();
-	draw_background_pannel(snap, ctx, cw, ch);     
-	ImGui::SameLine();
-	draw_3(snap, ctx, cw, ch);  
-	ImGui::SameLine();
-	draw_4(snap, ctx, cw, ch); 
-	ImGui::SameLine();
+	draw_cell_look_panel(cw, ch);        ImGui::SameLine();
+	draw_background_panel(ctx, cw, ch);  ImGui::SameLine();
+	draw_microscope_panel(cw, ch);       ImGui::SameLine();
+	draw_lens_panel(cw, ch);
 }
 
-// ── Damage & death ────────────────────────────────────────────────────────────
-void GraphicsTab::draw_cell_ui_look(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
+// ── Cell look ─────────────────────────────────────────────────────────────────
+void GraphicsTab::draw_cell_look_panel(const float w, const float h)
 {
 	TabPanel panel("Cell Look", w, h);
-
 	using S = CellLookSettings;
-	ImGui::SliderFloat("Absorption", &S::absorb, 0.f, 0.8f);
-	ImGui::SetItemTooltip("How much light a cell removes from what is behind it, tinted by the cell's colour.");
-	ImGui::SliderFloat("Body glow", &S::body_glow, 0.f, 3.f);
-	ImGui::SetItemTooltip("Faint scattered light from the inside of the cell, and its soft halo.");
-	ImGui::SliderFloat("Membrane glow", &S::rim_glow, 0.f, 2.f);
-	ImGui::SetItemTooltip("The bright ring at the cell edge, where scattering is strongest.");
-	ImGui::SliderFloat("Membrane whiten", &S::rim_whiten, 0.f, 1.f);
-	ImGui::Checkbox("Membrane uses outer colour", &S::rim_uses_outer);
-	ImGui::SetItemTooltip("Off: a lightened version of the inner colour. On: the cell's outer colour (needs to be bright to show).");
 
+	ImGui::SeparatorText("Body");
+	ImGui::SliderFloat("Absorption", &S::absorb, 0.f, 0.8f);
+	tip("How much light a cell removes from what is behind it, tinted by the cell's colour.");
+	ImGui::SliderFloat("Body glow", &S::body_glow, 0.f, 3.f);
+	tip("Faint scattered light from the inside of the cell, and its soft halo.");
+
+	ImGui::SeparatorText("Membrane");
+	ImGui::SliderFloat("Membrane glow", &S::rim_glow, 0.f, 2.f);
+	tip("The bright ring at the cell edge, where scattering is strongest.");
+	ImGui::SliderFloat("Membrane whiten", &S::rim_whiten, 0.f, 1.f);
+	tip("How far the membrane colour is pushed toward white.");
+	ImGui::Checkbox("Membrane uses outer colour", &S::rim_uses_outer);
+	tip("Off: a lightened version of the inner colour. On: the cell's outer colour (needs to be bright to show).");
+
+	ImGui::SeparatorText("Tendons");
 	ImGui::Checkbox("Glowing tendons", &S::soft_tendons);
+	tip("Draw tendons with a soft glow.");
 	ImGui::BeginDisabled(!S::soft_tendons);
 	ImGui::SliderFloat("Tendon glow", &S::tendon_glow, 0.f, 2.f);
 	ImGui::EndDisabled();
-
-	draw_backdrop_ui();
 }
 
-// ── Energy & population ───────────────────────────────────────────────────────
-void GraphicsTab::draw_background_pannel(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
+// ── Background ────────────────────────────────────────────────────────────────
+void GraphicsTab::draw_background_panel(UiContext& ctx, const float w, const float h)
 {
 	TabPanel panel("Background", w, h);
-	
-	using S = PostFxSettings;
-	ImGui::SeparatorText("Microscope");
-
-	ImGui::Checkbox("Focus (depth of field)", &S::focus_enabled);
-	ImGui::BeginDisabled(!S::focus_enabled);
-	ImGui::SliderFloat("Blur strength", &S::focus_strength, 0.f, 2.f);
-	ImGui::SliderFloat("Sharp radius", &S::focus_radius, 0.f, 0.9f);
-	ImGui::SliderFloat("Max blur (px)", &S::focus_max_blur_px, 0.f, 20.f);
-	ImGui::Checkbox("Tie to zoom", &S::focus_tie_zoom);
-	ImGui::EndDisabled();
-
-	ImGui::Checkbox("Vignette", &S::vignette_enabled);
-	ImGui::BeginDisabled(!S::vignette_enabled);
-	ImGui::SliderFloat("Vignette strength", &S::vignette_strength, 0.f, 1.f);
-	ImGui::SliderFloat("Vignette radius", &S::vignette_radius, 0.f, 1.f);
-	ImGui::SliderFloat("Vignette softness", &S::vignette_softness, 0.05f, 1.f);
-	ImGui::EndDisabled();
-}
-
-// ── Cognition ─────────────────────────────────────────────────────────────────
-void GraphicsTab::draw_3([[maybe_unused]] const SimSnapshot& snap, [[maybe_unused]] UiContext& ctx,
-	const float w, const float h)
-{
-	TabPanel panel("camera effects", w, h);
-
-	draw_lens_ui();
-}
-
-void GraphicsTab::draw_4(const SimSnapshot& snap, UiContext& ctx, const float w, const float h)
-{
-	TabPanel panel("background color", w, h);
 
 	const auto& presets = SimulationSettings::bg_presets;
-	static int selected_preset = SimulationSettings::bg_preset_index;
+
+	// Editor state, seeded once from the live settings.
+	static int   selected_preset = SimulationSettings::bg_preset_index;
 	static float top_col[3] = {
 		SimulationSettings::bg_colors[0].r / 255.f,
 		SimulationSettings::bg_colors[0].g / 255.f,
@@ -116,6 +78,7 @@ void GraphicsTab::draw_4(const SimSnapshot& snap, UiContext& ctx, const float w,
 		SimulationSettings::bg_colors[1].g / 255.f,
 		SimulationSettings::bg_colors[1].b / 255.f };
 
+	ImGui::SeparatorText("Colour");
 	const bool open = ImGui::BeginCombo("##bg_preset", presets[selected_preset].name.c_str());
 	tip("Colour scheme for the world background. Pick Custom to choose your own colours.");
 	if (open)
@@ -137,7 +100,7 @@ void GraphicsTab::draw_4(const SimSnapshot& snap, UiContext& ctx, const float w,
 
 	if (presets[selected_preset].name == "Custom")
 	{
-		ImGui::Spacing();
+		ScopedIndent indent;
 		bool changed = false;
 		changed |= ImGui::ColorEdit3("Top", top_col);
 		tip("Colour at the top of the background gradient.");
@@ -153,5 +116,22 @@ void GraphicsTab::draw_4(const SimSnapshot& snap, UiContext& ctx, const float w,
 		}
 	}
 
-	draw_imaging_ui();
+	draw_backdrop_ui();
+}
+
+// ── Microscope ────────────────────────────────────────────────────────────────
+void GraphicsTab::draw_microscope_panel(const float w, const float h)
+{
+	TabPanel panel("Microscope", w, h);
+
+	draw_post_fx_ui();
+	draw_imaging_ui();   // last: its height changes with the contrast method
+}
+
+// ── Lens ──────────────────────────────────────────────────────────────────────
+void GraphicsTab::draw_lens_panel(const float w, const float h)
+{
+	TabPanel panel("Lens", w, h);
+
+	draw_lens_ui();
 }

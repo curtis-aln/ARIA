@@ -1,0 +1,53 @@
+#pragma once
+
+#include <SFML/Graphics/Texture.hpp>
+#include <SFML/Graphics/Vertex.hpp>
+#include <SFML/Graphics/View.hpp>
+#include <SFML/System/Vector2.hpp>
+#include <array>
+#include <vector>
+
+#include "backdrop_layers.h"   // k_backdrop_total_layers
+#include "../microscope/image_mode.h"
+
+namespace sf { class RenderTarget; }
+
+/*
+Parallax depth backdrop. Render thread only.
+
+Each layer is an infinite, procedurally generated field of soft sprites. Nothing is stored per world
+position: the visible tiles are re-derived from a hash every frame, so the cost depends on the window
+size and the layer count, never on the world size.
+
+A layer with depth f appears at screen = (P - camera) * zoom * f + window / 2, so it pans at f times the
+world speed and zooms about the screen centre without sliding. Two neighbouring octaves of tile size are
+cross-faded as zoom changes, which keeps the on-screen density steady from 0.001x to 1000x.
+*/
+class DepthBackdrop
+{
+	sf::Texture             m_atlas_{};
+	std::vector<sf::Vertex> m_back_{};
+	std::vector<sf::Vertex> m_front_{};
+	sf::View                m_pixel_view_{};
+
+	// per-layer drift, accumulated in layer units so zooming never makes a layer jump
+	std::array<sf::Vector2<double>, k_backdrop_total_layers> m_offsets_{};
+	double m_time_ = 0.0;
+	bool   m_ready_ = false;
+
+public:
+	// Needs a live GL context (create the window first). False means the backdrop stays off.
+	bool init();
+
+	// Rebuilds both vertex lists for this frame. Cheap when disabled.
+	// focus_depth is the depth the lens is focused at (see LensFocus::update): 1 = the world plane, so the
+	// default leaves the backdrop looking exactly as designed.
+	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float dt, float focus_depth = 1.f,
+		const ImagingStyle& style = ImagingStyle{});
+
+	void draw_back(sf::RenderTarget& target) const;  // before the world
+	void draw_front(sf::RenderTarget& target) const; // after the world, before post fx
+
+private:
+	void draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts) const;
+};

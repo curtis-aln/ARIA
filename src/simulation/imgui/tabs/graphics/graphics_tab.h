@@ -5,7 +5,6 @@
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
 
-
 class GraphicsTab : public ITab
 {
 public:
@@ -13,8 +12,8 @@ public:
 	void        draw(const SimSnapshot& snap, UiContext& ctx)   override;
 
 private:
-	void draw_cell_ui_look(const SimSnapshot& snap, UiContext& ctx, float w, float h);
-	void draw_background_pannel(const SimSnapshot& snap, UiContext& ctx, float w, float h);
-	void draw_3(const SimSnapshot& snap, UiContext& ctx, float w, float h);
-	void draw_4(const SimSnapshot& snap, UiContext& ctx, float w, float h);
+	void draw_cell_look_panel(float w, float h);
+	void draw_background_panel(UiContext& ctx, float w, float h);
+	void draw_microscope_panel(float w, float h);
+	void draw_lens_panel(float w, float h);
 };

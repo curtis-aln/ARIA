@@ -1,17 +1,18 @@
-#pragma once
+#include "microscope_ui.h"
 
-#include "../../../../Utils/Graphics/microscope/imaging/imaging_params.h"
+#include <cfloat>
+#include <imgui.h>
+#include <initializer_list>
 
-inline void draw_imaging_ui()
+#include "ui_common.h"
+#include "../imaging/imaging_params.h"
+
+using microscope_ui::tip;
+
+void draw_imaging_ui()
 {
 	using S = ImagingSettings;
 	namespace d = imaging_defaults;
-
-	const auto tip = [](const char* text)
-		{
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip("%s", text);
-		};
 
 	const auto to_im = [](const Rgb c) { return ImVec4(c.r, c.g, c.b, 1.f); };
 

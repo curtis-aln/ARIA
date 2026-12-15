@@ -224,8 +224,6 @@ add_executable(ProjectARIA
  "src/Utils/cell_look/cell_profiles.h" 
  "src/Utils/cell_look/cell_look.h" 
  "src/Utils/cell_look/cell_look.cpp" 
- "src/Utils/Graphics/microscope/hud/microscope_hud.h" 
- "src/Utils/Graphics/microscope/hud/microscope_hud.cpp" 
  "src/Utils/Graphics/microscope/hud/microscope_scale.h" 
  "src/Utils/Graphics/microscope/lens/lens_focus.h" 
   
@@ -233,9 +231,9 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/core/rgb.h" 
  "src/simulation/imgui/tabs/graphics/graphics_tab.h" 
  "src/simulation/imgui/tabs/graphics/graphics_tab.cpp" 
- "src/simulation/imgui/tabs/graphics/imaging_ui.h" 
- "src/simulation/imgui/tabs/graphics/lens_ui.h" 
- "src/simulation/imgui/tabs/graphics/backdrop_ui.h" 
+  
+  
+  
  "src/Utils/Graphics/microscope/core/imaging_style.h" 
  "src/Utils/Graphics/microscope/imaging/darkfield.h" 
  "src/Utils/Graphics/microscope/imaging/fluorescence.h" 
@@ -259,7 +257,18 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/microscope/backdrop/backdrop_palette.cpp" 
  "src/Utils/Graphics/microscope/backdrop/backdrop_atlas.h" 
  "src/Utils/Graphics/microscope/backdrop/backdrop_atlas.cpp" 
- "src/Utils/Graphics/microscope/backdrop/backdrop_layers.h" "src/Utils/Graphics/microscope/hud/hud_settings.h")
+ "src/Utils/Graphics/microscope/backdrop/backdrop_layers.h" 
+ "src/Utils/Graphics/microscope/hud/hud_settings.h" 
+ "src/Utils/Graphics/microscope/ui/microscope_ui.h" 
+ "src/Utils/Graphics/microscope/ui/ui_common.h" 
+ "src/Utils/Graphics/microscope/ui/lens_ui.cpp" 
+ "src/Utils/Graphics/microscope/ui/imaging_ui.cpp" 
+ "src/Utils/Graphics/microscope/ui/post_fx_ui.cpp" 
+ "src/Utils/Graphics/microscope/ui/backdrop_ui.cpp" 
+ "src/Utils/Graphics/microscope/ui/hud_ui.cpp" 
+ "src/Utils/Graphics/microscope/ui/microscope_hud.h" 
+ "src/Utils/Graphics/microscope/ui/microscope_hud.cpp" 
+ "src/Utils/Graphics/microscope/ui/depth_backdrop.h")
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
