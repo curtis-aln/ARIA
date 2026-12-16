@@ -28,13 +28,14 @@ struct SoftBodySettings
 
 	// contact squish: touching cells press flat against each other
 	inline static bool  contact_squish_enabled = true;
-	inline static float contact_min_px = 24.f;        // cells smaller than this on screen never squish
-	inline static float contact_skin = 0.f;           // gap left between pressed faces, fraction of the radii sum
-	inline static float max_flatten = 0.35f;          // max flattening, fraction of the radius
+	inline static float contact_min_px = 22.f;        // cells smaller than this on screen never squish
+	inline static float contact_skin = 0.108f;        // gap left between pressed faces, fraction of the radii sum
+	inline static float max_flatten = 0.40f;          // max flattening, fraction of the radius
 	inline static float side_bulge = 0.35f;
-	inline static float corner_smoothing = 0.08f;     // blend width where two flat faces meet
+	inline static float corner_smoothing = 0.072f;    // blend width where two flat faces meet
 	inline static float pressure_tint = 0.6f;         // extra light / absorption on pressed edges
-	inline static int   max_squished_cells = 1500;
+	inline static int   max_squished_cells = 5000;
+
 
 	// budget governor
 	inline static bool  budget_governor_enabled = true;

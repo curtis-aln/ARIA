@@ -7,6 +7,7 @@
 #include <Utils/Graphics/microscope/ui/microscope_ui.h>
 
 #include "../../../settings/settings.h"
+#include <Utils/Graphics/soft_body/soft_body_ui.h>
 
 namespace
 {
@@ -23,11 +24,45 @@ namespace
 
 void GraphicsTab::draw([[maybe_unused]] const SimSnapshot& snap, UiContext& ctx)
 {
-	const float cw = tab_column_width(4);
+	if (!ImGui::BeginTabBar("##graphics_subtabs"))
+		return;
+
+	if (ImGui::BeginTabItem("Scene"))
+	{
+		draw_scene_subtab(ctx);
+		ImGui::EndTabItem();
+	}
+	if (ImGui::BeginTabItem("Optics"))
+	{
+		draw_optics_subtab();
+		ImGui::EndTabItem();
+	}
+	ImGui::EndTabBar();
+}
+
+// ── Soft bodies ───────────────────────────────────────────────────────────────
+void GraphicsTab::draw_soft_body_panel(const float w, const float h)
+{
+	TabPanel panel("Soft Bodies", w, h);
+
+	draw_soft_body_ui();
+}
+
+void GraphicsTab::draw_scene_subtab(UiContext& ctx)
+{
+	const float cw = tab_column_width(3);
 	const float ch = -1.f;
 
 	draw_cell_look_panel(cw, ch);        ImGui::SameLine();
-	draw_background_panel(ctx, cw, ch);  ImGui::SameLine();
+	draw_soft_body_panel(cw, ch);        ImGui::SameLine();
+	draw_background_panel(ctx, cw, ch);
+}
+
+void GraphicsTab::draw_optics_subtab()
+{
+	const float cw = tab_column_width(2);
+	const float ch = -1.f;
+
 	draw_microscope_panel(cw, ch);       ImGui::SameLine();
 	draw_lens_panel(cw, ch);
 }
