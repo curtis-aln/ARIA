@@ -8,8 +8,9 @@ struct SoftBodySettings
 	inline static bool  enabled = true;
 
 	// level of detail, by on-screen radius in pixels
-	inline static float fade_start_px = 5.f;          // below this nothing deforms
-	inline static float fade_full_px = 18.f;          // from here on the full effect applies
+	inline static float fade_start_px = 2.5f;         // below this nothing deforms (was 5)
+	inline static float fade_full_px = 9.f;           // from here on the full effect applies (was 18)
+
 
 	// stretch along the velocity (stateless)
 	inline static float max_stretch = 0.35f;
@@ -28,7 +29,7 @@ struct SoftBodySettings
 
 	// contact squish: touching cells press flat against each other
 	inline static bool  contact_squish_enabled = true;
-	inline static float contact_min_px = 22.f;        // cells smaller than this on screen never squish
+	inline static float contact_min_px = 11.f;        // cells smaller than this on screen never squish (was 22)
 	inline static float contact_skin = 0.108f;        // gap left between pressed faces, fraction of the radii sum
 	inline static float max_flatten = 0.40f;          // max flattening, fraction of the radius
 	inline static float side_bulge = 0.35f;

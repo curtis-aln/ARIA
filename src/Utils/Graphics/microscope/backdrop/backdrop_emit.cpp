@@ -4,7 +4,9 @@
 #include <cmath>
 
 #include "backdrop_atlas.h"
+#include "backdrop_flow.h"
 #include "backdrop_hash.h"
+#include "backdrop_noise.h"
 #include "../lens/lens_focus.h"
 
 namespace
@@ -14,6 +16,17 @@ namespace
 	constexpr float k_min_size_px = 1.5f;        // smaller sprites are culled
 	constexpr float k_full_alpha_size_px = 5.f;  // below this they fade out so they don't shimmer
 	constexpr float k_min_weight = 0.02f;        // a cross-fade quad lighter than this is not worth drawing
+
+	// Brownian jitter: amplitude in pixels at jitter = 1 for a tiny sprite, falling off for bigger ones.
+	constexpr float k_jitter_px = 3.f;
+	constexpr float k_jitter_size_ref_px = 10.f;
+	constexpr float k_swirl_tiles = 0.35f;       // peak displacement of the swirl, in tiles, at flow_swirl = 1
+
+	// Light blockers: chance that a sprite of each shape (Speck, Disc, Ring, Ghost, Wisp) darkens instead of glowing
+	constexpr std::array<float, k_backdrop_shape_count> k_dark_chance{ 0.35f, 0.25f, 0.f, 0.30f, 0.15f };
+	constexpr float k_dark_gain = 0.8f;
+	constexpr float k_dark_max_alpha = 0.55f;
+	constexpr int   k_first_dark_layer = 1;      // the haze layer stays a glow
 
 	int pick_shape(const std::array<float, k_backdrop_shape_count>& weights, float r)
 	{
@@ -29,6 +42,15 @@ namespace
 			r -= weights[i];
 		}
 		return k_backdrop_shape_count - 1;
+	}
+
+	// Four small incommensurate sines per axis: reads as random shaking at a few hertz, with no state.
+	sf::Vector2f brownian_offset(const double t, const float phase_x, const float phase_y, const float rate_a, const float rate_b, const float amplitude)
+	{
+		const double a = t * rate_a, b = t * rate_b;
+		const float x = static_cast<float>(std::sin(a + phase_x) + 0.6 * std::sin(b + phase_y) + 0.4 * std::sin((a + b) * 0.73 + phase_x + phase_y));
+		const float y = static_cast<float>(std::cos(b * 1.1 + phase_y) + 0.6 * std::sin(a * 0.9 + phase_x + 1.3) + 0.4 * std::sin((a - b) * 1.17 + phase_y));
+		return { x * amplitude * 0.5f, y * amplitude * 0.5f };
 	}
 }
 
@@ -73,7 +95,13 @@ namespace backdrop
 
 		const BackdropLayer& layer = ctx.layer;
 		BackdropRng rng(backdrop_hash::tile_seed(tx, ty, ctx.index, tile.octave, slot));
-		if (rng.next() >= tile.p_present)
+
+		// patches and voids scale the chance; the draw itself is always taken so the stream is unchanged
+		const float present_roll = rng.next();
+		float p_present = tile.p_present;
+		if (f.patchiness > 0.f)
+			p_present = std::clamp(p_present * patch_factor(tx, ty, ctx.index, tile.octave, f.patch_scale, f.patchiness), 0.f, 1.f);
+		if (present_roll >= p_present)
 			return true;
 
 		const float jitter_x = rng.range(0.1f, 0.9f);
@@ -93,10 +121,28 @@ namespace backdrop
 		const float angle0 = rng.range(0.f, k_two_pi);
 		const float spin = rng.range(-0.05f, 0.05f);
 
+		// new draws go after the old ones, so every sprite keeps its old look when the new effects are off
+		const float dark_roll = rng.next();
+		const float shake_phase_x = rng.range(0.f, k_two_pi);
+		const float shake_phase_y = rng.range(0.f, k_two_pi);
+		const float shake_rate_a = rng.range(12.f, 56.f);   // rad/s, about 2 to 9 Hz
+		const float shake_rate_b = rng.range(12.f, 56.f);
+
 		const double wander_x = layer.wobble * std::sin(f.time * wander_rate_x + wander_phase_x);
 		const double wander_y = layer.wobble * std::sin(f.time * wander_rate_y + wander_phase_y);
-		const double lx = (static_cast<double>(tx) + jitter_x + wander_x) * tile.size_layer;
-		const double ly = (static_cast<double>(ty) + jitter_y + wander_y) * tile.size_layer;
+
+		// currents: a smooth field over tile space, so neighbours are carried the same way
+		double swirl_x = 0.0, swirl_y = 0.0;
+		if (f.swirl > 0.f)
+		{
+			const double u = static_cast<double>(tx) + jitter_x, v = static_cast<double>(ty) + jitter_y;
+			const double amp = static_cast<double>(f.swirl) * k_swirl_tiles;
+			swirl_x = amp * std::sin(0.45 * v + 0.11 * f.time + ctx.index * 1.3);
+			swirl_y = amp * std::sin(0.45 * u + 0.13 * f.time + ctx.index * 2.1 + 1.0);
+		}
+
+		const double lx = (static_cast<double>(tx) + jitter_x + wander_x + swirl_x) * tile.size_layer;
+		const double ly = (static_cast<double>(ty) + jitter_y + wander_y + swirl_y) * tile.size_layer;
 
 		Instance in;
 		in.screen = { static_cast<float>((lx - ctx.center.x) * ctx.scale) + f.half_window.x,
@@ -114,6 +160,15 @@ namespace backdrop
 			in.screen.y < -reach || in.screen.y > 2.f * f.half_window.y + reach)
 			return true;
 
+		// small things shake the most
+		if (f.jitter > 0.f)
+			in.screen += brownian_offset(f.time, shake_phase_x, shake_phase_y, shake_rate_a, shake_rate_b,
+				f.jitter * k_jitter_px / (1.f + in.size_px / k_jitter_size_ref_px));
+
+		// threads ride the current instead of spinning, with a slight swim wobble
+		if (f.align_to_flow && shape == static_cast<int>(BackdropShape::Wisp))
+			in.angle = static_cast<float>(ctx.flow_angle) + 0.3f * static_cast<float>(std::sin(f.time * 2.0 + wander_phase_x));
+
 		const float size_fade = std::min(in.size_px / k_full_alpha_size_px, 1.f);
 		const float breathe = 0.7f + 0.3f * static_cast<float>(std::sin(f.time * breathe_rate + breathe_phase));
 		// A bigger sprite is spread over more area, so divide by the area gain: out of focus highlights
@@ -125,19 +180,28 @@ namespace backdrop
 		const float soft_weight = f.dof ? lens_focus::soft_weight(soft_roll, ctx.soft_chance)
 			: (soft_roll < layer.soft_chance ? 1.f : 0.f);
 
-		sf::Color color = ctx.tint[tint_roll < 0.62f ? 0 : (tint_roll < 0.88f ? 1 : 2)];
+		// Light blockers go to the dark batch: colourless, they remove light instead of adding it.
+		const bool dark = out.dark && ctx.index >= k_first_dark_layer && f.dark_objects > 0.f
+			&& dark_roll < k_dark_chance[static_cast<size_t>(shape)] * f.dark_objects;
+		if (dark && out.dark->size() + 2 * k_verts_per_quad > out.max_dark_verts)
+			return true;
+
+		const float strength = dark ? std::min(alpha * k_dark_gain, k_dark_max_alpha) : alpha;
+		std::vector<sf::Vertex>& target = dark ? *out.dark : out.verts;
+
+		sf::Color color = dark ? sf::Color::White : ctx.tint[tint_roll < 0.62f ? 0 : (tint_roll < 0.88f ? 1 : 2)];
 		const auto emit_variant = [&](const int softness, const float weight)
 			{
 				if (weight < k_min_weight)
 					return;
 
-				const auto alpha_byte = static_cast<std::uint8_t>(std::clamp(alpha * weight, 0.f, 1.f) * 255.f + 0.5f);
+				const auto alpha_byte = static_cast<std::uint8_t>(std::clamp(strength * weight, 0.f, 1.f) * 255.f + 0.5f);
 				if (alpha_byte == 0)
 					return;
 
 				color.a = alpha_byte;
 				in.softness = softness;
-				push_quad(out.verts, in, color);
+				push_quad(target, in, color);
 			};
 		emit_variant(0, 1.f - soft_weight);
 		emit_variant(1, soft_weight);
@@ -156,8 +220,9 @@ namespace backdrop
 
 		const double half_w = f.half_window.x / ctx.scale;
 		const double half_h = f.half_window.y / ctx.scale;
-		// Sprites overhang their tile, and defocused ones overhang more.
-		const int    pad = static_cast<int>(std::ceil(layer.size_max * 0.5f * ctx.growth + layer.wobble));
+		// Sprites overhang their tile, defocused ones overhang more, and currents carry them further.
+		const int    pad = static_cast<int>(std::ceil(layer.size_max * 0.5f * ctx.growth + layer.wobble
+			+ f.swirl * k_swirl_tiles));
 
 		const auto first = [&](const double c, const double half) { return static_cast<std::int64_t>(std::floor((c - half) / size_layer)) - pad; };
 		const auto last = [&](const double c, const double half) { return static_cast<std::int64_t>(std::floor((c + half) / size_layer)) + pad; };
@@ -202,7 +267,8 @@ namespace backdrop
 		const LayerCtx ctx{ .layer = layer, .index = index, .scale = scale,
 							.center = { f.center.x - offset.x, f.center.y - offset.y },
 							.tint = make_tints(f.palette, layer.fog),
-							.soft_chance = soft_chance, .growth = growth };
+							.soft_chance = soft_chance, .growth = growth,
+							.flow_angle = drift_angle(index, f.time, f.flow_shear) };
 
 		emit_octave(out, f, ctx, k0, 1.f - s);
 		emit_octave(out, f, ctx, k0 + 1, s);

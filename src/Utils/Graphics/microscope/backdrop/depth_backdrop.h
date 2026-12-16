@@ -1,5 +1,6 @@
 #pragma once
 
+#include <SFML/Graphics/BlendMode.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/Graphics/Vertex.hpp>
 #include <SFML/Graphics/View.hpp>
@@ -22,12 +23,18 @@ size and the layer count, never on the world size.
 A layer with depth f appears at screen = (P - camera) * zoom * f + window / 2, so it pans at f times the
 world speed and zooms about the screen centre without sliding. Two neighbouring octaves of tile size are
 cross-faded as zoom changes, which keeps the on-screen density steady from 0.001x to 1000x.
+
+Besides the glowing sprites there are dark ones that block light (drawn before the world), and effects of
+the instrument fixed to the screen: lens dust (drawn with the front sprites) and a vignette (multiplied
+over everything, before post fx).
 */
 class DepthBackdrop
 {
 	sf::Texture             m_atlas_{};
-	std::vector<sf::Vertex> m_back_{};
-	std::vector<sf::Vertex> m_front_{};
+	std::vector<sf::Vertex> m_back_{};       // glowing sprites behind the world
+	std::vector<sf::Vertex> m_dark_{};       // light blockers behind the world
+	std::vector<sf::Vertex> m_front_{};      // glowing sprites and lens dust in front of the world
+	std::vector<sf::Vertex> m_vignette_{};   // multiplied over everything
 	sf::View                m_pixel_view_{};
 
 	// per-layer drift, accumulated in layer units so zooming never makes a layer jump
@@ -39,7 +46,7 @@ public:
 	// Needs a live GL context (create the window first). False means the backdrop stays off.
 	bool init();
 
-	// Rebuilds both vertex lists for this frame. Cheap when disabled.
+	// Rebuilds the vertex lists for this frame. Cheap when disabled.
 	// focus_depth is the depth the lens is focused at (see LensFocus::update): 1 = the world plane, so the
 	// default leaves the backdrop looking exactly as designed.
 	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float dt, float focus_depth = 1.f,
@@ -49,7 +56,9 @@ public:
 	void draw_front(sf::RenderTarget& target) const; // after the world, before post fx
 
 private:
-	void draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts) const;
+	// texture == nullptr draws untextured vertices
+	void draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts, const sf::BlendMode& blend,
+		const sf::Texture* texture) const;
 };
 
 // Call from inside any tab's draw()

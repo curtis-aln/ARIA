@@ -31,6 +31,13 @@ namespace backdrop
 		float               focus_depth;   // depth the lens is focused at; 1 = the world plane
 		float               dof_width;
 		float               bokeh_growth;
+		float               patchiness;    // 0 = even scatter
+		float               patch_scale;   // tiles
+		float               jitter;        // Brownian jitter, 0 = off
+		float               swirl;         // coherent currents, 0 = off
+		float               flow_shear;    // per layer flow direction spread, 0 = one shared current
+		float               dark_objects;  // share of sprites drawn as light blockers, 0 = off
+		bool                align_to_flow; // thread-like sprites point along the current
 	};
 
 	struct LayerCtx
@@ -42,6 +49,7 @@ namespace backdrop
 		std::array<sf::Color, 3> tint;
 		float                    soft_chance; // chance a sprite is soft, after the focus has been applied
 		float                    growth;      // size multiplier from defocus, 1 = unchanged
+		double                   flow_angle;  // screen direction this layer's current runs in, radians
 	};
 
 	struct TileCtx
@@ -57,6 +65,8 @@ namespace backdrop
 	{
 		std::vector<sf::Vertex>& verts;
 		std::size_t              max_verts;
+		std::vector<sf::Vertex>* dark = nullptr;   // light blockers; nullptr = every sprite is additive
+		std::size_t              max_dark_verts = 0;
 	};
 
 	struct Instance
