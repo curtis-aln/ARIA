@@ -70,13 +70,13 @@ namespace
 
 	void submit_batch(CircleBatchRenderer& renderer, const size_t count,
 		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
-		const std::vector<SoftDeform>* deform, const SoftRings* rings, const bool interior)
+		const std::vector<CellDeformation>* deformations, const ContactFans* fans, const bool apply_interior_shift)
 	{
 		renderer.set_size(count);
 		renderer.set_positions(positions);
 		renderer.set_radii(radii);
-		renderer.set_deform(deform, interior);
-		renderer.set_rings(rings);
+		renderer.set_deformations(deformations, apply_interior_shift);
+		renderer.set_contact_fans(fans);
 		renderer.update();
 		renderer.render();
 	}
@@ -97,12 +97,12 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	assert(rd.velocities.size() == count && rd.radii.size() == count);
 	assert(rd.inner_colors.size() == count && rd.outer_colors.size() == count);
 
-	const bool deform_on = SoftBodySettings::enabled && soft_solver_.build(rd.ids, rd.ages, rd.positions, rd.velocities,
-		rd.radii, static_cast<uint64_t>(snapshot.world_stats.iterations_), zoom, soft_deform_, soft_rings_);
-	const std::vector<SoftDeform>* deform = deform_on ? &soft_deform_ : nullptr;
-	const SoftRings* rings = (deform_on && soft_rings_.any) ? &soft_rings_ : nullptr;
-
-	const float slide_gain = SoftBodySettings::enabled ? SoftBodySettings::rim_slide_gain : 1.f;
+	const SoftBodySolver::Input input{ rd.ids, rd.ages, rd.positions, rd.velocities, rd.radii,
+	static_cast<uint64_t>(snapshot.world_stats.iterations_), zoom };
+	const bool soft_bodies_on = SoftBodySettings::enabled && soft_body_solver_.build(input, cell_deformations_, contact_fans_);
+	const std::vector<CellDeformation>* deformations = soft_bodies_on ? &cell_deformations_ : nullptr;
+	const ContactFans* fans = (soft_bodies_on && contact_fans_.any) ? &contact_fans_ : nullptr;
+	const float rim_slide_scale = SoftBodySettings::enabled ? SoftBodySettings::rim_slide_scale : 1.f;
 
 	// Absorption and the interior glow are skipped entirely when zoomed far out (cells are sub-pixel there).
 	if (zoom >= body_min_zoom)
@@ -110,11 +110,11 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		if (L::absorb > 0.f)
 		{
 			absorb_colors(rd.inner_colors, L::absorb, absorb_renderer_.color_buffer());
-			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deform, rings, true);
+			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deformations, fans, true);
 		}
 
 		glow_colors(rd.inner_colors, L::body_glow, body_renderer_.color_buffer());
-		submit_batch(body_renderer_, count, rd.positions, rd.radii, deform, rings, true);
+		submit_batch(body_renderer_, count, rd.positions, rd.radii, deformations, fans, true);
 	}
 
 	// The membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
@@ -130,7 +130,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		const float margin = outer_radius - base_radius; // available slack in the outline ring
 
 		const sf::Vector2f vel = rd.velocities[i];
-		rim_positions_[i] = rd.positions[i] - slide_gain * sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
+		rim_positions_[i] = rd.positions[i] - rim_slide_scale * sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
 		rim_radii_[i] = outer_radius;
 	}
 
@@ -139,7 +139,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	else
 		rim_colors_from_inner(rd.inner_colors, L::rim_glow, L::rim_whiten, rim_renderer_.color_buffer());
 
-	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deform, rings, false);
+	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deformations, fans, false);
 }
 
 

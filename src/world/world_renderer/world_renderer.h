@@ -51,9 +51,9 @@ class WorldRenderer : public WorldSettings
 	std::vector<float>         rim_radii_{};
 	std::vector<sf::Vector2f>  rim_positions_{};
 
-	std::vector<SoftDeform> soft_deform_{};
-	SoftBodySolver soft_solver_{};
-	SoftRings soft_rings_{};
+	std::vector<CellDeformation> cell_deformations_{};
+	ContactFans contact_fans_{};
+	SoftBodySolver soft_body_solver_{};
 
 	// rendering the springs
 	ConnectionRenderer connection_renderer_{};

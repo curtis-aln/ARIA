@@ -296,7 +296,7 @@ add_executable(ProjectARIA
  "src/Utils/o_vec/o_vec_stats_builder.cpp" 
  "src/Utils/o_vec/ui/o_vec_ui_snapshot.h" 
  "src/Utils/Graphics/soft_body/soft_body_settings.h" 
- "src/Utils/Graphics/soft_body/soft_body_solver.h")
+ "src/Utils/Graphics/soft_body/soft_body_solver.h" "src/Utils/Graphics/soft_body/soft_body_types.h" "src/Utils/Graphics/soft_body/soft_body_math.h" "src/Utils/Graphics/soft_body/soft_body_stretch.h" "src/Utils/Graphics/soft_body/soft_body_stretch.cpp" "src/Utils/Graphics/soft_body/soft_body_jelly.h" "src/Utils/Graphics/soft_body/soft_body_jelly.cpp" "src/Utils/Graphics/soft_body/soft_body_contacts.h" "src/Utils/Graphics/soft_body/soft_body_contacts.cpp" "src/Utils/Graphics/soft_body/soft_body_governor.h" "src/Utils/Graphics/soft_body/soft_body_solver.cpp" "src/Utils/Graphics/soft_body/soft_body_ui.h" "src/Utils/Graphics/soft_body/soft_body_ui.cpp")
 
 
 target_compile_definitions(ProjectARIA PRIVATE
