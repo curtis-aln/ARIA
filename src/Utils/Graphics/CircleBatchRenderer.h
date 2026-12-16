@@ -52,6 +52,7 @@ class CircleBatchRenderer
 	std::vector<float> radii_{};
 
 	const std::vector<SoftDeform>* deform_ = nullptr;
+	bool use_offset_ = false;
 
 	CellProfile profile_ = CellProfile::Body;
 	const SoftRings* rings_ = nullptr;
@@ -76,7 +77,12 @@ public:
 		texture.generateMipmap();
 	}
 
-	void set_deform(const std::vector<SoftDeform>* deform) { deform_ = deform; }
+	void set_deform(const std::vector<SoftDeform>* deform, const bool use_offset = false)
+	{
+		deform_ = deform;
+		use_offset_ = use_offset;
+	}
+
 	void set_rings(const SoftRings* rings) { rings_ = rings; }
 
 	// One of the cell look passes: its own procedural texture, quad size and blend mode. Needs a live GL context.
@@ -152,11 +158,12 @@ public:
 		size_t vi = 0;
 		for (size_t i = 0; i < n; ++i)
 		{
-			const float pos_x = positions_x_[i];
-			const float pos_y = positions_y_[i];
+			const SoftDeform d = soft ? (*deform_)[i] : SoftDeform{};
+			const float pos_x = positions_x_[i] + (use_offset_ ? d.ox : 0.f);
+			const float pos_y = positions_y_[i] + (use_offset_ ? d.oy : 0.f);
+
 			const float r = radii_[i] * quad_scale_;
 			const sf::Color col = colors_[i];
-			const SoftDeform d = soft ? (*deform_)[i] : SoftDeform{};
 
 			const auto off = [&](const float ox, const float oy)
 				{

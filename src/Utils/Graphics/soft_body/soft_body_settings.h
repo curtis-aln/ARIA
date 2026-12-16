@@ -36,12 +36,21 @@ struct SoftBodySettings
 	inline static float  pressure = 0.6f;       // extra brightness / absorb on pressed edges
 	inline static int    max_tier2_cells = 1500;
 	inline static size_t debug_tier2 = 0;
+
+	inline static float lag_shift = 0.5f;   // how far the interior slides against the membrane, as a fraction of q * radius
+	inline static float mass_exp = 1.f;     // 0 = all cells respond alike, 1 = mass proportional to radius squared
+
+	inline static bool  governor = true;
+	inline static float budget_ms = 3.0f;   // budget for the whole render_protozoa call (CPU side)
+	inline static float quality = 1.f;      // 1 = full; scales the squished-cell cap, drops N to 12, and below 0.05 turns squish off
+	inline static float debug_ms = 0.f;     // smoothed render_protozoa time
 };
 
 // Symmetric 2x2 matrix applied to sprite offsets from the cell centre. Default = identity.
 struct SoftDeform
 {
 	float xx = 1.f, xy = 0.f, yy = 1.f;
+	float ox = 0.f, oy = 0.f;   // interior shift in world units (absorb and body passes only)
 };
 
 namespace soft_body_detail
@@ -90,6 +99,22 @@ inline bool build_stretch(const std::vector<sf::Vector2f>& vel, const std::vecto
 	S::debug_max_ratio = max_ratio;
 	S::debug_deformed = deformed;
 	return deformed > 0;
+}
+
+// ms = time of the last render_protozoa call. active = squish actually produced fans this frame.
+inline void soft_body_govern(const float ms, const bool active)
+{
+	using S = SoftBodySettings;
+	S::debug_ms += (ms - S::debug_ms) * 0.1f;
+	if (!S::governor)
+	{
+		S::quality = 1.f;
+		return;
+	}
+	if (active && S::debug_ms > S::budget_ms)
+		S::quality *= 0.97f;                                   // shrink slowly, no popping
+	else if (!active || S::debug_ms < 0.7f * S::budget_ms)
+		S::quality = std::min(S::quality * 1.02f + 0.002f, 1.f);   // recover with hysteresis
 }
 
 // Contact fans. n[i] = 0: plain quad, otherwise a fan with n ring points whose radial scales are f[off[i] .. off[i]+n).
@@ -148,4 +173,11 @@ inline void draw_soft_body_ui()
 	ImGui::SliderFloat("Pressure tint", &S::pressure, 0.f, 2.f);
 	ImGui::SliderInt("Max squished cells", &S::max_tier2_cells, 0, 5000);
 	ImGui::Text("Squished cells: %zu", S::debug_tier2);
+
+	ImGui::SliderFloat("Interior lag shift", &S::lag_shift, 0.f, 1.f);
+	ImGui::SliderFloat("Mass effect", &S::mass_exp, 0.f, 2.f);
+
+	ImGui::Checkbox("Budget governor", &S::governor);
+	ImGui::SliderFloat("Budget (ms)", &S::budget_ms, 0.5f, 10.f);
+	ImGui::Text("render_protozoa: %.2f ms, quality %.2f", S::debug_ms, S::quality);
 }

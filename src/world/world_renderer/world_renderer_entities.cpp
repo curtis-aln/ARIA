@@ -1,5 +1,6 @@
 #include "world_renderer.h"
 
+#include <chrono>
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -69,12 +70,12 @@ namespace
 
 	void submit_batch(CircleBatchRenderer& renderer, const size_t count,
 		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
-		const std::vector<SoftDeform>* deform, const SoftRings* rings)
+		const std::vector<SoftDeform>* deform, const SoftRings* rings, const bool interior)
 	{
 		renderer.set_size(count);
 		renderer.set_positions(positions);
 		renderer.set_radii(radii);
-		renderer.set_deform(deform);
+		renderer.set_deform(deform, interior);
 		renderer.set_rings(rings);
 		renderer.update();
 		renderer.render();
@@ -109,11 +110,11 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		if (L::absorb > 0.f)
 		{
 			absorb_colors(rd.inner_colors, L::absorb, absorb_renderer_.color_buffer());
-			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deform, rings);
+			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deform, rings, true);
 		}
 
 		glow_colors(rd.inner_colors, L::body_glow, body_renderer_.color_buffer());
-		submit_batch(body_renderer_, count, rd.positions, rd.radii, deform, rings);
+		submit_batch(body_renderer_, count, rd.positions, rd.radii, deform, rings, true);
 	}
 
 	// The membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
@@ -129,7 +130,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		const float margin = outer_radius - base_radius; // available slack in the outline ring
 
 		const sf::Vector2f vel = rd.velocities[i];
-		rim_positions_[i] = rd.positions[i] - sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
+		rim_positions_[i] = rd.positions[i] - slide_gain * sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
 		rim_radii_[i] = outer_radius;
 	}
 
@@ -138,7 +139,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	else
 		rim_colors_from_inner(rd.inner_colors, L::rim_glow, L::rim_whiten, rim_renderer_.color_buffer());
 
-	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deform, rings);
+	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deform, rings, false);
 }
 
 

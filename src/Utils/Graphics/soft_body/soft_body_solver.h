@@ -13,8 +13,8 @@ class SoftBodySolver
 {
 	struct CellVisual
 	{
-		float xx = 0.f, xy = 0.f, yy = 0.f;      // jelly tensor
-		float vxx = 0.f, vxy = 0.f, vyy = 0.f;   // its velocity
+		float qx = 0.f, qy = 0.f;     // interior lag, in radii
+		float vx = 0.f, vy = 0.f;     // its velocity
 		sf::Vector2f prev_vel{};
 		uint32_t last_seen = 0;
 		uint32_t last_age = 0;
@@ -72,6 +72,11 @@ private:
 		if (!S::contact_squish || S::max_squash <= 0.f)
 			return;
 
+		const float q = S::governor ? S::quality : 1.f;
+		if (q < 0.05f)
+			return;
+		const size_t cap = static_cast<size_t>(std::max(static_cast<float>(S::max_tier2_cells) * q, 0.f));
+
 		const size_t n = std::min(pos.size(), radii.size());
 		cand_.clear();
 		float rmax = 0.f;
@@ -86,10 +91,9 @@ private:
 			lo = { std::min(lo.x, pos[i].x), std::min(lo.y, pos[i].y) };
 			hi = { std::max(hi.x, pos[i].x), std::max(hi.y, pos[i].y) };
 		}
-		if (cand_.size() < 2)
-			return;
-		if (cand_.size() > static_cast<size_t>(std::max(S::max_tier2_cells, 0)))
-			cand_.resize(static_cast<size_t>(std::max(S::max_tier2_cells, 0)));
+
+		if (cand_.size() > cap)
+			cand_.resize(cap);
 		if (cand_.size() < 2)
 			return;
 
@@ -164,7 +168,7 @@ private:
 			if (cc == 0)
 				continue;
 
-			const int N = px < 30.f ? 12 : (px < 60.f ? 16 : 24);
+			const int N = (px < 30.f || q < 0.5f) ? 12 : (px < 60.f ? 16 : 24);
 			const auto& dirs = soft_ring_dirs(N);
 			rings.n[i] = static_cast<uint8_t>(N);
 			rings.off[i] = static_cast<uint32_t>(rings.f.size());
@@ -213,8 +217,13 @@ public:
 		last_iter_ = iteration;
 
 		const size_t n = out.size();
-		if (S::jelly_gain <= 0.f || ids.size() < n || ages.size() < n)
+		if (S::jelly_gain <= 0.f || ids.size() < n || ages.size() < n || n == 0)
 			return any;
+
+		float rsum = 0.f;
+		for (size_t i = 0; i < n; ++i)
+			rsum += radii[i];
+		const float rmean = std::max(rsum / static_cast<float>(n), 1e-4f);
 
 		const float inv_vref = 1.f / std::max(S::v_ref, 1e-3f);
 		for (size_t i = 0; i < n; ++i)
@@ -238,44 +247,50 @@ public:
 			}
 			else if (new_sim)
 			{
+				// the interior keeps its old momentum: a change in the cell's velocity kicks it the other way
 				const sf::Vector2f dv = vel[i] - v.prev_vel;
-				const float mag = std::hypot(dv.x, dv.y);
-				if (mag > 1e-6f)
-				{
-					const float k = S::jelly_gain * inv_vref / (mag * r);   // squash along the velocity change
-					v.vxx -= k * dv.x * dv.x;
-					v.vxy -= k * dv.x * dv.y;
-					v.vyy -= k * dv.y * dv.y;
-				}
+				v.vx -= S::jelly_gain * dv.x * inv_vref / r;
+				v.vy -= S::jelly_gain * dv.y * inv_vref / r;
 				v.prev_vel = vel[i];
 			}
 
-			const float ks = S::jelly_stiffness, c = S::jelly_damping;
-			v.vxx += (-ks * v.xx - c * v.vxx) * dt;
-			v.vxy += (-ks * v.xy - c * v.vxy) * dt;
-			v.vyy += (-ks * v.yy - c * v.vyy) * dt;
-			v.xx += v.vxx * dt;
-			v.xy += v.vxy * dt;
-			v.yy += v.vyy * dt;
+			const float mass = std::clamp(std::pow(r / rmean, 2.f * S::mass_exp), 0.25f, 4.f);
+			const float ks = S::jelly_stiffness / mass;
+			const float c = S::jelly_damping / std::sqrt(mass);
 
-			const float norm = std::sqrt(v.xx * v.xx + 2.f * v.xy * v.xy + v.yy * v.yy);
-			if (norm > S::jelly_max)
+			v.vx += (-ks * v.qx - c * v.vx) * dt;
+			v.vy += (-ks * v.qy - c * v.vy) * dt;
+			v.qx += v.vx * dt;
+			v.qy += v.vy * dt;
+
+			const float mag = std::hypot(v.qx, v.qy);
+			if (mag > S::jelly_max)
 			{
-				const float s = S::jelly_max / norm;
-				v.xx *= s; v.xy *= s; v.yy *= s;
+				const float s = S::jelly_max / mag;
+				v.qx *= s;
+				v.qy *= s;
 			}
 			v.last_seen = frame_;
 			v.last_age = age;
 
-			if (norm > 1e-4f)
-			{
-				SoftDeform& d = out[i];
-				d.xx += v.xx * fade;
-				d.xy += v.xy * fade;
-				d.yy += v.yy * fade;
-				clamp_eigen(d, 0.55f, 1.6f);
-				any = true;
-			}
+			if (mag < 1e-4f)
+				continue;
+
+			// stretch along the lag direction, volume kept
+			const float qm = std::min(mag, S::jelly_max);
+			const float dx = v.qx / mag, dy = v.qy / mag;
+			const float along = 1.f + qm * fade;
+			const float across = std::pow(along, -S::volume_keep);
+			const float k = along - across;
+
+			SoftDeform& d = out[i];
+			d.xx += across - 1.f + k * dx * dx;
+			d.xy += k * dx * dy;
+			d.yy += across - 1.f + k * dy * dy;
+			d.ox = v.qx * r * S::lag_shift * fade;
+			d.oy = v.qy * r * S::lag_shift * fade;
+			clamp_eigen(d, 0.55f, 1.6f);
+			any = true;
 		}
 		return any;
 	}
