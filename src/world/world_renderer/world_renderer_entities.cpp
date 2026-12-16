@@ -68,12 +68,14 @@ namespace
 	}
 
 	void submit_batch(CircleBatchRenderer& renderer, const size_t count,
-		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii)
+		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
+		const std::vector<SoftDeform>* deform, const SoftRings* rings)
 	{
 		renderer.set_size(count);
 		renderer.set_positions(positions);
 		renderer.set_radii(radii);
-
+		renderer.set_deform(deform);
+		renderer.set_rings(rings);
 		renderer.update();
 		renderer.render();
 	}
@@ -94,17 +96,24 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	assert(rd.velocities.size() == count && rd.radii.size() == count);
 	assert(rd.inner_colors.size() == count && rd.outer_colors.size() == count);
 
+	const bool deform_on = SoftBodySettings::enabled && soft_solver_.build(rd.ids, rd.ages, rd.positions, rd.velocities,
+		rd.radii, static_cast<uint64_t>(snapshot.world_stats.iterations_), zoom, soft_deform_, soft_rings_);
+	const std::vector<SoftDeform>* deform = deform_on ? &soft_deform_ : nullptr;
+	const SoftRings* rings = (deform_on && soft_rings_.any) ? &soft_rings_ : nullptr;
+
+	const float slide_gain = SoftBodySettings::enabled ? SoftBodySettings::rim_slide_gain : 1.f;
+
 	// Absorption and the interior glow are skipped entirely when zoomed far out (cells are sub-pixel there).
 	if (zoom >= body_min_zoom)
 	{
 		if (L::absorb > 0.f)
 		{
 			absorb_colors(rd.inner_colors, L::absorb, absorb_renderer_.color_buffer());
-			submit_batch(absorb_renderer_, count, rd.positions, rd.radii);
+			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deform, rings);
 		}
 
 		glow_colors(rd.inner_colors, L::body_glow, body_renderer_.color_buffer());
-		submit_batch(body_renderer_, count, rd.positions, rd.radii);
+		submit_batch(body_renderer_, count, rd.positions, rd.radii, deform, rings);
 	}
 
 	// The membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
@@ -129,7 +138,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	else
 		rim_colors_from_inner(rd.inner_colors, L::rim_glow, L::rim_whiten, rim_renderer_.color_buffer());
 
-	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_);
+	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deform, rings);
 }
 
 

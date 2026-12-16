@@ -97,6 +97,9 @@ void FoodManager::update_position_data(RenderData& food_data, int iterations)
 	food_data.inner_colors.reserve(reserve_to);
 	food_data.outer_colors.reserve(reserve_to);
 	food_data.velocities.reserve(reserve_to);
+	food_data.ages.reserve(reserve_to);
+	food_data.ids.reserve(reserve_to);
+
 
 	// update_position_data: no modulo, no texture copy
 	if (toggles_.render_pheromone_grid
@@ -123,6 +126,8 @@ void FoodManager::update_position_data(RenderData& food_data, int iterations)
 		food_data.positions.push_back(body->get_pos());
 		food_data.radii.push_back(body->get_radius());
 		food_data.velocities.push_back(body->get_vel());
+		food_data.ages.push_back(food->age);
+		food_data.ids.push_back(food->id_);
 
 		// handling color
 		sf::Color inner_col_copy = food->color_inner;

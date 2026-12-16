@@ -5,6 +5,7 @@
 #include "model/o_vec_records.h"
 #include "model/o_vec_reports.h"
 #include "model/o_vec_stats.h"
+#include "o_vec_stats_builder.h"
 #include "output/o_vec_format.h"
 #include "output/o_vec_report.h"
 #include "tracking/o_vec_alerts.h"
@@ -91,7 +92,8 @@ public:
 	o_vector<Obj>* vec_ = nullptr;
 	TimePoint           creation_time_;
 	FragmentationReport frag_cache_{};      // last throttled scan, used for alerts
-	uint64_t            ops_since_frag_ = 0;
+	uint64_t            frag_cache_at_op_ = 0;   // counters_.total_ops() when frag_cache_ was taken
+	bool                frag_cache_valid_ = false;
 
 	// ========================================================================
 	//  PUBLIC CONFIGURATION
@@ -154,15 +156,26 @@ public:
 
 	// Fill ratio is O(1) so it is checked on every op; the O(n) fragmentation
 	// scan only runs every alerts_.config.frag_check_interval ops.
+	void refresh_frag_cache()
+	{
+		frag_cache_ = compute_fragmentation();
+		frag_cache_at_op_ = counters_.total_ops();
+		frag_cache_valid_ = true;
+		alerts_.check_fragmentation(frag_cache_.fragmentation_score);
+	}
+
+	// O(1) unless the throttle interval has elapsed. Called after every accepted op,
+	// so removes (which create fragmentation) keep the cache fresh too.
+	void maybe_refresh_frag_cache()
+	{
+		if (!frag_cache_valid_ || counters_.total_ops() - frag_cache_at_op_ >= alerts_.config.frag_check_interval)
+			refresh_frag_cache();
+	}
+
 	void check_alerts()
 	{
 		alerts_.check_fill(compute_fill_ratio());
-		if (++ops_since_frag_ >= alerts_.config.frag_check_interval)
-		{
-			frag_cache_ = compute_fragmentation();
-			ops_since_frag_ = 0;
-			alerts_.check_fragmentation(frag_cache_.fragmentation_score);
-		}
+		maybe_refresh_frag_cache();
 	}
 
 	void record_sample_internal()
@@ -221,7 +234,8 @@ public:
 		alerts_.reset();
 		history.clear();
 		frag_cache_ = {};
-		ops_since_frag_ = 0;
+		frag_cache_at_op_ = 0;
+		frag_cache_valid_ = false;
 
 		churn_.reserve(64);
 		history.reserve(256);
@@ -295,6 +309,7 @@ public:
 		}
 		++counters_.removes;
 		vec_->remove(obj);
+		maybe_refresh_frag_cache();
 		if (auto_history) record_sample_internal();
 	}
 
@@ -308,6 +323,7 @@ public:
 		}
 		++counters_.removes;
 		vec_->remove(idx);
+		maybe_refresh_frag_cache();
 		if (auto_history) record_sample_internal();
 	}
 
@@ -432,6 +448,19 @@ public:
 		const double sec = uptime_ms() / 1000.0;
 		return (sec < 1e-6) ? 0.0
 			: static_cast<double>(counters_.total_ops()) / sec;
+	}
+
+	// Plain-data stats for UIs. Cached reuses the last throttled fragmentation scan
+	// (falls back to a scan if none exists yet); Fresh always rescans. Does not mutate the debugger.
+	ovec_debug::OVecStats stats(ovec_debug::StatsDepth depth = ovec_debug::StatsDepth::Cached) const
+	{
+		const bool use_cache = depth == ovec_debug::StatsDepth::Cached && frag_cache_valid_;
+		const FragmentationReport frag = use_cache ? frag_cache_ : compute_fragmentation();
+		const auto v = view();
+		const auto mem = memory();
+		const uint64_t age = use_cache ? counters_.total_ops() - frag_cache_at_op_ : 0;
+		return ovec_debug::build_stats({ v, counters_, peaks_, churn_, frag, mem,
+			captures_.size(), uptime_ms(), age });
 	}
 
 	ovec_debug::MemoryReport memory() const { return ovec_debug::estimate_memory(view()); }

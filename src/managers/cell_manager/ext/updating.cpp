@@ -183,6 +183,8 @@ void CellManager::add_cells_to_render_data(RenderData& rend_data, const sf::Floa
 		rend_data.positions.push_back(pos);
 		rend_data.velocities.push_back(vel);
 		rend_data.radii.push_back(body->get_radius());
+		rend_data.ages.push_back(cell->internal_clock_);
+		rend_data.ids.push_back(cell->id_);
 	}
 }
 
@@ -247,6 +249,8 @@ void CellManager::add_matter_to_render_data(RenderData& rend_data, const sf::Flo
 		rend_data.positions.push_back(pos);
 		rend_data.velocities.push_back(vel);
 		rend_data.radii.push_back(body->get_radius());
+		rend_data.ages.push_back(matter->time_alive);
+		rend_data.ids.push_back(matter->id_);
 	}
 }
 

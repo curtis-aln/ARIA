@@ -15,6 +15,8 @@
 #include "../world_settings.h"
 #include "connection_renderer.h"
 
+#include "../../Utils/Graphics/soft_body/soft_body_solver.h"
+#include "../../Utils/Graphics/soft_body/soft_body_settings.h"
 #include "../../Utils/Graphics/CircleBatchRenderer.h"
 #include "../../Utils/Graphics/infinite_grid/infinite_grid.h"
 
@@ -48,6 +50,10 @@ class WorldRenderer : public WorldSettings
 	CircleBatchRenderer rim_renderer_{};      // membrane ring, slid opposite to the velocity
 	std::vector<float>         rim_radii_{};
 	std::vector<sf::Vector2f>  rim_positions_{};
+
+	std::vector<SoftDeform> soft_deform_{};
+	SoftBodySolver soft_solver_{};
+	SoftRings soft_rings_{};
 
 	// rendering the springs
 	ConnectionRenderer connection_renderer_{};

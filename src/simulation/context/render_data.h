@@ -29,6 +29,8 @@ struct RenderData
 	OVecDebugImGuiSnapshot body_debug_snapshot;
 	OVecDebugImGuiSnapshot tendon_debug_snapshot;
 
+	std::vector<uint32_t> ids{}, ages{};
+
 	void reserve(const int max_cells)
 	{
 		positions.reserve(max_cells);
@@ -46,5 +48,8 @@ struct RenderData
 		outer_colors.clear();
 		inner_colors.clear();
 		radii.clear();
+
+		ids.clear();
+		ages.clear();
 	}
 };

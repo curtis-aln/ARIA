@@ -277,7 +277,27 @@ add_executable(ProjectARIA
  "src/Utils/o_vec/analysis/o_vec_fragmentation.cpp"
  "src/Utils/o_vec/analysis/o_vec_integrity.cpp"
  "src/Utils/o_vec/analysis/o_vec_memory.cpp"
- "src/Utils/o_vec/o_vec_traits.h" "src/Utils/o_vec/model/o_vec_stats.h" "src/Utils/o_vec/tracking/o_vec_peaks.h" "src/Utils/o_vec/tracking/o_vec_churn.cpp" "src/Utils/o_vec/tracking/o_vec_churn.h" "src/Utils/o_vec/tracking/o_vec_history.h" "src/Utils/o_vec/tracking/o_vec_captures.h" "src/Utils/o_vec/tracking/o_vec_captures.cpp" "src/Utils/o_vec/tracking/o_vec_alerts.h" "src/Utils/o_vec/tracking/o_vec_alerts.cpp" "src/Utils/o_vec/output/o_vec_format.h" "src/Utils/o_vec/output/o_vec_format.cpp" "src/Utils/o_vec/output/o_vec_report.h" "src/Utils/o_vec/output/o_vec_report.cpp" "src/Utils/o_vec/output/o_vec_report_sections.cpp")
+ "src/Utils/o_vec/o_vec_traits.h" 
+ "src/Utils/o_vec/model/o_vec_stats.h" 
+ "src/Utils/o_vec/tracking/o_vec_peaks.h" 
+ "src/Utils/o_vec/tracking/o_vec_churn.cpp" 
+ "src/Utils/o_vec/tracking/o_vec_churn.h" 
+ "src/Utils/o_vec/tracking/o_vec_history.h" 
+ "src/Utils/o_vec/tracking/o_vec_captures.h" 
+ "src/Utils/o_vec/tracking/o_vec_captures.cpp" 
+ "src/Utils/o_vec/tracking/o_vec_alerts.h" 
+ "src/Utils/o_vec/tracking/o_vec_alerts.cpp" 
+ "src/Utils/o_vec/output/o_vec_format.h" 
+ "src/Utils/o_vec/output/o_vec_format.cpp" 
+ "src/Utils/o_vec/output/o_vec_report.h" 
+ "src/Utils/o_vec/output/o_vec_report.cpp" 
+ "src/Utils/o_vec/output/o_vec_report_sections.cpp"  
+ "src/Utils/o_vec/o_vec_stats_builder.h" 
+ "src/Utils/o_vec/o_vec_stats_builder.cpp" 
+ "src/Utils/o_vec/ui/o_vec_ui_snapshot.h" 
+ "src/Utils/Graphics/soft_body/soft_body_settings.h" 
+ "src/Utils/Graphics/soft_body/soft_body_solver.h")
+
 
 target_compile_definitions(ProjectARIA PRIVATE
     ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
