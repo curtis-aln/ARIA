@@ -34,7 +34,7 @@ struct SimSnapshot
     SpatialGridData cell_grid;
     PopulationHistory history;
 
-    OrganismTracker protozoa_tracker{};
+    ProtozoaTracker protozoa_tracker{};
 
 	SimSnapshot() = default;
 

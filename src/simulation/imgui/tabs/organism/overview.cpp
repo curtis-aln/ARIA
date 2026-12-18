@@ -22,7 +22,7 @@ namespace
 	constexpr float k_low_energy = 0.15f;
 	constexpr float k_damaged_integrity = 0.40f;
 
-	Status organism_status(const OrganismTracker& organism, const float energy_fraction, const float integrity_fraction)
+	Status organism_status(const ProtozoaTracker& organism, const float energy_fraction, const float integrity_fraction)
 	{
 		if (organism.cell_count > 0 && organism.cells[0].immortal_) return { "IMMORTAL", k_en_state_immortal };
 		if (energy_fraction < k_starving_energy)                    return { "STARVING", k_en_state_starving };
@@ -32,7 +32,7 @@ namespace
 	}
 
 	// Four headline tiles in a 2x2 grid, with the velocity compass and speed beside them.
-	void draw_tiles_and_compass(const OrganismTracker& organism)
+	void draw_tiles_and_compass(const ProtozoaTracker& organism)
 	{
 		constexpr float block_h = k_tile_h * 2.f + k_tile_gap;
 		const float width = ImGui::GetContentRegionAvail().x;
@@ -64,7 +64,7 @@ namespace
 			ImGui::SetTooltip("Speed %.4f\nVel X %.3f   Vel Y %.3f", organism.speed, organism.velocity.x, organism.velocity.y);
 	}
 
-	void draw_vitals(const OrganismTracker& organism, const float energy_fraction)
+	void draw_vitals(const ProtozoaTracker& organism, const float energy_fraction)
 	{
 		stat_bar("Energy", organism.total_energy, organism.max_energy, fraction_color(energy_fraction), 0.15f);
 		stat_bar("Nutrients", organism.total_nutrients, organism.max_nutrients, k_en_col_nutrients);
@@ -73,7 +73,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_overview(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_overview(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& organism)
 {
 	const float energy_fraction = safe_frac(organism.total_energy, organism.max_energy);
 	const float integrity_fraction = safe_frac(organism.total_integrity, organism.max_integrity);

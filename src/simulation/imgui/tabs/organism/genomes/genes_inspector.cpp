@@ -224,7 +224,7 @@ namespace genes_ui
 		template <class K>
 		void draw_edit_controls(GenesContext& g, const int target, const size_t gene, const int entity_total, const GeneSample& s)
 		{
-			const OrganismTracker& t = g.t;
+			const ProtozoaTracker& t = g.t;
 			const auto& order = K::order(g);
 			const Range limits = K::genome(t, target).limits(gene);
 
@@ -256,7 +256,7 @@ namespace genes_ui
 	void draw_inspector_body(GenesContext& g)
 	{
 		GenesTabState& st = g.st;
-		const OrganismTracker& t = g.t;
+		const ProtozoaTracker& t = g.t;
 		const auto& infos = K::info();
 		const int entity_total = entity_count<K>(g);
 		const size_t gene = static_cast<size_t>(st.sel_gene);

@@ -26,7 +26,7 @@ namespace
 	};
 
 	InjectPreview compute_inject_preview(const FeedMode mode, const float amount,
-		const EnergyStats& stats, const OrganismTracker& tracker)
+		const EnergyStats& stats, const ProtozoaTracker& tracker)
 	{
 		const bool energy = mode == FeedMode::Energy;
 
@@ -84,7 +84,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Feed card: mode toggle, amount + presets, "after inject" preview
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_feed(UiContext& ctx, const EnergyStats& stats, const OrganismTracker& tracker)
+void OrganismTab::draw_energy_feed(UiContext& ctx, const EnergyStats& stats, const ProtozoaTracker& tracker)
 {
 	if (begin_card("EN_feed", k_en_feed_w))
 	{

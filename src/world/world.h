@@ -170,9 +170,9 @@ private:
 	void copy_render_data_to_snapshot(SimSnapshot& snapshot);
 	void copy_spatial_grids_to_snapshot(SimSnapshot& snapshot);
 
-	void nearby_food_information(const OrganismTracker& protozoa) const;
+	void nearby_food_information(const ProtozoaTracker& protozoa) const;
 
-	int check_mouse_press(const OrganismTracker& protozoa, sf::Vector2f mousePosition, bool tolerance_check) const;
+	int check_mouse_press(const ProtozoaTracker& protozoa, sf::Vector2f mousePosition, bool tolerance_check) const;
 
 
 

@@ -71,7 +71,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& organism)
 {
 	ImGui::BeginChild("Mutation Controls", { -1.f, -1.f }, true);
 

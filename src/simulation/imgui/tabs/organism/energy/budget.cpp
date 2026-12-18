@@ -75,7 +75,7 @@ namespace
 	}
 
 	// Instantaneous per-frame flows plus the measured energy trend
-	void draw_budget_flows(const EnergyStats& stats, const OrganismTracker& tracker)
+	void draw_budget_flows(const EnergyStats& stats, const ProtozoaTracker& tracker)
 	{
 		row_right("Net dE", signed_value_color(stats.net_energy_delta), "%+.3f", stats.net_energy_delta);
 		row_right("Spring drain", tracker.spring_total_work_done > k_zero_eps ? k_en_col_bad : k_en_col_dim,
@@ -91,7 +91,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Budget card: instantaneous flows + measured trend + ETAs
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_budget(const EnergyStats& stats, const OrganismTracker& tracker,
+void OrganismTab::draw_energy_budget(const EnergyStats& stats, const ProtozoaTracker& tracker,
 	const bool constants_in_tooltip)
 {
 	if (begin_card("EN_budget", k_en_budget_w))

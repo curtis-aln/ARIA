@@ -69,7 +69,7 @@ namespace genes_ui
 	{
 		GenesTabState& st;
 		UiContext& ctx;
-		const OrganismTracker& t;
+		const ProtozoaTracker& t;
 		int& sel_cell;
 		int& sel_spring;
 		bool& sel_is_spring;
@@ -102,15 +102,15 @@ namespace genes_ui
 		static constexpr GeneGroup   wave_group = GeneGroup::FrictionWave;
 
 		static const auto& info() { return k_cell_gene_info; }
-		static int count(const OrganismTracker& t) { return std::min<int>(t.cell_count, static_cast<int>(t.cells.size())); }
-		static const Genome& genome(const OrganismTracker& t, const int i) { return t.cells[i]; }
-		static uint32_t id(const OrganismTracker& t, const int i) { return t.cells[i].id_; }
-		static float phase(const OrganismTracker& t, const int i) { return t.cells[i].phase_; }
-		static sf::Color outer(const OrganismTracker& t, const int i) { return t.cells[i].outer_color(); }
-		static sf::Color inner(const OrganismTracker& t, const int i) { return t.cells[i].inner_color(); }
+		static int count(const ProtozoaTracker& t) { return std::min<int>(t.cell_count, static_cast<int>(t.cells.size())); }
+		static const Genome& genome(const ProtozoaTracker& t, const int i) { return t.cells[i]; }
+		static uint32_t id(const ProtozoaTracker& t, const int i) { return t.cells[i].id_; }
+		static float phase(const ProtozoaTracker& t, const int i) { return t.cells[i].phase_; }
+		static sf::Color outer(const ProtozoaTracker& t, const int i) { return t.cells[i].outer_color(); }
+		static sf::Color inner(const ProtozoaTracker& t, const int i) { return t.cells[i].inner_color(); }
 
 		// Each cell has its own caps (tied to its mass), so absolute values are read per cell
-		static Maxes maxes(const OrganismTracker& t, const int i)
+		static Maxes maxes(const ProtozoaTracker& t, const int i)
 		{
 			const Cell& c = t.cells[i];
 			return { c.max_energy, c.max_integrity, c.max_nutrients };
@@ -136,14 +136,14 @@ namespace genes_ui
 		static constexpr GeneGroup   wave_group = GeneGroup::ExtensionWave;
 
 		static const auto& info() { return k_tendon_gene_info; }
-		static int count(const OrganismTracker& t) { return std::min<int>(t.tendon_count, static_cast<int>(t.springs.size())); }
-		static const Genome& genome(const OrganismTracker& t, const int i) { return t.springs[i].genome; }
-		static uint32_t id(const OrganismTracker& t, const int i) { return static_cast<uint32_t>(t.springs[i].id_); }
-		static float phase(const OrganismTracker& t, const int i) { return t.springs[i].phase_; }
-		static sf::Color outer(const OrganismTracker& t, const int i) { return t.springs[i].genome.outer_color(); }
-		static sf::Color inner(const OrganismTracker& t, const int i) { return t.springs[i].genome.inner_color(); }
+		static int count(const ProtozoaTracker& t) { return std::min<int>(t.tendon_count, static_cast<int>(t.springs.size())); }
+		static const Genome& genome(const ProtozoaTracker& t, const int i) { return t.springs[i].genome; }
+		static uint32_t id(const ProtozoaTracker& t, const int i) { return static_cast<uint32_t>(t.springs[i].id_); }
+		static float phase(const ProtozoaTracker& t, const int i) { return t.springs[i].phase_; }
+		static sf::Color outer(const ProtozoaTracker& t, const int i) { return t.springs[i].genome.outer_color(); }
+		static sf::Color inner(const ProtozoaTracker& t, const int i) { return t.springs[i].genome.inner_color(); }
 
-		static Maxes maxes(const OrganismTracker&, const int) { return {}; }
+		static Maxes maxes(const ProtozoaTracker&, const int) { return {}; }
 
 		static const std::vector<int>& order(const GenesContext& g) { return g.spring_order; }
 		static const std::vector<int>& rank(const GenesContext& g) { return g.spring_rank; }
@@ -167,7 +167,7 @@ namespace genes_ui
 	struct GeneSample { float pheno, norm, sigma; };
 
 	template <class K>
-	GeneSample read(const OrganismTracker& t, const int idx, const size_t gene)
+	GeneSample read(const ProtozoaTracker& t, const int idx, const size_t gene)
 	{
 		const auto& gn = K::genome(t, idx);
 		return { gn.phenotype(gene), gn.gene_value(gene), gn.gene_mutation_strength(gene) };
@@ -197,7 +197,7 @@ namespace genes_ui
 
 	// ── genes_stats.cpp ──────────────────────────────────────────────────────
 	template <class K> RowStats compute_stats(const GenesContext& g, size_t gene, int entity_total);
-	template <class K> GeneFlags flags_for(const OrganismTracker& t, int idx, size_t gene, float norm);
+	template <class K> GeneFlags flags_for(const ProtozoaTracker& t, int idx, size_t gene, float norm);
 
 	// ── genes_ui_util.cpp: formatting ────────────────────────────────────────
 	void format_value(char* buf, size_t n, const GeneInfo& info, GenesMetric metric, float pheno, float norm, float sigma);

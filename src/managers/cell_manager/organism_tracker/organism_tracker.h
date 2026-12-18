@@ -29,7 +29,7 @@ inline constexpr int neighbours_max = 100;
 // That keeps total_energy / max_energy a valid fill fraction for the organism as a whole.
 //
 // organism_tracker.cpp holds all the implementations.
-class OrganismTracker
+class ProtozoaTracker
 {
 public:
     // Pass this to update_primitive() to mean "nothing is selected".
@@ -92,7 +92,7 @@ public:
     int   cells_ready_to_reproduce = 0;
     float ready_to_reproduce_percentage = 0.f;
 
-    OrganismTracker() = default;
+    ProtozoaTracker() = default;
 
     // ---- public API -----------------------------------------------------------------------
 

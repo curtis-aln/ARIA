@@ -106,6 +106,8 @@ void World::handle_right_click(WorldBorder& spawn_area)
 	const bool  do_cells = world_toggles.mouse_rem_cells;
 	const bool  do_food = world_toggles.mouse_rem_food;
 
+	constexpr float intensity_force_multip = 100.f;
+
 
 	switch (statistics_.mouse_mode)
 	{
@@ -129,13 +131,13 @@ void World::handle_right_click(WorldBorder& spawn_area)
 		break;
 
 	case 2: // Attract
-		if (do_cells) cell_manager_.influence_cell_velocities_in_radii(center, rad, intensity);
-		if (do_food)  food_manager_.influence_food_velocities_in_radii(center, rad, intensity);
+		if (do_cells) cell_manager_.influence_cell_velocities_in_radii(center, rad, intensity * intensity_force_multip);
+		if (do_food)  food_manager_.influence_food_velocities_in_radii(center, rad, intensity * intensity_force_multip);
 		break;
 
 	case 3: // Repel
-		if (do_cells) cell_manager_.influence_cell_velocities_in_radii(center, rad, -intensity);
-		if (do_food)  food_manager_.influence_food_velocities_in_radii(center, rad, -intensity);
+		if (do_cells) cell_manager_.influence_cell_velocities_in_radii(center, rad, -intensity * intensity_force_multip);
+		if (do_food)  food_manager_.influence_food_velocities_in_radii(center, rad, -intensity * intensity_force_multip);
 		break;
 	}
 }
@@ -205,7 +207,7 @@ void World::copy_spatial_grids_to_snapshot(SimSnapshot& snapshot)
 	}
 }
 
-int World::check_mouse_press(const OrganismTracker& protozoa, const sf::Vector2f mousePosition, const bool tolerance_check) const
+int World::check_mouse_press(const ProtozoaTracker& protozoa, const sf::Vector2f mousePosition, const bool tolerance_check) const
 {
 	/* Check if the mouse is pressing on any cell returns -1 if no cell is pressed */
 	for (const Cell& cell : protozoa.cells)

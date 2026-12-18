@@ -71,7 +71,7 @@ namespace genes_ui
 		template <class K>
 		void draw_entity_header(GenesContext& g, ImDrawList* dl, const int k, const int idx, const int entity_total)
 		{
-			const OrganismTracker& t = g.t;
+			const ProtozoaTracker& t = g.t;
 			ImGui::TableSetColumnIndex(1 + k);
 			ImGui::PushID(k);
 

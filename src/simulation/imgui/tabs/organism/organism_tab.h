@@ -185,21 +185,21 @@ private:
 	// ── ID helpers ────────────────────────────────────────────────────────
 	static uint32_t cell_key(const Cell& c) { return c.id_; }   // switch to body_id_ if springs reference that
 	static uint32_t spring_key(const Tendon& s) { return static_cast<uint32_t>(s.id_); }
-	void rebuild_ordering(const OrganismTracker& t);
-	void sync_selection(UiContext& ctx, const OrganismTracker& t);
+	void rebuild_ordering(const ProtozoaTracker& t);
+	void sync_selection(UiContext& ctx, const ProtozoaTracker& t);
 	void push_highlight(UiContext& ctx, uint32_t key);
 	int  relative_cell_index(uint32_t abs_id) const;   // -1 if the cell is not in this organism
 
 	// ── Drawing ───────────────────────────────────────────────────────────
-	void draw_overview(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& protozoa);
+	void draw_overview(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& protozoa);
 	void draw_debug_overlays(const SimSnapshot& snap, UiContext& ctx);
 	static void draw_no_selection();
-	void draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism);
-	void draw_cells_springs_tab(UiContext& ctx, const OrganismTracker& organism);
-	void draw_entity_list(const OrganismTracker& organism);          // the cell / spring picker on the left of the tab
-	void draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& protozoa);
+	void draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& organism);
+	void draw_cells_springs_tab(UiContext& ctx, const ProtozoaTracker& organism);
+	void draw_entity_list(const ProtozoaTracker& organism);          // the cell / spring picker on the left of the tab
+	void draw_mutation_controls(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& protozoa);
 
-	void draw_genes_tab(UiContext& ctx, const OrganismTracker& protozoa);
+	void draw_genes_tab(UiContext& ctx, const ProtozoaTracker& protozoa);
 
 	void draw_wave_panel(UiContext& ctx, const char* child_id, const char* description,
 		double now, int idx, const char* value_label, float actual_value, ImVec4 col,
@@ -212,11 +212,11 @@ private:
 	void draw_spring_detail(UiContext& ctx, const Tendon& s, int spring_rel);
 	void draw_energy_tab(UiContext& ctx, const SimSnapshot& snap);
 	void record_energy_history(const SimSnapshot& snap);   // called every frame from draw(), whatever tab is open
-	void draw_energy_gauges(const EnergyStats& st, const OrganismTracker& t);
+	void draw_energy_gauges(const EnergyStats& st, const ProtozoaTracker& t);
 	void draw_energy_history(const EnergyStats& st, float w);
-	void draw_energy_budget(const EnergyStats& st, const OrganismTracker& t, bool constants_in_tooltip);
-	void draw_energy_cells(const OrganismTracker& t, float w);
-	void draw_energy_feed(UiContext& ctx, const EnergyStats& st, const OrganismTracker& t);
+	void draw_energy_budget(const EnergyStats& st, const ProtozoaTracker& t, bool constants_in_tooltip);
+	void draw_energy_cells(const ProtozoaTracker& t, float w);
+	void draw_energy_feed(UiContext& ctx, const EnergyStats& st, const ProtozoaTracker& t);
 	static void draw_energy_constants();
 	void Brain();
 
@@ -224,9 +224,9 @@ private:
 	void draw_cell_detail_body_tab(UiContext& ctx, const Cell& c, const Body& body);
 	void draw_cell_detail_growth_tab(const Cell& c, const Body& body);
 	void draw_growth_panel(const Cell& c, const Body& body);                   // right-hand plots, shown instead of the friction wave
-	void record_growth_history(const OrganismTracker& tracker);                // called every frame from draw(), whatever tab is open
+	void record_growth_history(const ProtozoaTracker& tracker);                // called every frame from draw(), whatever tab is open
 
 	void draw_cell_detail_death_tab(const Cell& c);
 	void draw_death_panel(const Cell& c);                                      // right-hand plots, shown instead of the friction wave
-	void record_death_history(const OrganismTracker& tracker);                 // called every frame from draw(), whatever tab is open
+	void record_death_history(const ProtozoaTracker& tracker);                 // called every frame from draw(), whatever tab is open
 };

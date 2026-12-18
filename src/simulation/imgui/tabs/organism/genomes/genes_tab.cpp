@@ -33,7 +33,7 @@ namespace genes_ui
 			int      cells_ready = 0;     // cells that are ready right now
 		};
 
-		OrganismSummary summarise_organism(const OrganismTracker& t)
+		OrganismSummary summarise_organism(const ProtozoaTracker& t)
 		{
 			OrganismSummary summary;
 			summary.cells = CellKind::count(t);
@@ -225,7 +225,7 @@ namespace genes_ui
 // ─────────────────────────────────────────────────────────────────────────────
 //  Top-level draw
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_genes_tab(UiContext& ctx, const OrganismTracker& protozoa)
+void OrganismTab::draw_genes_tab(UiContext& ctx, const ProtozoaTracker& protozoa)
 {
 	using namespace genes_ui;
 

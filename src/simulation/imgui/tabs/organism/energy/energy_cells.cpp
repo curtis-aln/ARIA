@@ -213,7 +213,7 @@ namespace
 	}
 
 	// Tracker indices in display order.
-	std::vector<int> sorted_cells(const OrganismTracker& tracker, const int cell_count, const CellSort sort)
+	std::vector<int> sorted_cells(const ProtozoaTracker& tracker, const int cell_count, const CellSort sort)
 	{
 		std::vector<int> order(static_cast<size_t>(cell_count));
 		std::iota(order.begin(), order.end(), 0);
@@ -235,7 +235,7 @@ namespace
 
 	// Cards fill top-to-bottom, then left-to-right (the card area scrolls sideways).
 	// The heat-strip fills left-to-right and wraps onto new rows.
-	void draw_cell_grid(const OrganismTracker& tracker, const std::vector<int>& order, const std::vector<int>& cell_numbers,
+	void draw_cell_grid(const ProtozoaTracker& tracker, const std::vector<int>& order, const std::vector<int>& cell_numbers,
 		const bool strip, const CellMetric metric, int& selected_cell, bool& selected_is_spring)
 	{
 		const ImVec2 item = strip ? ImVec2{ k_strip_block, k_strip_block } : ImVec2{ k_cell_card_w, k_cell_card_h };
@@ -274,7 +274,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Cells: state cards (or heat-strip for large organisms), click to select
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_cells(const OrganismTracker& tracker, const float width)
+void OrganismTab::draw_energy_cells(const ProtozoaTracker& tracker, const float width)
 {
 	if (begin_card("EN_cells", width))
 	{

@@ -8,7 +8,7 @@
 // Public entry point
 // ================================================================================================
 
-void OrganismTracker::update_primitive(
+void ProtozoaTracker::update_primitive(
     const o_vector<Cell>& all_cells,
     const o_vector<Tendon>& all_springs,
     const o_vector<Body>& all_bodies)
@@ -50,7 +50,7 @@ void OrganismTracker::update_primitive(
     is_active = true;
 }
 
-void OrganismTracker::deactivate()
+void ProtozoaTracker::deactivate()
 {
     is_active = false;
     selected_id = -1; // forces "changed" on the next selection so velocity resets
@@ -67,7 +67,7 @@ void OrganismTracker::deactivate()
 // Expands outward from whatever is already in `cells` until no new cell is found.
 // Each pass scans the springs once; a spring touching any found cell belongs to the organism.
 // This replaces the old recursion, which rescanned every spring in the world once per cell.
-void OrganismTracker::collect_connected(const o_vector<Cell>& all_cells,
+void ProtozoaTracker::collect_connected(const o_vector<Cell>& all_cells,
     const o_vector<Tendon>& all_springs,
     const o_vector<Body>& all_bodies)
 {
@@ -119,19 +119,19 @@ void OrganismTracker::collect_connected(const o_vector<Cell>& all_cells,
 // Lookups
 // ================================================================================================
 
-bool OrganismTracker::is_tendon_already_found(const Tendon* spring) const
+bool ProtozoaTracker::is_tendon_already_found(const Tendon* spring) const
 {
     return std::any_of(springs.begin(), springs.end(),
         [spring](const Tendon& s) { return s.id_ == spring->id_; });
 }
 
-bool OrganismTracker::is_cell_already_found(const Cell* cell) const
+bool ProtozoaTracker::is_cell_already_found(const Cell* cell) const
 {
     return std::any_of(cells.begin(), cells.end(),
         [cell](const Cell& c) { return c.id_ == cell->id_; });
 }
 
-const Tendon* OrganismTracker::find_if_tendon_connects_to_cell(const Cell* cell, const o_vector<Tendon>& all_springs) const
+const Tendon* ProtozoaTracker::find_if_tendon_connects_to_cell(const Cell* cell, const o_vector<Tendon>& all_springs) const
 {
     if (cell == nullptr)
         return nullptr;
@@ -149,7 +149,7 @@ const Tendon* OrganismTracker::find_if_tendon_connects_to_cell(const Cell* cell,
 // Statistics: geometry and locomotion
 // ================================================================================================
 
-void OrganismTracker::update_bounds()
+void ProtozoaTracker::update_bounds()
 {
     if (bodies.empty())
     {
@@ -177,7 +177,7 @@ void OrganismTracker::update_bounds()
 }
 
 // The only place position/velocity/acceleration are updated.
-void OrganismTracker::update_locomotion_stats(const bool changed)
+void ProtozoaTracker::update_locomotion_stats(const bool changed)
 {
     const sf::Vector2f new_position = bounds.getCenter();
 
@@ -207,7 +207,7 @@ void OrganismTracker::update_locomotion_stats(const bool changed)
 
 // Energy and nutrient capacities are per cell, so the organism's max is the sum of its cells' maxes.
 // NOTE: get_max_energy() / get_max_nutrients() are the assumed names of the new per-cell accessors.
-void OrganismTracker::update_energy()
+void ProtozoaTracker::update_energy()
 {
     cell_count = static_cast<int>(cells.size());
     tendon_count = static_cast<int>(springs.size());
@@ -272,7 +272,7 @@ void OrganismTracker::update_energy()
 // ================================================================================================
 
 // Currently not called anywhere (update_statistics has its call commented out).
-void OrganismTracker::update_neighbourhood_stats(const SimpleSpatialGrid* food_grid, const SimpleSpatialGrid* cell_grid,
+void ProtozoaTracker::update_neighbourhood_stats(const SimpleSpatialGrid* food_grid, const SimpleSpatialGrid* cell_grid,
     const o_vector<Food>& food_vector, const RenderData& render_data, [[maybe_unused]] const o_vector<Body>& all_bodies)
 {
     // Scratch buffer for grid queries. Function-local and thread_local, so there is exactly one

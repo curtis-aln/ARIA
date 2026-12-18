@@ -168,7 +168,7 @@ void WorldRenderer::draw_protozoa_debug(const SimSnapshot& snapshot)
 		return;
 
 	/* When the user has selected a protozoa we can draw more specific information on and around it */
-	const OrganismTracker& protozoa = snapshot.protozoa_tracker;
+	const ProtozoaTracker& protozoa = snapshot.protozoa_tracker;
 	if (!protozoa.is_active)
 		return;
 
@@ -178,7 +178,7 @@ void WorldRenderer::draw_protozoa_debug(const SimSnapshot& snapshot)
 	draw_newborn_connection_radius(protozoa);
 }
 
-void WorldRenderer::draw_newborn_connection_radius(const OrganismTracker& protozoa)
+void WorldRenderer::draw_newborn_connection_radius(const ProtozoaTracker& protozoa)
 {
 	/* the radii at which newborn cells can connect */
 	sf::CircleShape circle_outline;

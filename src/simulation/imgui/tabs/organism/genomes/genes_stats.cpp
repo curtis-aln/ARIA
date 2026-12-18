@@ -83,7 +83,7 @@ namespace genes_ui
 	}
 
 	template <class K>
-	GeneFlags flags_for(const OrganismTracker& t, const int idx, const size_t gene, const float norm)
+	GeneFlags flags_for(const ProtozoaTracker& t, const int idx, const size_t gene, const float norm)
 	{
 		const auto& genome = K::genome(t, idx);
 		GeneFlags flags;
@@ -103,6 +103,6 @@ namespace genes_ui
 
 	template RowStats compute_stats<CellKind>(const GenesContext&, size_t, int);
 	template RowStats compute_stats<TendonKind>(const GenesContext&, size_t, int);
-	template GeneFlags flags_for<CellKind>(const OrganismTracker&, int, size_t, float);
-	template GeneFlags flags_for<TendonKind>(const OrganismTracker&, int, size_t, float);
+	template GeneFlags flags_for<CellKind>(const ProtozoaTracker&, int, size_t, float);
+	template GeneFlags flags_for<TendonKind>(const ProtozoaTracker&, int, size_t, float);
 }

@@ -208,7 +208,9 @@ void SimulationTab::draw_mouse_options(const SimSnapshot& snap, UiContext& ctx)
 		CommandType::SetMouseIntensity,
 		"How strongly the tool acts each tick. Higher values affect more, or push harder.");
 
-	cmd_slider_float(ctx, kWorldSection, "", snap.world_stats.mouse_radius, 200.f, 100000.f, "Radius %.0f",
+	float min_radius = 200.f;
+	float max_radius = std::max(min_radius, WorldSettings::bounds_radius * 0.8f);
+	cmd_slider_float(ctx, kWorldSection, "", snap.world_stats.mouse_radius, min_radius, max_radius, "Radius %.0f",
 		CommandType::SetInfluenceRadius,
 		"Size of the circle around the cursor that the tool affects, in world units.");
 

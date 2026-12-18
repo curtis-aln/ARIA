@@ -31,7 +31,7 @@ namespace
 	// ── Instant stats ────────────────────────────────────────────────────────
 	// Everything the cards need that can be derived from a single tracker snapshot
 	// (no history involved, so trend slopes are filled in separately by the caller).
-	EnergyStats compute_instant_stats(const OrganismTracker& tracker)
+	EnergyStats compute_instant_stats(const ProtozoaTracker& tracker)
 	{
 		EnergyStats stats{};
 		const int cell_count = tracker.cell_count;
@@ -205,7 +205,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 void OrganismTab::record_energy_history(const SimSnapshot& snapshot)
 {
-	const OrganismTracker& tracker = snapshot.protozoa_tracker;
+	const ProtozoaTracker& tracker = snapshot.protozoa_tracker;
 
 	// A different organism was selected: start a fresh graph
 	if (tracker.selected_id != m_history_organism_id_)
@@ -250,7 +250,7 @@ void OrganismTab::record_energy_history(const SimSnapshot& snapshot)
 // ─────────────────────────────────────────────────────────────────────────────
 void OrganismTab::draw_energy_tab(UiContext& ctx, const SimSnapshot& snapshot)
 {
-	const OrganismTracker& tracker = snapshot.protozoa_tracker;
+	const ProtozoaTracker& tracker = snapshot.protozoa_tracker;
 	if (tracker.cell_count <= 0)
 	{
 		ImGui::TextDisabled("No cells.");
@@ -290,7 +290,7 @@ void OrganismTab::draw_energy_tab(UiContext& ctx, const SimSnapshot& snapshot)
 // ─────────────────────────────────────────────────────────────────────────────
 //  Gauges card: three tall bars with reproduction-threshold ticks and trend arrows
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::draw_energy_gauges(const EnergyStats& stats, const OrganismTracker& tracker)
+void OrganismTab::draw_energy_gauges(const EnergyStats& stats, const ProtozoaTracker& tracker)
 {
 	if (begin_card("EN_gauges", k_en_gauges_w))
 	{

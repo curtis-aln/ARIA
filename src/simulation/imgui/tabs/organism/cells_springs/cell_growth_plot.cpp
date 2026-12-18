@@ -208,7 +208,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 //  Recorder: runs every frame, whatever tab is open, for whichever cell is selected
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::record_growth_history(const OrganismTracker& tracker)
+void OrganismTab::record_growth_history(const ProtozoaTracker& tracker)
 {
 	const int idx = m_sel_cell_idx_;
 	if (idx < 0 || idx >= static_cast<int>(tracker.cells.size()) || idx >= static_cast<int>(tracker.bodies.size()))

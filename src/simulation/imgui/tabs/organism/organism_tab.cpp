@@ -1,12 +1,17 @@
 // Organism tab: top-level layout, selection bookkeeping and the "nothing selected" state.
 // The panels themselves live in overview.cpp, cells_springs/ (list, details, mutation controls), energy/ and genomes/.
 #include "organism_tab.h"
+
 #include <algorithm>
-#include <managers/cell_manager/organism_tracker/organism_tracker.h>
 #include <numeric>
+#include <vector>
+
+#include <managers/cell_manager/organism_tracker/organism_tracker.h>
+
+
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
-#include <vector>
+
 
 namespace
 {
@@ -46,7 +51,7 @@ namespace
 // ─────────────────────────────────────────────────────────────────────────────
 void OrganismTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
-	const OrganismTracker& organism = snap.protozoa_tracker;
+	const ProtozoaTracker& organism = snap.protozoa_tracker;
 
 	if (organism.selected_id == -1)
 	{
@@ -71,7 +76,7 @@ void OrganismTab::draw(const SimSnapshot& snap, UiContext& ctx)
 	sync_selection(ctx, organism);   // after the UI, so clicks in any tab are captured
 }
 
-void OrganismTab::draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& organism)
 {
 	ImGui::BeginChild("TAB_panel", { -1.f, -1.f }, false);
 	if (ImGui::BeginTabBar("##org_tabs"))
@@ -106,7 +111,7 @@ void OrganismTab::draw_no_selection()
 // ─────────────────────────────────────────────────────────────────────────────
 //  Selection stability: sort by ID, re-resolve the selected index from its stored key
 // ─────────────────────────────────────────────────────────────────────────────
-void OrganismTab::rebuild_ordering(const OrganismTracker& t)
+void OrganismTab::rebuild_ordering(const ProtozoaTracker& t)
 {
 	if (t.selected_id != m_sel_org_id_)   // genuinely different organism: reset
 	{
@@ -124,7 +129,7 @@ void OrganismTab::rebuild_ordering(const OrganismTracker& t)
 	m_sel_spring_idx_ = resolve_selection(m_spring_order_, m_sorted_spring_keys_, m_sel_spring_key_);
 }
 
-void OrganismTab::sync_selection(UiContext& ctx, const OrganismTracker& t)
+void OrganismTab::sync_selection(UiContext& ctx, const ProtozoaTracker& t)
 {
 	const int spring_count = static_cast<int>(t.tendon_count);
 	if (t.cell_count > 0)

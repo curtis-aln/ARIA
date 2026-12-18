@@ -119,7 +119,7 @@ class CellManager : protected CellManagerSettings
 	o_vector<CellMatter> all_cell_matter_;
 
 	// This builds a model around a protozoa that doesnt globally exist, so it can be monitored and learned about
-	OrganismTracker protozoa_tracker_{};
+	ProtozoaTracker protozoa_tracker_{};
 
 	std::vector<std::function<void()>> updating_bodies_;
 	BarrierThreadPool thread_pool_{ (int)WorldSettings::updating_threads };

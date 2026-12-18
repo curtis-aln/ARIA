@@ -53,7 +53,7 @@ namespace
 	}
 }
 
-void OrganismTab::draw_cells_springs_tab(UiContext& ctx, const OrganismTracker& organism)
+void OrganismTab::draw_cells_springs_tab(UiContext& ctx, const ProtozoaTracker& organism)
 {
 	const int cell_count = organism.cell_count;
 	const int spring_count = static_cast<int>(organism.tendon_count);
@@ -78,7 +78,7 @@ void OrganismTab::draw_cells_springs_tab(UiContext& ctx, const OrganismTracker& 
 }
 
 // Cells first (outer colour top-left, inner bottom-right), then springs named by the two cells they join.
-void OrganismTab::draw_entity_list(const OrganismTracker& organism)
+void OrganismTab::draw_entity_list(const ProtozoaTracker& organism)
 {
 	ImGui::BeginChild("CS_list", { k_list_w, -1.f }, true);
 
