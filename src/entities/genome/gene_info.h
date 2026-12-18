@@ -143,7 +143,7 @@ inline constexpr auto k_cell_gene_info = gene_info_detail::with_shared(std::arra
 	{ CellGenome::QuorumFraction, "Quorum", GeneGroup::Social, GeneFmt::Plain, GeneDerive::Percent, true,
 		"Fraction of the organism that must be ready before it reproduces. The sim averages this over all its cells." },
 	
-	{ CellGenome::Mass, "Mass", GeneGroup::Body, GeneFmt::Tenth, GeneDerive::None, true,
+	{ CellGenome::InitialMass, "InitialMass", GeneGroup::Body, GeneFmt::Tenth, GeneDerive::None, true,
 	"Body mass. Sets the radius, so it also sets collision size and inertia." },
 
 	{ CellGenome::InitialGrowthRate, "Growth rate", GeneGroup::Body, GeneFmt::Plain, GeneDerive::None, true,

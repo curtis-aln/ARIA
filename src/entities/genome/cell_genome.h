@@ -27,7 +27,7 @@ public:
 		RemoveTendonChance,
 		NewbornSearchRadius, 
 		QuorumFraction,
-		Mass,
+		InitialMass,
 		InitialGrowthRate,
 		GrowthDecay,
 		CellGeneEnd
@@ -38,9 +38,9 @@ public:
 
 	// Mass is the only gene that drives body state. Call this after construction,
 	// mutate, copy, crossover or sexually_reproduce.
-	void apply_to_body(Body* body) const
+	void apply_initial_mass_to_body(Body* body) const
 	{
-		body->set_mass(get<Mass>());
+		body->set_mass(get<InitialMass>());
 		body->set_radius();
 	}
 

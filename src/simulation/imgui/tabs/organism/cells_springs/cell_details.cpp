@@ -132,13 +132,13 @@ void OrganismTab::draw_cell_detail_body_tab(UiContext& ctx, const Cell& c, const
 	row("Body id", "%u", c.body_id_);
 	row("Position", "(%.0f, %.0f)", pos.x, pos.y);
 	row("Speed", "%.3f", body.get_vel().length());
-	row("Mass", "%.3f", body.get_mass());
+	row("InitialMass", "%.3f", body.get_mass());
 	row("Radius", "%.1f", body.get_radius());
 	row("Impulse", "%.3f", body.impulse_);
 	row("Nearby", "%d", body.nearby_ids_size_);
 
 	ImGui::Spacing();
-	const Range& mass_limits = c.limits<CellGenome::Mass>();
+	const Range& mass_limits = c.limits<CellGenome::InitialMass>();
 	cmd_slider_float(ctx, CommandSection::CellManagerEvent, "", body.get_mass(),
-		mass_limits.min, mass_limits.max, "Mass = %.1f", CommandType::SetMass);
+		mass_limits.min, mass_limits.max, "InitialMass = %.1f", CommandType::SetMass);
 }

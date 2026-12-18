@@ -95,7 +95,7 @@ void CellManager::update_statistics()
 	for (Cell* cell : all_cells_)
 	{
 		statistics_.average_mutation_strength +=
-			cell->mean_mutation_strength(CellGenome::Mass, CellGenome::CellGeneEnd);
+			cell->mean_mutation_strength(CellGenome::InitialMass, CellGenome::CellGeneEnd);
 		statistics_.average_offspring_count += cell->offspring_count;
 		statistics_.average_energy += cell->get_energy();
 		statistics_.average_generation += cell->generation();

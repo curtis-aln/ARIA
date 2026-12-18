@@ -42,7 +42,7 @@ namespace
 		slider("Damping", &S::jelly_damping, 0.f, 40.f, "How fast the wobble dies out. Lower values overshoot and wobble longer.");
 		slider("Max lag", &S::jelly_max_lag, 0.f, 0.6f, "Upper limit of the deformation from jelly, in radii.");
 		slider("Interior shift", &S::interior_shift, 0.f, 1.f, "How far the glow and absorption slide against the membrane while lagging.");
-		slider("Mass effect", &S::mass_exponent, 0.f, 2.f, "0: all cells react alike. Higher: big cells react slower than small ones.");
+		slider("InitialMass effect", &S::mass_exponent, 0.f, 2.f, "0: all cells react alike. Higher: big cells react slower than small ones.");
 	}
 
 	void draw_contact_controls()

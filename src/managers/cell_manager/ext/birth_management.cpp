@@ -199,15 +199,14 @@ void CellManager::create_weak_offspring(uint32_t parent_id)
 	// setting the child cell properties
 	child_cell->copy(*parent_cell);   // assumes this also copies tendon_genome
 	child_cell->mutate();
-	child_cell->apply_to_body(child_body);
+	child_cell->apply_initial_mass_to_body(child_body);
 
 	child_cell->set<CellGenome::Amplitude>(0.01f);
 	child_cell->set<CellGenome::VerticalShift>(0.05f);
 
 	int32_t tendon_id = create_tendon(parent_id, pair.cell_id);
-	if (tendon_id < 0) // potential error here
+	if (tendon_id < 0)
 	{
-		std::cout << " birthmanagement.cpp line 190 - bad call\n";
 		return;
 	}
 	Tendon* tendon = all_tendons_.at(tendon_id);

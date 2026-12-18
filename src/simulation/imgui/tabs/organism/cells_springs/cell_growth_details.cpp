@@ -11,7 +11,7 @@ namespace
 	// ── Progress: mass and ceiling against the plateau, rate against where it started ──
 	void draw_progress_bars(const GrowthView& v)
 	{
-		stat_bar("Mass", v.mass, v.bar_scale, col_mass, 0.f, "%.1f / %.1f");
+		stat_bar("InitialMass", v.mass, v.bar_scale, col_mass, 0.f, "%.1f / %.1f");
 		stat_bar("Ceiling", v.ceiling, v.bar_scale, col_ceiling, 0.f, "%.1f / %.1f");
 		stat_bar("Rate", v.rate, v.initial_rate, col_ceiling, 0.f, "%.4f / %.4f");
 		ImGui::Spacing();
@@ -132,7 +132,7 @@ namespace
 	void draw_growth_genes(const Cell& c)
 	{
 		section("Genes");
-		gene_row<CellGenome::Mass>(c);
+		gene_row<CellGenome::InitialMass>(c);
 		gene_row<CellGenome::InitialGrowthRate>(c);
 		gene_row<CellGenome::GrowthDecay>(c);
 	}

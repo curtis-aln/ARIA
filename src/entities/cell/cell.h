@@ -53,6 +53,14 @@ namespace bite
 	}
 }
 
+struct CellExceptions
+{
+	bool immune = false;
+	bool friction_energy_loss = true;
+	bool old_age_decay = true;
+	bool maintenance_cost = true;
+};
+
 
 struct Cell : public CellGenome, CellSettings
 {
@@ -61,6 +69,8 @@ struct Cell : public CellGenome, CellSettings
 	float max_nutrients;
 	float max_integrity;
 	float max_energy;
+
+	float old_age_threshold = 0.f; // the age at which the cell starts to decay, based on its mass
 
 
 private:
@@ -71,7 +81,7 @@ private:
 	float energy = initial_energy;
 	float integrity = max_integrity;
 
-	float mass_curve_ceiling = get<Mass>();
+	float mass_curve_ceiling = get<InitialMass>();
 	float growth_rate = get<InitialGrowthRate>();
 	growth::TickReport last_growth_{};     // what the most recent grow() call decided, for the debug UI
 	float total_growth_energy_ = 0.f;      // lifetime energy spent on growth
@@ -179,7 +189,7 @@ public:
 	// ------------ Cell functionality ------------
 	void update_statistics();
 	float drag_coeff() const;
-	void update_organics(bool immune, bool drag_energy_loss, bool old_age_death);
+	void update_organics(const float mass, CellExceptions exceptions);
 
 	[[nodiscard]] bool eat(const float nutrients);
 
@@ -214,15 +224,17 @@ public:
 	[[nodiscard]] static float age_of_full_decay();
 
 	void give_birth_to(Cell& child, const bool mutate);
-
+	
 	static sf::Vector2f get_pos_nearby_min_max(const sf::Vector2f parent_pos, float min_radius, float max_mass);
+
+	void mass_maintenance_cost(float mass);
 
 
 private:
 	// ------------ Organics sub-steps, run in this order by update_organics ------------
 	void apply_immunity();
 	void apply_drag_energy_loss(const bool old_age_decay);
-	void apply_old_age_decay();
+	void apply_old_age_decay(float mass);
 	void flush_deltas();
 	void check_death();       // returns true (and sets dead_) if energy or integrity hit 0
 	void update_reproduction_flag();

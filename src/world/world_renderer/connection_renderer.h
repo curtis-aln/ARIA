@@ -154,6 +154,7 @@ private:
 		const float t = distance_ratio(dist, conn.min_dist, conn.max_dist);
 		const float thickness = ConnectionSettings::min_thickness +
 			(ConnectionSettings::max_thickness - ConnectionSettings::min_thickness) * (1.f - t);
+
 		//const sf::Color color = lerp_color(ConnectionSettings::min_color, ConnectionSettings::max_color, conn.tension);
 		sf::Vector2f normal{ 0.f, 0.f };
 		if (dist > 0.0001f)

@@ -17,7 +17,7 @@
 
 namespace
 {
-	constexpr float body_min_zoom = 0.05f;           // below this the absorb and body layers are skipped
+	constexpr float body_min_zoom = 0.01f;           // below this the absorb and body layers are skipped
 	constexpr float spring_min_zoom = 0.012f;        // below this springs aren't drawn at all
 	constexpr float spring_curve_min_zoom = 0.08f;   // below this springs are drawn straight (curves aren't visible)
 

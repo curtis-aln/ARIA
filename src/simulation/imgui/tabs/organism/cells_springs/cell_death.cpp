@@ -26,7 +26,7 @@ namespace
 		constexpr float    k_target = 2.f;
 
 		uint32_t lo = 0;
-		uint32_t hi = std::max(1u, static_cast<uint32_t>(CellSettings::old_age_threshold));
+		uint32_t hi = std::max(1u, static_cast<uint32_t>(2000)); // todo
 		while (Cell::old_age_cost_mult_at(hi) < k_target)
 		{
 			if (hi >= k_max_search_age)
@@ -69,7 +69,7 @@ namespace
 	{
 		DeathView v;
 		v.age = static_cast<float>(c.internal_clock_);
-		v.onset = static_cast<float>(CellSettings::old_age_threshold);
+		v.onset = static_cast<float>(2000); // todo
 		v.rate = CellSettings::old_age_decay_growth_rate;
 		v.age_at_double = age_where_cost_doubles();
 

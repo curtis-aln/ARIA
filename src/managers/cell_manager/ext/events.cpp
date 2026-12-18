@@ -111,7 +111,7 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 			if (!cell || gene >= CellGenome::gene_count)
 				return;
 			cell->set_phenotypes({ { gene, cmd.float_val } });
-			cell->apply_to_body(bodies_->at(cell->body_id_));   // Mass gene drives the body, harmless for the others
+			cell->apply_initial_mass_to_body(bodies_->at(cell->body_id_));   // Mass gene drives the body, harmless for the others
 		};
 	const auto set_tendon_gene = [&](const size_t gene)
 		{
@@ -250,7 +250,7 @@ void CellManager::mutate_selected_protozoa()
 		Cell* cell = all_cells_.at(fake_cell.id_);
 		Body* body = bodies_->at(cell->body_id_);
 		cell->mutate();
-		cell->apply_to_body(body);
+		cell->apply_initial_mass_to_body(body);
 	}
 }
 

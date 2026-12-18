@@ -32,7 +32,7 @@ struct CellSettings
 	inline static const float growth_rate_cap = 2.f;
 
 	// Old age and death
-	inline static int old_age_threshold = 2000;
+	//inline static int old_age_threshold = 2000;
 	inline static float old_age_decay_growth_rate = 0.000'350f; // extra multiplier per tick past the threshold
 	
 

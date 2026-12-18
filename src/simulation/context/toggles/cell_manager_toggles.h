@@ -12,6 +12,7 @@ struct CellManagerToggles
 	bool work_done_energy = true;
 	bool friction_energy_loss = true;
 	bool old_age_death = true;
+	bool maintenance_cost = true;
 
 	bool min_speed_tax = false;
 

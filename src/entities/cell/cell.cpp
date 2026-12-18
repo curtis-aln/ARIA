@@ -98,7 +98,7 @@ void Cell::give_birth_to(Cell& child, const bool mutate)
 
 void Cell::set_init_mass_curve_ceiling()
 {
-	mass_curve_ceiling = get<Mass>();
+	mass_curve_ceiling = get<InitialMass>();
 	growth_rate = get<InitialGrowthRate>();
 	last_growth_ = {};
 	total_growth_energy_ = 0.f;
@@ -140,23 +140,26 @@ float Cell::drag_coeff() const
 	return CellSettings::drag_min + sinwave_current_value_ * (CellSettings::drag_max - CellSettings::drag_min);
 }
 
-void Cell::update_organics(bool immune, bool friction_energy_loss, bool old_age_decay)
+void Cell::update_organics(const float mass, CellExceptions exceptions)
 {
 	phase_ = osc::wrap_two_pi(phase_ + get<Frequency>());
 	sinwave_current_value_ = calculate_sin_output();
 	cell_calculated_drag_ = drag_coeff();
 
 	// If the cell has been marked with immunity, its integrity can never drain
-	if (immune)
+	if (exceptions.immune)
 		apply_immunity();
 
 	// If the cell is old enough, it will start to decay
-	if (old_age_decay)
-		apply_old_age_decay();
+	if (exceptions.old_age_decay)
+		apply_old_age_decay(mass);
+
+	if (exceptions.maintenance_cost)
+		mass_maintenance_cost(mass);
 
 	// If the cell is gripping onto the world, it costs energy
-	if (friction_energy_loss)
-		apply_drag_energy_loss(old_age_decay);
+	if (exceptions.friction_energy_loss)
+		apply_drag_energy_loss(exceptions.old_age_decay);
 
 	// This turns the nutrient's collected into energy.
 	process_nutrients();
@@ -190,10 +193,20 @@ void Cell::apply_drag_energy_loss(const bool old_age_decay)
 	delta_energy -= cost * old_age_mult;
 }
 
-void Cell::apply_old_age_decay()
+void Cell::mass_maintenance_cost(float cell_mass)
+{
+	/* the cell has a maintenance cost based on its mass, this is to prevent cells from growing too large and to encourage reproduction */
+	static float mass_maintenance_cost_const = 0.00005f; // energy lost per 1 mass of cell per tick
+
+	const float cost = cell_mass * mass_maintenance_cost_const;
+	delta_energy -= cost;
+}
+
+void Cell::apply_old_age_decay(float cell_mass)
 {
 	/* In order to accurately create an old age death effect, we can make the cell's movement more costly as it ages, this encorages reproduction and
 	also encorages older cells to slow down to preserve their life. This variable is multiplied by the drag cost */
+	old_age_threshold = cell_mass * 250.f;
 	if (internal_clock_ <= old_age_threshold)
 		return;
 
@@ -320,7 +333,8 @@ bool Cell::eat(const float nutrients)
 
 float Cell::old_age_cost_mult_at(const uint32_t age)
 {
-	if (age <= static_cast<uint32_t>(old_age_threshold))
+	const float thresh = 2000; // TODO
+	if (age <= static_cast<uint32_t>(thresh))
 		return 1.f;
-	return 1.f + static_cast<float>(age - old_age_threshold) * old_age_decay_growth_rate;
+	return 1.f + static_cast<float>(age - thresh) * old_age_decay_growth_rate;
 }

@@ -118,7 +118,13 @@ void CellManager::update_cell(Cell* cell)
 {
 	Body* body = bodies_->at(cell->body_id_);
 	cell->update_statistics();
-	cell->update_organics(spawn_immune, toggles_.friction_energy_loss, toggles_.old_age_death);
+
+	cell->update_organics(body->get_mass(), {
+	.immune = spawn_immune,
+	.friction_energy_loss = toggles_.friction_energy_loss,
+	.old_age_decay = toggles_.old_age_death,
+	.maintenance_cost = toggles_.maintenance_cost
+		});
 	
 	const float delta_mass = cell->grow(body->get_mass());
 	body->add_mass(delta_mass);
@@ -456,7 +462,7 @@ CellBodyPair CellManager::create_cell(sf::Vector2f position, bool random_genetic
 	{
 		cell->randomize();
 	}
-	cell->apply_to_body(body);
+	cell->apply_initial_mass_to_body(body);
 
 	body->set_radius();
 

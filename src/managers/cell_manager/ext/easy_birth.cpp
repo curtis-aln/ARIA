@@ -410,7 +410,7 @@ void CellManager::create_offspring(Cell& parent, Body& parent_body, Cell& child,
 
 	parent.give_birth_to(child, mutate);
 
-	child.apply_to_body(&child_body);
+	child.apply_initial_mass_to_body(&child_body);
 	child.set_init_mass_curve_ceiling();
 	child.phase_ = parent.phase_;   // newborn starts in step with its parent
 	child.set_max_energy_nut_integrity(child_body.get_mass());
