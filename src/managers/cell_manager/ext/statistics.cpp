@@ -70,7 +70,7 @@ void CellManager::update_100frame_stats(int iterations)
 
 void CellManager::update_protozoa_tracker()
 {
-	protozoa_tracker_.update_primitive(selected_cell_id_, all_cells_, all_tendons_, *bodies_);
+	protozoa_tracker_.update_primitive(all_cells_, all_tendons_, *bodies_);
 }
 
 void CellManager::update_statistics()

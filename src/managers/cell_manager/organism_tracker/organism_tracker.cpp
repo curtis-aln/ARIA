@@ -8,20 +8,21 @@
 // Public entry point
 // ================================================================================================
 
-void OrganismTracker::update_primitive(const uint32_t selected_cell_id,
+void OrganismTracker::update_primitive(
     const o_vector<Cell>& all_cells,
     const o_vector<Tendon>& all_springs,
     const o_vector<Body>& all_bodies)
 {
-    if (selected_cell_id == invalid_cell_id)
+    if (selected_id == -1 || selected_id >= all_cells.size())
     {
-        deactivate();
-        return;
+		deactivate();
+		return;
     }
 
-    original_selected_cell_id = static_cast<int>(selected_cell_id);
 
-    const Cell* selected_cell = all_cells.at(selected_cell_id);
+    original_selected_cell_id = static_cast<int>(selected_id);
+
+    const Cell* selected_cell = all_cells.at(selected_id);
     const Body* selected_body = selected_cell ? all_bodies.at(selected_cell->body_id_) : nullptr;
     if (selected_cell == nullptr || selected_body == nullptr)
     {

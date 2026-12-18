@@ -15,9 +15,9 @@
 
 bool CellManager::deselect_cell()
 {
-	if (selected_cell_id_ == -1)
+	if (protozoa_tracker_.selected_id == -1)
 		return false;
-	selected_cell_id_ = -1;
+	protozoa_tracker_.selected_id = -1;
 	protozoa_tracker_.is_active = false;
 
 	return true;
@@ -59,9 +59,9 @@ void CellManager::update(int iterations)
 	add_new_cells_to_grid();
 
 	// if we have a selected cell and it has died, we need to deselect it to avoid null errors
-	if (selected_cell_id_ == -1 || !all_cells_.at(selected_cell_id_)->is_alive())
+	if (protozoa_tracker_.selected_id == -1 || !all_cells_.at(protozoa_tracker_.selected_id)->is_alive())
 	{
-		deselect_cell();
+		protozoa_tracker_.deactivate();
 	}
 	// NOTE:
 	// the order MUST be reproduction -> death -> updating
@@ -365,7 +365,7 @@ Cell* CellManager::find_cell_at_point(const sf::Vector2f mouse_position, bool ma
 			// so it can be used in other parts of the program (like rendering debug info for the selected cell).
 			if (make_selected_cell)
 			{
-				selected_cell_id_ = cell->id_;
+				protozoa_tracker_.selected_id = cell->id_;
 				protozoa_tracker_.is_active = true;
 			}
 			return cell;
@@ -385,9 +385,9 @@ void CellManager::fill_snapshot(SimSnapshot& snapshot, sf::FloatRect& visible_bo
 const sf::Vector2f CellManager::get_selected_protozoa_pos() const
 {
 	// This function returns the position of the selected protozoa and 0, 0 if there is none
-	if (selected_cell_id_ != -1)
+	if (protozoa_tracker_.selected_id != -1)
 	{
-		Body* body = bodies_->at(all_cells_.at(selected_cell_id_)->body_id_);
+		Body* body = bodies_->at(all_cells_.at(protozoa_tracker_.selected_id)->body_id_);
 		return body->get_pos();
 	}
 	return { 0.f, 0.f };
@@ -410,10 +410,10 @@ Body* CellManager::get_cell_body(int cell_id)
 
 void CellManager::drag_selected_cell_to_point(const sf::Vector2f& target_position, const float move_fraction)
 {
-	if (selected_cell_id_ == -1)
+	if (protozoa_tracker_.selected_id == -1)
 		return;
 
-	Body* body = bodies_->at(all_cells_.at(selected_cell_id_)->body_id_);
+	Body* body = bodies_->at(all_cells_.at(protozoa_tracker_.selected_id)->body_id_);
 	body->set_pos(target_position);
 
 	const sf::Vector2f mouse_pos = m_window_->mapPixelToCoords(sf::Mouse::getPosition(*m_window_));

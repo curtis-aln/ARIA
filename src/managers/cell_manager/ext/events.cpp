@@ -242,7 +242,7 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 
 void CellManager::mutate_selected_protozoa()
 {
-	if (selected_cell_id_ == -1 || protozoa_tracker_.is_active == false)
+	if (protozoa_tracker_.selected_id == -1 || protozoa_tracker_.is_active == false)
 		return;
 
 	for (Cell& fake_cell : protozoa_tracker_.cells)
@@ -256,7 +256,7 @@ void CellManager::mutate_selected_protozoa()
 
 bool CellManager::is_protozoa_selected()
 {
-	return selected_cell_id_ != -1 && protozoa_tracker_.is_active;
+	return protozoa_tracker_.selected_id != -1 && protozoa_tracker_.is_active;
 }
 
 void CellManager::inject_selected_protozoa(bool is_energy, float amount)
@@ -280,7 +280,7 @@ void CellManager::inject_selected_protozoa(bool is_energy, float amount)
 void CellManager::kill_selected_protozoa()
 {
 	// every cell and tendon in the current selected protozoa is removed from the world
-	if (selected_cell_id_ == -1 || protozoa_tracker_.is_active == false)
+	if (protozoa_tracker_.selected_id == -1 || protozoa_tracker_.is_active == false)
 		return;
 
 	for (Cell& cell : protozoa_tracker_.cells)
@@ -297,7 +297,7 @@ void CellManager::force_reproduce_selected_protozoa()
 {
 	// every cell in the current selected protozoa is forced to reproduce by making their nutrients, energy, and integrity reach
 	// their minimum reproduction thresholds
-	if (selected_cell_id_ == -1 || protozoa_tracker_.is_active == false)
+	if (protozoa_tracker_.selected_id == -1 || protozoa_tracker_.is_active == false)
 		return;
 
 	for (Cell& fake_cell : protozoa_tracker_.cells)
@@ -316,7 +316,7 @@ void CellManager::force_reproduce_selected_protozoa()
 
 void CellManager::clone_selected_protozoa()
 {
-	if (selected_cell_id_ == -1 || protozoa_tracker_.is_active == false)
+	if (protozoa_tracker_.selected_id == -1 || protozoa_tracker_.is_active == false)
 		return;
 
 	sf::Vector2f parent_center = protozoa_tracker_.position;

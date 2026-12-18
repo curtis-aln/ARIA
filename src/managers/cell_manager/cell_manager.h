@@ -93,9 +93,6 @@ class CellManager : protected CellManagerSettings
 	FixedSpan<obj_idx> nearby_food_ids{ total_max_capacity };
 	FixedSpan<obj_idx> nearby_cell_ids{ total_max_capacity };
 
-	// The user can click on a protozoa to select it for debugging purposes. we store a pointer to it here.
-	int32_t selected_cell_id_ = -1;
-
 	// header
 	std::deque<float> recent_lifetimes_;
 	float recent_lifetimes_sum_ = 0.f; // a vector storing the lifetimes of the 500 most recent protozoa deaths, used to calculate average_lifetime_
@@ -198,7 +195,12 @@ public:
 
 	// selected cell management
 	bool deselect_cell();
-	const Cell* get_selected_cell() const { return all_cells_.at(selected_cell_id_); }
+
+	const Cell* get_selected_cell() const
+	{ 
+		cell_idx id = protozoa_tracker_.selected_id;
+		return all_cells_.at(id); 
+	}
 
 	// public statistics
 	CellManagerStatistics& get_statistics() { return statistics_; }

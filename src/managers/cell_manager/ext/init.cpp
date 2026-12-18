@@ -69,7 +69,8 @@ void CellManager::reset_cell_manager()
 	connection_requests.clear();
 	recent_lifetimes_.clear();
 	distribution_.clear();
-	selected_cell_id_ = -1;
+	
+	protozoa_tracker_.deactivate();
 
 	statistics_.reset();
 

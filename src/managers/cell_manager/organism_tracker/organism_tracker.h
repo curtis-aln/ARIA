@@ -97,7 +97,7 @@ public:
     // ---- public API -----------------------------------------------------------------------
 
     // Rebuilds the organism from the selected cell and refreshes every statistic.
-    void update_primitive(uint32_t selected_cell_id,
+    void update_primitive(
         const o_vector<Cell>& all_cells,
         const o_vector<Tendon>& all_springs,
         const o_vector<Body>& all_bodies);
@@ -117,8 +117,10 @@ public:
     bool is_cell_already_found(const Cell* cell) const;
     const Tendon* find_if_tendon_connects_to_cell(const Cell* cell, const o_vector<Tendon>& all_tendons) const;
 
-private:
     void deactivate();
+
+private:
+ 
 
     void collect_connected(const o_vector<Cell>& all_cells,
         const o_vector<Tendon>& all_springs,
