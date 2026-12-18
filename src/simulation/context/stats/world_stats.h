@@ -26,6 +26,8 @@ struct WorldStatistics
 	float tracked_generation_ = 0.f;
 	float frames_since_last_gen_change_ = 0.f;
 
+	float iteration_clock_dt = 0.f; // time since last iteration, in seconds
+
 	void reset()
 	{
 		frames_per_generation = -1.f;

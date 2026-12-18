@@ -102,6 +102,7 @@ void World::drag_selected_cell_logic(const InputState& input)
 void World::tick_sim()
 {
 	iteration_clock_.tick();
+	statistics_.iteration_clock_dt = iteration_clock_.get_delta_time();
 	statistics_.iterations_ = ++tick_count_;      // always advances, even with stats off
 
 	food_manager_.update(tick_count_);

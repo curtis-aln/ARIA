@@ -76,6 +76,9 @@ class Simulation : SimulationSettings
 	ImagingController m_imaging_;
 	ImagingStyle m_imaging_style_{};
 
+	float m_backdrop_speed_ = 1.f;
+	float backdrop_dt(const SimSnapshot& snap, float dt);
+
 	World           m_world_{};
 	ControlPanel    m_control_panel_;
 	

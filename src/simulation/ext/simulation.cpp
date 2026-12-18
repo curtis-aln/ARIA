@@ -62,6 +62,23 @@ namespace
 
 namespace { constexpr float k_camera_follow_rate = 6.f; }  // per second, see note below
 
+namespace
+{
+	constexpr float k_backdrop_ref_ips = 60.f;   // iterations per second that feels like speed 1.0
+	constexpr float k_backdrop_max_speed = 8.f;
+	constexpr float k_backdrop_ease = 1.f;       // per second: how fast the speed follows the sim rate
+}
+
+float Simulation::backdrop_dt(const SimSnapshot& snap, const float dt)
+{
+	float ips = snap.world_toggles.paused ? 0.f : snap.world_stats.iterations_per_second;
+	if (!std::isfinite(ips)) ips = 0.f;
+
+	const float target = std::clamp(ips / k_backdrop_ref_ips, 0.f, k_backdrop_max_speed);
+	m_backdrop_speed_ += (target - m_backdrop_speed_) * (1.f - std::exp(-k_backdrop_ease * std::min(dt, 0.1f)));
+	return dt * m_backdrop_speed_;
+}
+
 void Simulation::run_simulation()
 {
 	t_role = ThreadRole::Render;
@@ -212,8 +229,8 @@ void Simulation::render()
 	m_window_.clear(imaging.override_clear ? sf::Color(byte(imaging.clear.r), byte(imaging.clear.g), byte(imaging.clear.b)) : window_color);
 
 	if (toggles_.m_rendering_)
-	{
-		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, dt, focus_depth, imaging);
+	{		
+		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, backdrop_dt(snap, dt), focus_depth, imaging);
 		m_backdrop_.draw_back(m_window_);
 		m_world_.render(snap, camera_.get_world_mouse_pos());
 		m_backdrop_.draw_front(m_window_);
