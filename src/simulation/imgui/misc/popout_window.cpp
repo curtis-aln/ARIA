@@ -3,6 +3,17 @@
 #include <implot.h>
 #include <optional>
 
+#include <algorithm>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <Windows.h>
+#endif
+
 namespace
 {
 	void activate(sf::RenderWindow& w) { static_cast<void>(w.setActive(true)); }
@@ -98,7 +109,7 @@ void PopoutWindow::raise()
 	if (m_open_) m_win_.requestFocus();
 }
 
-bool PopoutWindow::frame(const std::function<void(ImVec2)>& body)
+bool PopoutWindow::frame(const std::function<void(ImVec2 size)>& body, const std::function<void()>& pre_update)
 {
 	if (!m_open_) return false;
 
@@ -142,6 +153,8 @@ bool PopoutWindow::frame(const std::function<void(ImVec2)>& body)
 	sf::Time dt = m_clock_.restart();
 	if (dt.asSeconds() <= 0.f) dt = sf::seconds(1.f / 60.f);
 
+	if (pre_update) pre_update();
+
 	ImGui::SFML::Update(m_win_, dt);
 
 	const auto sz = m_win_.getSize();
@@ -156,4 +169,33 @@ bool PopoutWindow::frame(const std::function<void(ImVec2)>& body)
 	ImGui::SFML::SetCurrentWindow(*m_main_);
 	activate(*m_main_);
 	return true;
+}
+
+void PopoutWindow::set_opacity(const float alpha)
+{
+#ifdef _WIN32
+	if (!m_open_) return;
+	const HWND h = static_cast<HWND>(m_win_.getNativeHandle());
+	const LONG_PTR ex = GetWindowLongPtr(h, GWL_EXSTYLE);
+	if (alpha >= 0.999f)
+	{
+		SetWindowLongPtr(h, GWL_EXSTYLE, ex & ~static_cast<LONG_PTR>(WS_EX_LAYERED));
+		return;
+	}
+	SetWindowLongPtr(h, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+	SetLayeredWindowAttributes(h, 0, static_cast<BYTE>(std::clamp(alpha, 0.25f, 1.f) * 255.f + 0.5f), LWA_ALPHA);
+#else
+	static_cast<void>(alpha);
+#endif
+}
+
+void PopoutWindow::set_always_on_top(const bool on)
+{
+#ifdef _WIN32
+	if (!m_open_) return;
+	SetWindowPos(static_cast<HWND>(m_win_.getNativeHandle()), on ? HWND_TOPMOST : HWND_NOTOPMOST,
+		0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#else
+	static_cast<void>(on);
+#endif
 }

@@ -40,7 +40,11 @@ public:
 	// `size` is the OS window's client size. Returns false if the user closed the OS window this frame
 	// (the pop-out has then already been torn down). Call from the middle of the main window's frame:
 	// the main ImGui / ImPlot / ImGui-SFML contexts are restored before returning.
-	bool frame(const std::function<void(ImVec2 size)>& body);
+	bool frame(const std::function<void(ImVec2 size)>& body, const std::function<void()>& pre_update = {});
+
+
+	void set_opacity(float alpha);       // 0.25 to 1, Windows only
+	void set_always_on_top(bool on);     // Windows only
 
 private:
 	sf::RenderWindow  m_win_;

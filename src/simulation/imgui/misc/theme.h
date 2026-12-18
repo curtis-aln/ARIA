@@ -2,6 +2,15 @@
 #include <imgui.h>
 #include <implot.h>
 
+inline ImGuiStyle g_base_style;   // pristine theme, captured once, context independent
+
+inline void apply_style_scale(const float s)
+{
+	ImGuiStyle& st = ImGui::GetStyle();
+	st = g_base_style;            // always from the base so scales never compound
+	st.ScaleAllSizes(s);
+}
+
 inline void apply_aria_theme()
 {
 	ImGuiStyle& s = ImGui::GetStyle();
@@ -76,6 +85,8 @@ inline void apply_aria_theme()
 #if IMGUI_VERSION_NUM >= 19200
 	c[ImGuiCol_InputTextCursor] = { 0.72f, 0.84f, 1.00f, 1.00f };
 #endif
+
+	g_base_style = s;
 }
 
 inline void apply_aria_implot_theme()

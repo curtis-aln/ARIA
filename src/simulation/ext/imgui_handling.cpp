@@ -8,16 +8,19 @@
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
 #include <string.h>
+#include <algorithm>
 
 
 void Simulation::init_imGUI()
 {
-	if (!ImGui::SFML::Init(m_window_))
+	if (!ImGui::SFML::Init(m_window_, false))   // no built-in font: FontManager builds the atlas
 		std::cerr << "[ERROR]: Failed to initialize ImGui-SFML\n";
 
 	apply_aria_theme();
 
-	ImGui::GetIO().FontGlobalScale = ui_scale_percent / 100.f;
+	m_control_panel_.appearance().ui_scale =
+		std::clamp((ui_scale_percent > 0.f ? ui_scale_percent : 100.f) / 100.f, 0.5f, 2.f);
+	m_control_panel_.init_appearance();
 
 	m_control_panel_.set_main_window(m_window_);
 
@@ -29,13 +32,15 @@ void Simulation::init_imGUI()
 
 void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 {
+	m_control_panel_.apply_appearance();   // atlas rebuilds happen only here, before NewFrame
 	ImGui::SFML::Update(m_window_, sf::seconds(dt));
 
 	SimulationToggles  sim_copy = toggles_;
 	WorldToggles       world_copy = snap.world_toggles;
 	FoodToggles        food_copy = snap.food_toggles;
 	CellManagerToggles cell_copy = snap.cell_toggles;
-	UiContext ctx{ sim_copy, cell_copy, world_copy, food_copy, m_cmd_mutex, m_commands, m_render_commands_ };
+	UiContext ctx{ sim_copy, cell_copy, world_copy, food_copy, m_cmd_mutex, m_commands, m_render_commands_,
+			   m_control_panel_.appearance() };
 
 	m_control_panel_.draw(snap, ctx, dt);
 

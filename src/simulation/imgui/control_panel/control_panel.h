@@ -1,15 +1,18 @@
 #pragma once
 #include "../../context/sim_snapshot.h"
 #include "../misc/popout_window.h"
+#include "../misc/appearance.h"
 #include "../tabs/i_tab.h"
 #include <functional>
 #include <memory>
 #include <simulation/context/sim_command.h>
 #include <vector>
 
+#include "../misc/font_manager.h"
+
 
 // Order must match the push_back order in ControlPanel::ControlPanel()
-enum class TabId : int { Simulation, Graphs, Organism, Grid, OVecDebug, Debug, Food };
+enum class TabId : int { Simulation, Graphs, Organism, Grid, OVecDebug, Debug, Food, Graphics };
 
 
 class ControlPanel
@@ -19,6 +22,8 @@ public:
 	~ControlPanel();
 
 	WarningPopup warnings;
+
+	Appearance& appearance() { return m_appearance_; }
 
 	// Call once with the sf::RenderWindow that ImGui-SFML was initialised with.
 	// Without it the "Pop out" button is disabled.
@@ -41,6 +46,9 @@ public:
 	// outlives it (the destructor does this too).
 	void close_popout();
 
+	void init_appearance();    // after ImGui::SFML::Init, before the first Update
+	void apply_appearance();   // top of every frame, before ImGui::SFML::Update
+
 private:
 	void draw_docked(const SimSnapshot& snap, UiContext& ctx);
 	void draw_popped_out(const SimSnapshot& snap, UiContext& ctx);
@@ -53,11 +61,20 @@ private:
 	bool m_collapsed_ = false;
 	bool m_visible_ = true;
 
-	float m_bg_alpha_ = 0.94f;
+	void draw_appearance_popup();
+	float            m_scale_edit_ = 1.f;
+	ContextFontState m_popout_font_state_;
+	float            m_popout_alpha_applied_ = -1.f;
+	int              m_popout_top_applied_ = -1;
+
+	Appearance m_appearance_;
 
 	// ── Pop-out ───────────────────────────────────────────────────────────
 	bool              m_popped_out_ = false;
 	sf::RenderWindow* m_main_ = nullptr;
 	PopoutWindow      m_popout_;
 	std::function<void()> m_popout_init_;
+
+	FontManager      m_fonts_;
+	ContextFontState m_main_font_state_;
 };

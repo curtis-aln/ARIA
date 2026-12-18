@@ -4,6 +4,13 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <vector>
+
+#include "ui_scale.h"
+#include "theme.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -39,14 +46,52 @@ inline const std::filesystem::path& exe_dir()
 	return dir;
 }
 
-// Relative to the exe first, then as given (absolute paths pass straight through).
-inline std::string resolve_media_path(const std::string& relative)
+inline std::filesystem::path resolve_media_file(const std::string& relative)
 {
 	std::error_code ec;
 	const auto candidate = exe_dir() / relative;
-	if (std::filesystem::exists(candidate, ec))
-		return candidate.string();
-	return relative;   // lets SFML report its own error
+	return std::filesystem::exists(candidate, ec) ? candidate : std::filesystem::path(relative);
+}
+
+inline std::string resolve_media_path(const std::string& relative)
+{
+	return resolve_media_file(relative).string();
+}
+
+struct FontFile
+{
+	std::string name;       // "Roboto Bold"
+	std::string relative;   // "media/fonts/Roboto-Bold.ttf"
+};
+
+inline std::vector<FontFile> list_media_fonts(const std::string& dir = "media/fonts")
+{
+	std::vector<FontFile> out;
+	std::error_code ec;
+	for (std::filesystem::directory_iterator it(exe_dir() / dir, ec), end; !ec && it != end; it.increment(ec))
+	{
+		if (!it->is_regular_file(ec)) continue;
+		std::string ext = it->path().extension().string();
+		std::transform(ext.begin(), ext.end(), ext.begin(),
+			[](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		if (ext != ".ttf" && ext != ".otf") continue;
+
+		std::string name = it->path().stem().string();
+		std::replace_if(name.begin(), name.end(), [](const char c) { return c == '-' || c == '_'; }, ' ');
+		out.push_back({ std::move(name), dir + "/" + it->path().filename().string() });
+	}
+	std::sort(out.begin(), out.end(), [](const FontFile& a, const FontFile& b) { return a.name < b.name; });
+	return out;
+}
+
+inline std::vector<char> read_font_bytes(const std::string& relative)
+{
+	std::ifstream f(resolve_media_file(relative), std::ios::binary | std::ios::ate);
+	if (!f) return {};
+	std::vector<char> data(static_cast<std::size_t>(f.tellg()));
+	f.seekg(0);
+	f.read(data.data(), static_cast<std::streamsize>(data.size()));
+	return f ? data : std::vector<char>{};
 }
 
 struct TextPacket

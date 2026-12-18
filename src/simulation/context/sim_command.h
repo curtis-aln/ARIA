@@ -5,6 +5,8 @@
 #include "toggles/cell_manager_toggles.h"
 #include "toggles/food_manager_toggles.h"
 
+#include "../imgui/misc/appearance.h"
+
 #include <mutex>
 #include <queue>
 
@@ -205,7 +207,9 @@ struct UiContext
 
 	std::mutex& cmd_mutex;
 	std::queue<SimCommand>& commands;    // -> sim thread
+
 	std::vector<SimCommand>& render_commands;  // -> render thread, no lock
+	Appearance& appearance;                    // render-owned UI look
 
 	void push(SimCommand cmd)
 	{

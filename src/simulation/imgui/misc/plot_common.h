@@ -5,6 +5,8 @@
 #include <implot.h>
 #include <span>
 
+#include "ui_scale.h"
+
 // ImPlot helpers shared by every tab that draws a small embedded plot.
 
 // Transparent frame / background / border so the surrounding card shows through.
@@ -43,7 +45,7 @@ inline void draw_window_combo(int& selected, const std::span<const int> windows)
 	char current_label[16];
 	format(windows[selected], current_label);
 
-	ImGui::SetNextItemWidth(k_window_combo_w);
+	ImGui::SetNextItemWidth(ui::px(k_window_combo_w));
 	if (ImGui::BeginCombo("##win", current_label))
 	{
 		for (int i = 0; i < static_cast<int>(windows.size()); ++i)

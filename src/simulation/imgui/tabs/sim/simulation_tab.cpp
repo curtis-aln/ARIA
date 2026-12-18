@@ -270,10 +270,7 @@ void SimulationTab::draw_view_panel(const SimSnapshot& snap, UiContext& ctx, con
 {
 	TabPanel panel("UI & Camera", w, h);
 
-	ImGui::SetNextItemWidth(-1.f);
-	if (ImGui::SliderFloat("##uiscale", &m_ui_scale_, 50.f, 200.f, "UI Scale %.0f%%"))
-		ImGui::GetIO().FontGlobalScale = m_ui_scale_ / 100.f;
-	tip("Scale the UI text, and with it the widgets. Does not change the simulation view.");
+	ImGui::TextDisabled("UI scale and font: use the 'Aa' button in the panel header.");
 
 	cmd_slider_float(ctx, kSimSection, "", snap.sim_stats.camera_zoom, 0.0025f, 11.f, "Zoom %.3fx",
 		CommandType::SetZoomLevel,
