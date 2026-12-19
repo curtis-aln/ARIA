@@ -13,7 +13,7 @@ namespace lens_defaults
 	inline constexpr float k_grain = 0.05f;
 	inline constexpr float k_grain_size_px = 1.5f;
 
-	inline constexpr float k_world_blur_strength = 1.0f;
+	inline constexpr float k_world_blur_strength = 9.0f;
 
 	// focus
 	inline constexpr float k_dof_width = 1.0f;

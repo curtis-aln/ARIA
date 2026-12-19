@@ -24,7 +24,8 @@ uint32_t compute_grid_cell_count(float world_size, float target_cell_size)
 {
 	target_cell_size = std::max(target_cell_size, 1.f); // guard div-by-zero / negative sizes
 
-	const uint32_t raw_cells = static_cast<uint32_t>(std::ceil(world_size / target_cell_size));
+	const float cells = std::ceil(std::max(world_size, 0.f) / target_cell_size);
+	const uint32_t raw_cells = static_cast<uint32_t>(std::min(cells, 1073741824.f));
 	return std::bit_ceil(std::max(raw_cells, 1u)); // next power of 2, min 1
 }
 
@@ -60,6 +61,8 @@ void WorldRenderer::init_circle_renderers()
 	bool ok = absorb_renderer_.init_profile(m_window_, CellProfile::Absorb, max_cells);
 	ok = body_renderer_.init_profile(m_window_, CellProfile::Body, max_cells) && ok;
 	ok = rim_renderer_.init_profile(m_window_, CellProfile::Rim, max_cells) && ok;
+
+	ok = connection_renderer_.init() && ok;
 
 	if (!ok)
 		std::cout << "[Warning]: Failed to build the cell sprite textures." << std::endl;
@@ -137,7 +140,7 @@ void WorldRenderer::render_spatial_grids(const SimSnapshot& snapshot, const sf::
 	if (snapshot.world_toggles.draw_collision_grid) // renders the collision grid if the toggle is enabled
 		collision_grid_renderer_.render(*m_window_, mouse_pos, spatial_grid_query_radius);
 
-	if (snapshot.cell_toggles.show_newborn_grid) // remders the newborn grid if the toggle is enabled
+	if (snapshot.cell_toggles.show_newborn_grid) // renders the newborn grid if the toggle is enabled
 		newborn_grid_renderer_.render(*m_window_, mouse_pos, spatial_grid_query_radius);
 }
 

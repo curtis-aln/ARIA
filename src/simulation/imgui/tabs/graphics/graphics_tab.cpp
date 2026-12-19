@@ -92,6 +92,9 @@ void GraphicsTab::draw_cell_look_panel(const float w, const float h)
 	tip("Draw tendons with a soft glow.");
 	ImGui::BeginDisabled(!S::soft_tendons);
 	ImGui::SliderFloat("Tendon glow", &S::tendon_glow, 0.f, 2.f);
+
+	ImGui::SliderFloat("Tendon end fade", &CellLookSettings::tendon_end_fade, 0.f, 1.f);
+
 	ImGui::EndDisabled();
 }
 

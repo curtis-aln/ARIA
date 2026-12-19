@@ -21,7 +21,9 @@ struct CellLookSettings
 	inline static bool  rim_uses_outer = false; // true: tint the ring with the cell's outer colour, false: a lightened inner colour
 
 	inline static bool  soft_tendons = true;   // glowing ribbons instead of flat bars
-	inline static float tendon_glow = 0.7f;    // strength of the ribbons
+	inline static float tendon_glow = 1.5f;    // strength of the ribbons
+
+	inline static float tendon_end_fade = .1f; // 1 = soft tendons fade to nothing at the cell centre, 0 = full strength
 };
 
 // Needs a live GL context. Returns false if the texture could not be created.
@@ -31,5 +33,3 @@ bool build_cell_profile_texture(CellProfile profile, sf::Texture& out);
 // How a pass is combined with what is already on screen.
 sf::BlendMode cell_profile_blend(CellProfile profile);
 
-// Call from inside any tab's draw()
-void draw_cell_look_ui();

@@ -91,7 +91,10 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	using L = CellLookSettings;
 
 	const auto& rd = snapshot.render;
-	const size_t count = rd.positions.size();
+
+	const size_t count = std::min({ rd.positions.size(), rd.velocities.size(), rd.radii.size(),
+	rd.inner_colors.size(), rd.outer_colors.size() });
+
 	const float zoom = snapshot.sim_stats.camera_zoom;
 
 	assert(rd.velocities.size() == count && rd.radii.size() == count);
@@ -153,8 +156,7 @@ void WorldRenderer::render_tendons(const SimSnapshot& snapshot)
 	if (zoom < spring_min_zoom || snapshot.cell_toggles.show_only_newborns)
 		return;
 
-	const bool no_curves = zoom < spring_curve_min_zoom; // optimization, if you cant see the curves, dont render them
-	connection_renderer_.update(snapshot.render.tendon_connections, no_curves);
+	connection_renderer_.update(snapshot.render.tendon_connections);
 	connection_renderer_.draw(*m_window_);
 }
 

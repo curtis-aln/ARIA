@@ -12,26 +12,6 @@
 
 #include "cell_look/cell_look.h"
 
-inline sf::Texture generateCircleTexture(float radius)
-{
-	if (radius == 0)
-		return sf::Texture();
-
-	const auto r = static_cast<unsigned>(radius * 2.f);
-	sf::RenderTexture renderTexture({ r, r });
-	sf::CircleShape circle(radius);
-	circle.setFillColor(sf::Color::White);
-	circle.setOrigin({ radius, radius });
-	circle.setPosition({ radius, radius });
-	renderTexture.clear(sf::Color::Transparent);
-	renderTexture.draw(circle);
-	renderTexture.display();
-
-	sf::Texture tex = renderTexture.getTexture(); // copy BEFORE RenderTexture destructs
-	return tex;
-}
-
-
 class CircleBatchRenderer
 {
 	// The absorb profile is exactly zero beyond this many radii, so its fan ring can be trimmed to it
@@ -62,24 +42,7 @@ class CircleBatchRenderer
 	const ContactFans* contact_fans_ = nullptr;
 
 public:
-	explicit CircleBatchRenderer(sf::RenderWindow* window = nullptr, float circle_texture_radius = 0.f, size_t max_entities = 0)
-	{
-		init(window, circle_texture_radius, max_entities);
-	}
 
-	void init(sf::RenderWindow* window, float circle_texture_radius, size_t max_entities)
-	{
-		window_ = window;
-
-		max_circles_ = max_entities;
-		vertex_array.resize(max_entities * 6);   // optional: one-time allocation
-
-		texture = generateCircleTexture(circle_texture_radius);
-		texture.setSmooth(true);
-
-		// removes shimmer when zoomed out
-		texture.generateMipmap();
-	}
 
 	// One of the cell look passes: its own procedural texture, quad size and blend mode. Needs a live GL context.
 	[[nodiscard]] bool init_profile(sf::RenderWindow* window, const CellProfile profile, const size_t max_entities)
@@ -108,7 +71,7 @@ public:
 	// Fill this in place instead of set_colors() to skip a copy per frame. It must hold at least set_size() entries.
 	std::vector<sf::Color>& color_buffer() { return colors_; }
 
-	void set_colors(const std::vector<sf::Color>& colors) { colors_ = colors; }
+	
 	void set_positions(const std::vector<sf::Vector2f>& positions)
 	{
 		size_t size = positions.size();

@@ -12,7 +12,8 @@ namespace
 
 bool build_cell_profile_texture(const CellProfile profile, sf::Texture& out)
 {
-	constexpr unsigned n = k_texture_size;
+	const unsigned n = cell_profiles::is_tendon(profile) ? 256u : k_texture_size;
+
 	const float extent = cell_profiles::extent(profile);
 	const float inv = 2.f * extent / static_cast<float>(n);
 
@@ -42,5 +43,9 @@ sf::BlendMode cell_profile_blend(const CellProfile profile)
 
 	if (profile == CellProfile::Absorb) // dst.rgb *= 1 - src.rgb, destination alpha untouched
 		return sf::BlendMode(F::Zero, F::OneMinusSrcColor, E::Add, F::Zero, F::One, E::Add);
+
+	if (profile == CellProfile::TendonSolid)
+		return sf::BlendAlpha;
+
 	return sf::BlendAdd;
 }
