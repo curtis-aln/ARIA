@@ -17,8 +17,8 @@ namespace lens_defaults
 
 	// focus
 	inline constexpr float k_dof_width = 1.0f;
-	inline constexpr float k_focus_kick = 1.0f;
-	inline constexpr float k_focus_settle_s = 0.35f;
+	inline constexpr float k_focus_kick = .3f;
+	inline constexpr float k_focus_settle_s = 0.25f;
 	inline constexpr float k_bokeh_growth = 0.6f;
 }
 

@@ -1,10 +1,19 @@
 #pragma once
 #include <vector>
+#include <cstdint>
+
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <Utils/o_vec/o_vec_snapshot.h>
 #include <Utils/pheromones/pheromone_image.h>
 #include <world/world_renderer/connection.h>
+
+// A slice of the RenderData arrays holding one kind of entity, recorded by whoever appends them
+struct RenderRange
+{
+	uint32_t first = 0;
+	uint32_t count = 0;
+};
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  RenderData
@@ -14,6 +23,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 struct RenderData
 {
+	RenderRange cell_range, matter_range, food_range;
+
+	[[nodiscard]] RenderRange range_since(const size_t first) const
+	{
+		return { static_cast<uint32_t>(first), static_cast<uint32_t>(positions.size() - first) };
+	}
+
 	alignas(64) std::vector<sf::Vector2f> positions;
 	alignas(64) std::vector<sf::Vector2f> velocities;
 	alignas(64) std::vector<sf::Color>    outer_colors;
@@ -51,5 +67,7 @@ struct RenderData
 
 		ids.clear();
 		ages.clear();
+
+		cell_range = matter_range = food_range = {};
 	}
 };

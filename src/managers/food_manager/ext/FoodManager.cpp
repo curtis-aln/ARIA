@@ -138,6 +138,8 @@ void FoodManager::update_position_data(RenderData& food_data, int iterations)
 		food_data.outer_colors.push_back(outer_col_copy);
 
 	}
+
+	food_data.food_range = food_data.range_since(current_vector_size);
 }
 
 

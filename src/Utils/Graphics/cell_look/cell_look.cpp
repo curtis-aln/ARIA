@@ -10,11 +10,11 @@ namespace
 	constexpr unsigned k_texture_size = 512;
 }
 
-bool build_cell_profile_texture(const CellProfile profile, sf::Texture& out)
+bool build_cell_profile_texture(const CellProfile profile, sf::Texture& out, const CellSpecies species)
 {
 	const unsigned n = cell_profiles::is_tendon(profile) ? 256u : k_texture_size;
 
-	const float extent = cell_profiles::extent(profile);
+	const float extent = cell_profiles::extent(profile, species);
 	const float inv = 2.f * extent / static_cast<float>(n);
 
 	sf::Image image({ n, n }, sf::Color::Transparent);
@@ -23,7 +23,7 @@ bool build_cell_profile_texture(const CellProfile profile, sf::Texture& out)
 		{
 			const float u = (static_cast<float>(x) + 0.5f) * inv - extent;
 			const float v = (static_cast<float>(y) + 0.5f) * inv - extent;
-			const auto s = static_cast<std::uint8_t>(cell_profiles::value(profile, u, v) * 255.f + 0.5f);
+			const auto s = static_cast<std::uint8_t>(cell_profiles::value(profile, u, v, species) * 255.f + 0.5f);
 
 			image.setPixel({ x, y }, profile == CellProfile::Absorb ? sf::Color(s, s, s, 255) : sf::Color(255, 255, 255, s));
 		}

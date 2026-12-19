@@ -172,6 +172,8 @@ void CellManager::update_position_container(RenderData& rend_data, const sf::Flo
 
 void CellManager::add_cells_to_render_data(RenderData& rend_data, const sf::FloatRect& visible_bounds, const bool show_only_newborns)
 {
+	const size_t first = rend_data.positions.size();
+
 	for (const Cell* cell : all_cells_)
 	{
 		Body* body = bodies_->at(cell->body_id_);
@@ -192,12 +194,12 @@ void CellManager::add_cells_to_render_data(RenderData& rend_data, const sf::Floa
 		rend_data.ages.push_back(cell->internal_clock_);
 		rend_data.ids.push_back(cell->id_);
 	}
+
+	rend_data.cell_range = rend_data.range_since(first);
 }
 
 void CellManager::add_tendons_to_render_data(RenderData& rend_data, const sf::FloatRect& visible_bounds, const bool show_only_newborns)
 {
-	const int tendon_count = static_cast<int>(all_tendons_.size());
-
 	for (Tendon* tendon : all_tendons_)
 	{
 		Cell* cell_a = all_cells_.at(tendon->cell_A_id);
@@ -241,6 +243,8 @@ void CellManager::add_tendons_to_render_data(RenderData& rend_data, const sf::Fl
 
 void CellManager::add_matter_to_render_data(RenderData& rend_data, const sf::FloatRect& visible_bounds)
 {
+	const size_t first = rend_data.positions.size();
+
 	for (const CellMatter* matter : all_cell_matter_)
 	{
 		Body* body = bodies_->at(matter->body_id_);
@@ -258,6 +262,7 @@ void CellManager::add_matter_to_render_data(RenderData& rend_data, const sf::Flo
 		rend_data.ages.push_back(matter->time_alive);
 		rend_data.ids.push_back(matter->id_);
 	}
+	rend_data.matter_range = rend_data.range_since(first);
 }
 
 // updating.cpp

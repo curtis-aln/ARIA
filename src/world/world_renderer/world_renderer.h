@@ -41,13 +41,17 @@ class WorldRenderer : public WorldSettings
 	sf::RenderWindow* m_window_ = nullptr;
 
 	// this is used as a frame of reference to see how fast cells are moving
-	size_t cells_along_axis_;
 	InfiniteGrid visual_grid_{};
 
-	// Rendering the Cells and Cell matter, one batch per optical pass (see cell_look.h)
-	CircleBatchRenderer absorb_renderer_{};   // darkens what is behind the cell
-	CircleBatchRenderer body_renderer_{};     // interior glow and halo
-	CircleBatchRenderer rim_renderer_{};      // membrane ring, slid opposite to the velocity
+	// One batch per optical pass and entity kind (food has no absorb pass)
+	struct SpeciesBatches
+	{
+		CircleBatchRenderer absorb{};
+		CircleBatchRenderer body{};
+		CircleBatchRenderer rim{};
+	};
+	SpeciesBatches cell_batches_{}, matter_batches_{}, food_batches_{};
+
 	std::vector<float>         rim_radii_{};
 	std::vector<sf::Vector2f>  rim_positions_{};
 

@@ -6,7 +6,7 @@
 #include <iostream>
 
 #include <managers/cell_manager/cell_manager_settings.h>
-
+#include <managers/food_manager/food_manager_settings.h>
 
 namespace
 {
@@ -55,12 +55,23 @@ WorldRenderer::WorldRenderer(
 
 void WorldRenderer::init_circle_renderers()
 {
-	/* One batch per optical pass. They are submitted in this order every frame: absorb, body, rim. */
+	/* One batch per optical pass and entity kind. Per frame they are submitted as absorb, body, rim. */
+	using S = CellSpecies;
 	const size_t max_cells = CellManagerSettings::max_cells;
+	const size_t max_food = static_cast<size_t>(FoodManagerSettings::max_food);
 
-	bool ok = absorb_renderer_.init_profile(m_window_, CellProfile::Absorb, max_cells);
-	ok = body_renderer_.init_profile(m_window_, CellProfile::Body, max_cells) && ok;
-	ok = rim_renderer_.init_profile(m_window_, CellProfile::Rim, max_cells) && ok;
+	bool ok = true;
+	const auto init_species = [&](SpeciesBatches& b, const S species, const size_t capacity, const bool has_absorb)
+		{
+			if (has_absorb)
+				ok = b.absorb.init_profile(m_window_, species, CellProfile::Absorb, capacity) && ok;
+			ok = b.body.init_profile(m_window_, species, CellProfile::Body, capacity) && ok;
+			ok = b.rim.init_profile(m_window_, species, CellProfile::Rim, capacity) && ok;
+		};
+
+	init_species(cell_batches_, S::Cell, max_cells, true);
+	init_species(matter_batches_, S::Matter, max_cells, true);   // assumption: replace with the matter container's capacity if it differs
+	init_species(food_batches_, S::Food, max_food, false);
 
 	ok = connection_renderer_.init() && ok;
 

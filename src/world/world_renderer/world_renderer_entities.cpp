@@ -36,43 +36,49 @@ namespace
 
 	std::uint8_t to_byte(const float v) { return static_cast<std::uint8_t>(std::clamp(v + 0.5f, 0.f, 255.f)); }
 
-	// Additive passes: the colour's alpha is the strength of the light, so scaling it scales the glow.
-	void glow_colors(const std::vector<sf::Color>& src, const float gain, std::vector<sf::Color>& dst)
+	void glow_colors(const std::vector<sf::Color>& src, const RenderRange& r, const float gain, std::vector<sf::Color>& dst)
 	{
-		dst.resize(src.size());
-		for (size_t i = 0; i < src.size(); ++i)
-			dst[i] = { src[i].r, src[i].g, src[i].b, to_byte(static_cast<float>(src[i].a) * gain) };
-	}
-
-	// Same, with the colour pushed towards white: the membrane scatters more than the body does.
-	void rim_colors_from_inner(const std::vector<sf::Color>& src, const float gain, const float whiten, std::vector<sf::Color>& dst)
-	{
-		const auto lift = [whiten](const std::uint8_t c) { return to_byte(static_cast<float>(c) + (255.f - static_cast<float>(c)) * whiten); };
-
-		dst.resize(src.size());
-		for (size_t i = 0; i < src.size(); ++i)
-			dst[i] = { lift(src[i].r), lift(src[i].g), lift(src[i].b), to_byte(static_cast<float>(src[i].a) * gain) };
-	}
-
-	// Absorption is applied as dst *= 1 - rgb. Using the complement of the cell colour makes it keep the light of its own
-	// colour and remove the rest, which is what a pigment does.
-	void absorb_colors(const std::vector<sf::Color>& src, const float strength, std::vector<sf::Color>& dst)
-	{
-		const auto take = [](const std::uint8_t c, const float k) { return to_byte((255.f - static_cast<float>(c)) * k); };
-
-		dst.resize(src.size());
-		for (size_t i = 0; i < src.size(); ++i)
+		dst.resize(r.count);
+		for (size_t i = 0; i < r.count; ++i)
 		{
-			const float k = strength * static_cast<float>(src[i].a) * (1.f / 255.f);
-			dst[i] = { take(src[i].r, k), take(src[i].g, k), take(src[i].b, k), 255 };
+			const sf::Color c = src[r.first + i];
+			dst[i] = { c.r, c.g, c.b, to_byte(static_cast<float>(c.a) * gain) };
 		}
 	}
 
-	void submit_batch(CircleBatchRenderer& renderer, const size_t count,
-		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
-		const std::vector<CellDeformation>* deformations, const ContactFans* fans, const bool apply_interior_shift)
+	void rim_colors_from_inner(const std::vector<sf::Color>& src, const RenderRange& r, const float gain, const float whiten, std::vector<sf::Color>& dst)
 	{
-		renderer.set_size(count);
+		const float w = std::clamp(whiten, 0.f, 1.f);
+		const auto lift = [w](const std::uint8_t c) { return to_byte(static_cast<float>(c) + (255.f - static_cast<float>(c)) * w); };
+
+		dst.resize(r.count);
+		for (size_t i = 0; i < r.count; ++i)
+		{
+			const sf::Color c = src[r.first + i];
+			dst[i] = { lift(c.r), lift(c.g), lift(c.b), to_byte(static_cast<float>(c.a) * gain) };
+		}
+	}
+
+	void absorb_colors(const std::vector<sf::Color>& src, const RenderRange& r, const float strength, std::vector<sf::Color>& dst)
+	{
+		const auto take = [](const std::uint8_t c, const float k) { return to_byte((255.f - static_cast<float>(c)) * k); };
+
+		dst.resize(r.count);
+		for (size_t i = 0; i < r.count; ++i)
+		{
+			const sf::Color c = src[r.first + i];
+			const float k = strength * static_cast<float>(c.a) * (1.f / 255.f);
+			dst[i] = { take(c.r, k), take(c.g, k), take(c.b, k), 255 };
+		}
+	}
+
+	void submit_batch(CircleBatchRenderer& renderer, const RenderRange& range,
+		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
+		const std::vector<CellDeformation>* deformations, const ContactFans* fans, const bool apply_interior_shift,
+		const std::vector<uint32_t>* spin_ids)
+	{
+		renderer.set_slice(range.first, range.count);
+		renderer.set_ids(spin_ids);
 		renderer.set_positions(positions);
 		renderer.set_radii(radii);
 		renderer.set_deformations(deformations, apply_interior_shift);
@@ -107,21 +113,8 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	const ContactFans* fans = (soft_bodies_on && contact_fans_.any) ? &contact_fans_ : nullptr;
 	const float rim_slide_scale = SoftBodySettings::enabled ? SoftBodySettings::rim_slide_scale : 1.f;
 
-	// Absorption and the interior glow are skipped entirely when zoomed far out (cells are sub-pixel there).
-	if (zoom >= body_min_zoom)
-	{
-		if (L::absorb > 0.f)
-		{
-			absorb_colors(rd.inner_colors, L::absorb, absorb_renderer_.color_buffer());
-			submit_batch(absorb_renderer_, count, rd.positions, rd.radii, deformations, fans, true);
-		}
-
-		glow_colors(rd.inner_colors, L::body_glow, body_renderer_.color_buffer());
-		submit_batch(body_renderer_, count, rd.positions, rd.radii, deformations, fans, true);
-	}
-
-	// The membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
-	// protozoa get a trailing edge.
+	// the membrane is the outline: larger than the body, and slid opposite to the velocity so faster moving
+// protozoa get a trailing edge. Built for every entity, each batch reads its own slice.
 	const float outline_scale = CellManagerSettings::cell_outline_thickness;
 	rim_radii_.resize(count);
 	rim_positions_.resize(count);
@@ -130,20 +123,68 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 	{
 		const float base_radius = rd.radii[i];
 		const float outer_radius = base_radius * outline_scale;
-		const float margin = outer_radius - base_radius; // available slack in the outline ring
+		const float margin = outer_radius - base_radius;
 
 		const sf::Vector2f vel = rd.velocities[i];
 		rim_positions_[i] = rd.positions[i] - rim_slide_scale * sf::Vector2f{ ease_out(margin, vel.x), ease_out(margin, vel.y) };
 		rim_radii_[i] = outer_radius;
 	}
 
-	if (L::rim_uses_outer)
-		glow_colors(rd.outer_colors, L::rim_glow, rim_renderer_.color_buffer());
-	else
-		rim_colors_from_inner(rd.inner_colors, L::rim_glow, L::rim_whiten, rim_renderer_.color_buffer());
+	const auto slice = [count](const RenderRange r)
+		{
+			const uint32_t first = static_cast<uint32_t>(std::min<size_t>(r.first, count));
+			return RenderRange{ first, static_cast<uint32_t>(std::min<size_t>(r.count, count - first)) };
+		};
 
-	submit_batch(rim_renderer_, count, rim_positions_, rim_radii_, deformations, fans, false);
+	struct Layer
+	{
+		SpeciesBatches& batches;
+		RenderRange range;
+		const SpeciesLook& look;
+		const std::vector<uint32_t>* spin_ids;   // matter is spun by id so the blobs don't look stamped
+	};
+	const Layer layers[] = {
+		{ cell_batches_,   slice(rd.cell_range),   L::cells,  nullptr },
+		{ matter_batches_, slice(rd.matter_range), L::matter, &rd.ids },
+		{ food_batches_,   slice(rd.food_range),   L::food,   nullptr } };
+
+	// Passes stay grouped (all absorb, then all body, then all rim): absorb multiplies, the others add, and
+	// each kind of blend is order independent within its pass.
+	if (zoom >= body_min_zoom)   // sub-pixel cells when zoomed far out: skip absorption and interior glow
+	{
+		for (const Layer& l : layers)
+		{
+			const float strength = L::absorb * l.look.absorb;
+			if (l.range.count == 0 || strength <= 0.f)
+				continue;
+			absorb_colors(rd.inner_colors, l.range, strength, l.batches.absorb.color_buffer());
+			submit_batch(l.batches.absorb, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
+		}
+
+		for (const Layer& l : layers)
+		{
+			if (l.range.count == 0)
+				continue;
+			glow_colors(rd.inner_colors, l.range, L::body_glow * l.look.body_glow, l.batches.body.color_buffer());
+			submit_batch(l.batches.body, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
+		}
+	}
+
+	for (const Layer& l : layers)
+	{
+		if (l.range.count == 0)
+			continue;
+
+		const float gain = L::rim_glow * l.look.rim_glow;
+		if (L::rim_uses_outer)
+			glow_colors(rd.outer_colors, l.range, gain, l.batches.rim.color_buffer());
+		else
+			rim_colors_from_inner(rd.inner_colors, l.range, gain, L::rim_whiten * l.look.rim_whiten, l.batches.rim.color_buffer());
+
+		submit_batch(l.batches.rim, l.range, rim_positions_, rim_radii_, deformations, fans, false, l.spin_ids);
+	}
 }
+
 
 
 // ─────────────────────────────────────────────────────────────────────────────

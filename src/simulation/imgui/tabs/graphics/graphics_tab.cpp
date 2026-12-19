@@ -11,6 +11,20 @@
 
 namespace
 {
+	void species_look_ui(const char* name, SpeciesLook& s)
+	{
+		if (!ImGui::TreeNode(name))
+			return;
+		ImGui::SliderFloat("Absorb x", &s.absorb, 0.f, 4.f);
+		ImGui::SliderFloat("Body glow x", &s.body_glow, 0.f, 2.f);
+		ImGui::SliderFloat("Rim glow x", &s.rim_glow, 0.f, 4.f);
+		ImGui::SliderFloat("Rim whiten x", &s.rim_whiten, 0.f, 4.f);
+		ImGui::TreePop();
+	}
+}
+
+namespace
+{
 	constexpr auto kSimSection = CommandSection::SimulationEvent;
 
 	sf::Color to_sf_color(const float(&c)[3])
@@ -72,6 +86,11 @@ void GraphicsTab::draw_cell_look_panel(const float w, const float h)
 {
 	TabPanel panel("Cell Look", w, h);
 	using S = CellLookSettings;
+
+	ImGui::SeparatorText("Per kind");
+	species_look_ui("Cells", S::cells);
+	species_look_ui("Matter", S::matter);
+	species_look_ui("Food", S::food);
 
 	ImGui::SeparatorText("Body");
 	ImGui::SliderFloat("Absorption", &S::absorb, 0.f, 0.8f);
