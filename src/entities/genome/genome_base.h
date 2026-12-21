@@ -49,6 +49,15 @@ public:
 		compile_phenotypes();
 	}
 
+	void set_gene(const size_t i, const float value, const float sigma)
+	{
+		assert(i < gene_count);
+		genes_[i].gene_val_ = value;
+		genes_[i].mutation_strength_ = sigma;
+		compile_phenotypes();
+	}
+	void set_generation(const uint32_t g) { generation_ = g; }
+
 	void mutate() {
 		for (auto& g : genes_)
 		{

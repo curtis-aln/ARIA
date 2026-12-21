@@ -17,6 +17,9 @@
 #include <type_traits>
 #include <utility>
 
+#include <memory>             
+struct OrganismBlueprint;        
+
 
 enum class CommandSection
 {
@@ -74,6 +77,7 @@ enum class CommandType
 	SetFrequency,           // set frequency of selected cell
 	SetOffset,              // set offset of selected cell
 	SetVerticalShift,       // set vertical shift of selected cell
+	
 
 	MutateProtozoa,         // mutate a specific protozoa (payload identifies protozoa and mutation parameters)
 	AddCell,                // add a new cell to the selected protozoa
@@ -89,6 +93,8 @@ enum class CommandType
 	SetEasyNaturalBirthRatio, // set the easy natural birth ratio of the cell manager
 
 	SetHighlightedCell,
+	SpawnOrganism,          
+
 
 	// Tendons
 	SetTendonConst,         // set the tendon constant of a specific tendon
@@ -170,6 +176,9 @@ struct SimCommand
 	CommandType  type; // identifies which of the following fields to read
 
 	MutateParams mutate{};
+
+	std::shared_ptr<const OrganismBlueprint> blueprint{};
+
 
 	float        float_val = 0;
 	int          int_val = 0;

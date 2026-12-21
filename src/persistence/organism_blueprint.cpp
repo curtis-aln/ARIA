@@ -46,7 +46,7 @@ OrganismBlueprint make_blueprint(const ProtozoaTracker& t)
 	{
 		const Cell& c = t.cells[i];
 		bp.cells.push_back({ t.bodies[i].get_pos() - t.position, c.generation(), c.tendon_genome.generation(),
-			read_genome<CellGenome::gene_count>(c), read_genome<TendonGenome::gene_count>(c.tendon_genome) });
+			read_genome<CellGenome::gene_count>(c), read_genome<TendonGenome::gene_count>(c.tendon_genome), t.bodies[i].get_radius() });
 	}
 
 	const auto index_of = [&](const uint32_t id)
@@ -70,7 +70,7 @@ bool save_blueprint(const OrganismBlueprint& bp, const std::filesystem::path& pa
 	toml::array cells, springs;
 	for (const BlueprintCell& c : bp.cells)
 		cells.push_back(toml::table{
-			{ "x", c.offset.x },{ "y", c.offset.y },
+			{ "x", c.offset.x },{ "y", c.offset.y },{ "radius", c.radius },
 			{ "generation", static_cast<int64_t>(c.generation) },
 			{ "tendon_generation", static_cast<int64_t>(c.tendon_generation) },
 			{ "genes", genes_to_toml(c.genes, k_cell_gene_info) },
@@ -107,7 +107,8 @@ std::optional<OrganismBlueprint> load_blueprint(const std::filesystem::path& pat
 		bp.cells.push_back({ { (*c)["x"].value_or(0.f), (*c)["y"].value_or(0.f) },
 			(*c)["generation"].value_or(0u), (*c)["tendon_generation"].value_or(0u),
 			genes_from_toml<CellGenome::gene_count>((*c)["genes"].as_table(), k_cell_gene_info),
-			genes_from_toml<TendonGenome::gene_count>((*c)["tendon_genes"].as_table(), k_tendon_gene_info) });
+			genes_from_toml<TendonGenome::gene_count>((*c)["tendon_genes"].as_table(), k_tendon_gene_info),
+			(*c)["radius"].value_or(0.f) });
 	}
 
 	if (const toml::array* springs = root["springs"].as_array())

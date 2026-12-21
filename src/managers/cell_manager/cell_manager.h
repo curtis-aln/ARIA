@@ -30,7 +30,7 @@
 #include <vector>
 #include <world/world_settings.h>
 
-
+struct OrganismBlueprint;
 
 struct CellBodyPair
 {
@@ -170,6 +170,8 @@ public:
 	// data fetching
 	unsigned get_cell_count() const { return all_cells_.size(); }
 	unsigned get_matter_count() const { return all_cell_matter_.size(); }
+
+	bool spawn_organism(const OrganismBlueprint& blueprint, sf::Vector2f position);
 
 	bool has_cell_with_body_id(int body_id);
 

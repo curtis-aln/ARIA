@@ -20,6 +20,8 @@
 
 #include <simulation/context/thread_role.h>
 
+#include <persistence/organism_blueprint.h>
+
 template<typename T>
 void CellManager::gather_objects_in_radius(FixedSpan<cell_idx, uint16_t>& indexes, const o_vector<T>& objects, const sf::Vector2f& position, const float radius)
 {
@@ -205,6 +207,12 @@ void CellManager::handle_cell_manager_event(SimCommand& cmd)
 	case CommandType::SetDeltaMinSpeed:
 		CellManagerSettings::delta_min_speed = cmd.float_val;
 		break;
+
+	case CommandType::SpawnOrganism:
+		if (cmd.blueprint && !spawn_organism(*cmd.blueprint, cmd.position))
+			std::cerr << "[WARN]: no room to spawn organism\n";
+		break;
+
 
 	case CommandType::SetMass:
 		if (Cell* cell = target_cell())

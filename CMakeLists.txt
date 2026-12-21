@@ -345,7 +345,7 @@ add_executable(ProjectARIA
  "src/persistence/organism_blueprint.h" 
  "src/persistence/organism_blueprint.cpp" 
  "src/simulation/imgui/tabs/save_load/save_load_tab.h"
- "src/simulation/imgui/tabs/save_load/save_load_tab.cpp")
+ "src/simulation/imgui/tabs/save_load/save_load_tab.cpp" "src/managers/cell_manager/ext/spawn_organism.cpp")
 
 
 

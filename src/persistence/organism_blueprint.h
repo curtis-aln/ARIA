@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <vector>
 #include <SFML/System/Vector2.hpp>
@@ -22,6 +23,7 @@ struct BlueprintCell
 	uint32_t tendon_generation = 0;
 	CellGenes genes{};
 	TendonGenes tendon_genes{};     // Cell::tendon_genome
+	float radius = 0.f;             // size when saved, used to tighten the layout on spawn
 };
 
 struct BlueprintSpring
@@ -36,6 +38,9 @@ struct OrganismBlueprint
 	std::vector<BlueprintCell> cells;
 	std::vector<BlueprintSpring> springs;
 };
+
+// Render thread only: armed by the Save / Load tab, used by the next world click.
+struct Placement { inline static std::shared_ptr<const OrganismBlueprint> pending; };
 
 OrganismBlueprint make_blueprint(const ProtozoaTracker& tracker);
 bool save_blueprint(const OrganismBlueprint& blueprint, const std::filesystem::path& path);

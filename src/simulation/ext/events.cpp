@@ -10,6 +10,9 @@
 
 #include <cmath>
 
+#include <persistence/organism_blueprint.h>
+
+
 namespace
 {
 	constexpr float k_trackpad_gesture_s = 0.3f;   // a burst of wheel events closer together than this is one gesture
@@ -21,6 +24,15 @@ namespace
 // ---- Mouse helpers ------------------------------------------------
 void Simulation::handle_left_click(const sf::Vector2f& world_pos)
 {
+	if (Placement::pending)
+	{
+		SimCommand cmd{ .section = CommandSection::CellManagerEvent, .type = CommandType::SpawnOrganism };
+		cmd.position = world_pos;
+		cmd.blueprint = std::move(Placement::pending);
+		push_command(std::move(cmd));
+		return;
+	}
+
 	SimCommand cmd{ .section = CommandSection::WorldEvent, .type = CommandType::DeselectCell };
 	if (camera_.get_current_zoom() > min_zoom_to_select_protozoa)
 	{
