@@ -138,9 +138,36 @@ bool PostFx::init()
 	}
 	dof_shader_.setUniformArray("taps", taps.data(), taps.size());
 
+	img_ok_ = img_shader_.loadFromMemory(k_img_frag, sf::Shader::Type::Fragment);
+	if (img_ok_)
+	{
+		img_shader_.setUniform("tex", sf::Shader::CurrentTexture);
+		img_shader_.setUniformArray("taps", taps.data(), taps.size());
+	}
+
 	frame_.setSmooth(true);   // DoF taps land between texels; nearest filtering looks blocky
 	vig_quad_.setFillColor(sf::Color::White);
 	last_size_ = {};          // force a size-uniform upload on the first apply()
+	return true;
+}
+
+bool PostFx::apply_imaging(const sf::Texture& src, sf::RenderTarget& dst, const ImagingStyle& style, const sf::Vector2u window_size)
+{
+	if (!img_ok_ || style.mode == ImagingMode::Standard)
+		return false;
+
+	const sf::Vector2f size(src.getSize());
+	const double f = static_cast<double>(++frame_count_);
+	img_shader_.setUniform("inv_res", sf::Vector2f(1.f / size.x, 1.f / size.y));
+	img_shader_.setUniform("grain_seed", sf::Vector2f(static_cast<float>(fract(f * 0.7548776662) * 1000.0),
+		static_cast<float>(fract(f * 0.5698402909) * 1000.0)));
+	upload_imaging(img_shader_, style, window_size);   // window size keeps pixel radii at their on-screen scale
+
+	sf::RenderStates rs;
+	rs.shader = &img_shader_;
+	rs.blendMode = sf::BlendNone;
+	dst.setView(dst.getDefaultView());
+	dst.draw(sf::Sprite(src), rs);
 	return true;
 }
 

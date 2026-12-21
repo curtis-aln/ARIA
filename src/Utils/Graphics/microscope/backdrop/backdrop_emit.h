@@ -22,7 +22,8 @@ namespace backdrop
 	struct Frame
 	{
 		sf::Vector2<double> center;      // camera centre in world units
-		sf::Vector2f        half_window; // pixels
+		sf::Vector2f        half_window; // half the size of the target being filled, pixels
+		sf::Vector2f        pivot;       // target pixel where the camera centre lands
 		float               zoom;
 		float               intensity;
 		float               density;

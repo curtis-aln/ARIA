@@ -239,22 +239,43 @@ void Simulation::render()
 	m_lens_focus_.kick(m_imaging_.consume_focus_kick());
 
 	const float zoom = camera_.get_current_zoom();
-	const float focus_depth = m_lens_focus_.update(zoom, dt); 
+	const float focus_depth = m_lens_focus_.update(zoom, dt);
 
 	const auto byte = [](const float v) { return static_cast<std::uint8_t>(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
-	m_window_.clear(imaging.override_clear ? sf::Color(byte(imaging.clear.r), byte(imaging.clear.g), byte(imaging.clear.b)) : window_color);
+	const sf::Color clear = imaging.override_clear ? sf::Color(byte(imaging.clear.r), byte(imaging.clear.g), byte(imaging.clear.b)) : window_color;
+	m_window_.clear(clear);
+
+	ImagingStyle lens_style = imaging;
 
 	if (toggles_.m_rendering_)
-	{		
-		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, backdrop_dt(snap, dt), focus_depth, imaging,
+	{
+		const float tilt = camera_.get_tilt();
+		sf::RenderTexture* flat = tilt > 0.f ? m_plate_.begin(m_window_.getSize(), camera_.m_view_, zoom, tilt, clear) : nullptr;
+		sf::RenderTarget& target = flat ? static_cast<sf::RenderTarget&>(*flat) : m_window_;
+
+		// if the flat texture is unavailable, ease the tilt off so that input matches what is on screen
+		if (tilt > 0.f && !flat && m_window_.getSize().x > 0 && m_window_.getSize().y > 0)
+			PlateSettings::enabled = false;
+
+		const sf::Vector2f pivot = flat ? m_plate_.pivot() : sf::Vector2f(m_window_.getSize()) * 0.5f;
+		m_backdrop_.update(m_window_.getSize(), target.getSize(), pivot, camera_.m_view_.getCenter(), zoom, backdrop_dt(snap, dt), focus_depth, imaging,
 			camera_.get_current_rotation());
 
-		m_backdrop_.draw_back(m_window_);
-		m_world_.render(m_window_, snap, camera_.get_world_mouse_pos());
-		m_backdrop_.draw_front(m_window_);
+		m_backdrop_.draw_back(target);
+
+		m_world_.set_border_alpha(flat ? 1.f - std::clamp(tilt / PlateSettings::angle_deg, 0.f, 1.f) : 1.f);
+		m_world_.render(target, snap, camera_.get_world_mouse_pos());
+		m_backdrop_.draw_front(target);
+
+		const Dish dish{ snap.world_center, snap.world_radius, camera_.m_view_.getCenter(), zoom,
+	camera_.get_current_rotation(), clear };
+		if (flat && m_plate_.present(m_window_, tilt, m_post_fx_, imaging, dish))
+			lens_style.mode = ImagingMode::Standard;   // already applied to the specimen
+
+		m_backdrop_.draw_lens(m_window_);
 	}
 
-	m_post_fx_.apply(m_window_, zoom, render_state_.total_time_elapsed, m_lens_focus_.world_defocus(), imaging);
+	m_post_fx_.apply(m_window_, zoom, render_state_.total_time_elapsed, m_lens_focus_.world_defocus(), lens_style);
 	handle_imGUI(snap, dt);
 	m_sim_buffer_.end_read();
 
@@ -274,6 +295,8 @@ void Simulation::fill_snapshot(SimSnapshot& snap, const InputState& input)
 	snap.sim_stats.max_frame_rate_rendering = input.max_frame_rate_rendering;
 	snap.sim_stats.total_time_elapsed = input.total_time_elapsed;
 	snap.history = m_world_.get_population_history();  // Phase 2 (19)
+	snap.world_center = m_world_.get_world_border().center_;
+	snap.world_radius = m_world_.get_world_border().bounds_radius;
 }
 
 
@@ -300,6 +323,9 @@ Simulation::Simulation() : m_world_(&m_window_)
 
 	if (!m_backdrop_.init())
 		std::cerr << "[ERROR]: depth backdrop atlas failed to build, backdrop disabled\n";
+
+	if (!m_plate_.init())
+		std::cerr << "[ERROR]: plate view shader failed to load, tilt disabled\n";
 
 	// The simulation is designed to run at 30 iterations per second
 	sim_state_.max_frame_rate_updating = SimulationSettings::initial_frame_rate_updating;

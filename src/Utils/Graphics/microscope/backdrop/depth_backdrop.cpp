@@ -20,10 +20,10 @@ namespace
 {
 	constexpr std::size_t k_verts_per_quad = backdrop::k_verts_per_quad;
 	// A sprite can be two quads (sharp and soft, cross-fading), so the quad caps are doubled to keep the sprite capacity.
-	constexpr std::size_t k_max_back_quads = 8192;
-	constexpr std::size_t k_max_dark_quads = 2048;
-	constexpr std::size_t k_max_front_quads = 1024;
-	constexpr std::size_t k_lens_dirt_quads = 128;   // room for the dust after the front sprites
+	constexpr std::size_t k_max_back_quads = 20480;
+	constexpr std::size_t k_max_dark_quads = 5120;
+	constexpr std::size_t k_max_front_quads = 2560;
+	constexpr std::size_t k_lens_dirt_quads = 128;   // reserve for the dust
 
 	constexpr float k_fallback_focus_depth = backdrop::k_world_depth;
 
@@ -67,7 +67,7 @@ namespace
 		return palette;
 	}
 
-	backdrop::Frame make_frame(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom,
+	backdrop::Frame make_frame(const sf::Vector2u target_size, const sf::Vector2f pivot, const sf::Vector2f camera_center, const float zoom,
 		const double time, const float focus_depth, const ImagingStyle& style, const backdrop::Palette& palette, const float rotation_degrees)
 	{
 		using S = BackdropSettings;
@@ -75,7 +75,8 @@ namespace
 
 		return backdrop::Frame{
 			.center = { camera_center.x, camera_center.y },
-			.half_window = sf::Vector2f(window_size) * 0.5f,
+			.half_window = sf::Vector2f(target_size) * 0.5f,
+			.pivot = pivot,
 			.zoom = zoom,
 			.intensity = S::intensity * style.backdrop_gain,
 			.density = S::density,
@@ -103,12 +104,14 @@ bool DepthBackdrop::init()
 {
 	m_back_.reserve(k_max_back_quads * k_verts_per_quad);
 	m_dark_.reserve(k_max_dark_quads * k_verts_per_quad);
-	m_front_.reserve((k_max_front_quads + k_lens_dirt_quads) * k_verts_per_quad);
+	m_front_.reserve(k_max_front_quads * k_verts_per_quad);
+	m_lens_.reserve(k_lens_dirt_quads * k_verts_per_quad);
 	m_ready_ = build_backdrop_atlas(m_atlas_);
 	return m_ready_;
 }
 
-void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom, const float dt,
+void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2u target_size, const sf::Vector2f pivot,
+	const sf::Vector2f camera_center, const float zoom, const float dt,
 	const float focus_depth, const ImagingStyle& style, const float rotation_degrees)
 {
 	using S = BackdropSettings;
@@ -116,11 +119,13 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 	m_back_.clear();
 	m_dark_.clear();
 	m_front_.clear();
+	m_lens_.clear();
 	m_vignette_.clear();
-	if (!m_ready_ || window_size.x == 0 || window_size.y == 0 || !std::isfinite(zoom) || zoom <= 0.f)
+	if (!m_ready_ || window_size.x == 0 || window_size.y == 0 || target_size.x == 0 || target_size.y == 0 || !std::isfinite(zoom) || zoom <= 0.f)
 		return;
 
-	m_pixel_view_ = sf::View(sf::FloatRect({ 0.f, 0.f }, sf::Vector2f(window_size)));
+	m_pixel_view_ = sf::View(sf::FloatRect({ 0.f, 0.f }, sf::Vector2f(target_size)));
+	m_window_view_ = sf::View(sf::FloatRect({ 0.f, 0.f }, sf::Vector2f(window_size)));
 
 	const float step = S::animate ? std::min(dt, 0.1f) : 0.f;
 	m_time_ += step;
@@ -129,7 +134,7 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 
 	if (S::enabled)
 	{
-		const backdrop::Frame frame = make_frame(window_size, camera_center, zoom, m_time_, focus_depth, style, palette, rotation_degrees);
+		const backdrop::Frame frame = make_frame(target_size, pivot, camera_center, zoom, m_time_, focus_depth, style, palette, rotation_degrees);
 		advance_drift(m_offsets_, m_time_, zoom, step);
 
 		backdrop::Batch back{ m_back_, k_max_back_quads * k_verts_per_quad, &m_dark_, k_max_dark_quads * k_verts_per_quad };
@@ -145,31 +150,36 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 
 	// the instrument is independent of the sample: dust and vignette stay even with the particles off
 	const sf::Vector2f window(window_size);
-	backdrop::emit_lens_dirt(m_front_, window, palette, std::max(S::lens_dirt, 0.f) * style.backdrop_gain);
+	backdrop::emit_lens_dirt(m_lens_, window, palette, std::max(S::lens_dirt, 0.f) * style.backdrop_gain);
 	backdrop::build_vignette(m_vignette_, window, std::clamp(S::vignette, 0.f, 1.f));
 }
 
 void DepthBackdrop::draw_back(sf::RenderTarget& target) const
 {
-	draw_batch(target, m_back_, sf::BlendAdd, &m_atlas_);
-	draw_batch(target, m_dark_, k_blend_absorb, &m_atlas_);
+	draw_batch(target, m_back_, m_pixel_view_, sf::BlendAdd, &m_atlas_);
+	draw_batch(target, m_dark_, m_pixel_view_, k_blend_absorb, &m_atlas_);
 }
 
 void DepthBackdrop::draw_front(sf::RenderTarget& target) const
 {
-	draw_batch(target, m_front_, sf::BlendAdd, &m_atlas_);
-	draw_batch(target, m_vignette_, k_blend_multiply, nullptr);
+	draw_batch(target, m_front_, m_pixel_view_, sf::BlendAdd, &m_atlas_);
+}
+
+void DepthBackdrop::draw_lens(sf::RenderTarget& target) const
+{
+	draw_batch(target, m_lens_, m_window_view_, sf::BlendAdd, &m_atlas_);
+	draw_batch(target, m_vignette_, m_window_view_, k_blend_multiply, nullptr);
 }
 
 // Sprites are positioned in pixels, so they are drawn with a plain pixel view and the camera view is restored after.
-void DepthBackdrop::draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts, const sf::BlendMode& blend,
-	const sf::Texture* texture) const
+void DepthBackdrop::draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts, const sf::View& view,
+	const sf::BlendMode& blend, const sf::Texture* texture) const
 {
 	if (verts.empty())
 		return;
 
 	const sf::View saved = target.getView();
-	target.setView(m_pixel_view_);
+	target.setView(view);
 
 	sf::RenderStates states;
 	states.blendMode = blend;

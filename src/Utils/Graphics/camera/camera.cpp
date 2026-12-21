@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "plate_projection.h"
+
 Camera::Camera(sf::RenderWindow* window_ptr, const float scale)
 	: m_window_(window_ptr), m_current_zoom_(scale), m_target_zoom_(scale)
 {
@@ -22,7 +24,7 @@ void Camera::update()
 	m_last_update_ = now;
 
 	const sf::Vector2f mouse_pos = sf::Vector2f(sf::Mouse::getPosition(*m_window_));
-	const sf::Vector2f raw_delta = mouse_pos - m_mouse_prev_;
+	const sf::Vector2f raw_delta = pixel_to_flat(mouse_pos) - pixel_to_flat(m_mouse_prev_);
 	m_mouse_prev_ = mouse_pos;
 
 	if (dt > 0.f)
@@ -51,9 +53,24 @@ void Camera::update()
 		m_view_.move((step / m_current_zoom_).rotatedBy(m_view_.getRotation()));
 	}
 
+	const float tilt_target = PlateSettings::enabled ? PlateSettings::angle_deg : 0.f;
+	m_tilt_ += (tilt_target - m_tilt_) * (1.f - std::exp(-6.f * dt));
+	if (std::abs(tilt_target - m_tilt_) < 0.05f)
+		m_tilt_ = tilt_target;
+
 	smooth_zoom(dt);
 	smooth_rotate(dt);
 	update_window_view();
+}
+
+sf::Vector2f Camera::pixel_to_flat(const sf::Vector2f pixel) const
+{
+	if (m_tilt_ <= 0.f)
+		return pixel;
+
+	const sf::Vector2f size(m_window_->getSize());
+	const sf::Vector2f half = size * 0.5f;
+	return half + plate::Projection::make(m_tilt_, size.y).unproject(pixel - half);
 }
 
 void Camera::zoom_factor(const float factor)
@@ -101,12 +118,17 @@ void Camera::zoom(const float scroll_delta)
 
 sf::Vector2f Camera::get_world_mouse_pos() const
 {
-	return m_window_->mapPixelToCoords(sf::Mouse::getPosition(*m_window_), m_view_);
+	return pixel_to_world(sf::Mouse::getPosition(*m_window_));
 }
 
 sf::Vector2f Camera::pixel_to_world(const sf::Vector2i pixel) const
 {
-	return m_window_->mapPixelToCoords(pixel, m_view_);
+	if (m_tilt_ <= 0.f)
+		return m_window_->mapPixelToCoords(pixel, m_view_);   // flat view behaves as before
+
+	const sf::Vector2f half = sf::Vector2f(m_window_->getSize()) * 0.5f;
+	const sf::Vector2f q = pixel_to_flat(sf::Vector2f(pixel)) - half;
+	return m_view_.getCenter() + (q / m_current_zoom_).rotatedBy(m_view_.getRotation());
 }
 
 void Camera::update_window_view() const
@@ -170,8 +192,9 @@ void Camera::smooth_zoom(const float dt)
 
 void Camera::pan_pixels(const sf::Vector2f screen_delta)
 {
+	const sf::Vector2f cursor(sf::Mouse::getPosition(*m_window_));
 	m_pan_velocity_ = {};   // drop any drag momentum so the two don't fight
-	m_pending_pan_px_ += screen_delta;
+	m_pending_pan_px_ += pixel_to_flat(cursor) - pixel_to_flat(cursor - screen_delta);
 }
 
 void Camera::rotate(const float scroll_delta)

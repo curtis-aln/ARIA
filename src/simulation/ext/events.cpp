@@ -80,6 +80,8 @@ void Simulation::handle_keyboard_events(const sf::Keyboard::Key& key)
 	case sf::Keyboard::Key::F11:    toggle_fullscreen(); break;
 	case sf::Keyboard::Key::F9:     toggle_titlebar(); break;
 
+	case sf::Keyboard::Key::V:      PlateSettings::enabled = !PlateSettings::enabled; break;
+
 	case sf::Keyboard::Key::M:
 		ImagingSettings::mode = static_cast<ImagingMode>((static_cast<int>(ImagingSettings::mode) + 1) % 5);
 		break;

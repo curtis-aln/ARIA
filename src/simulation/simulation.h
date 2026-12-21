@@ -42,6 +42,7 @@
 
 #include "../Utils/Graphics/camera/wheel_input.h"
 #include "../Utils/Graphics/camera/twist_input.h"
+#include "../Utils/Graphics/camera/plate_view.h"
 
 
 class Simulation : SimulationSettings
@@ -77,6 +78,7 @@ class Simulation : SimulationSettings
 	DepthBackdrop m_backdrop_;
 	ImagingController m_imaging_;
 	ImagingStyle m_imaging_style_{};
+	PlateView m_plate_;
 
 	float m_backdrop_speed_ = 1.f;
 	float backdrop_dt(const SimSnapshot& snap, float dt);

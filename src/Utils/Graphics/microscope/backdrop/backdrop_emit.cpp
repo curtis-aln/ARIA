@@ -273,7 +273,8 @@ namespace backdrop
 							.soft_chance = soft_chance, .growth = growth,
 							.flow_angle = drift_angle(index, f.time, f.flow_shear),
 							.view = CameraFrame{ center,{ f.half_window.x, f.half_window.y }, scale,
-												 std::cos(f.rotation), std::sin(f.rotation) } };
+												 std::cos(f.rotation), std::sin(f.rotation),
+												 { f.pivot.x, f.pivot.y } } };
 
 		emit_octave(out, f, ctx, k0, 1.f - s);
 		emit_octave(out, f, ctx, k0 + 1, s);

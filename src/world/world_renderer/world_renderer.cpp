@@ -122,8 +122,14 @@ void WorldRenderer::render(sf::RenderTarget& target, const SimSnapshot& snapshot
 // ─────────────────────────────────────────────────────────────────────────────
 void WorldRenderer::render_world_border(const SimSnapshot& snapshot)
 {
-	if (snapshot.world_toggles.draw_world_border)
-		m_target_->draw(world_border_renderer_);  // the border ring
+	if (!snapshot.world_toggles.draw_world_border || border_alpha_ <= 0.f)
+		return;
+
+	sf::Color color = border_color;
+	color.a = static_cast<std::uint8_t>(color.a * std::min(border_alpha_, 1.f));
+	if (world_border_renderer_.getOutlineColor() != color)
+		world_border_renderer_.setOutlineColor(color);
+	m_target_->draw(world_border_renderer_);
 }
 
 void WorldRenderer::render_pheromone_grid(const SimSnapshot& snapshot)

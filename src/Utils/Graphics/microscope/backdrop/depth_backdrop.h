@@ -33,9 +33,11 @@ class DepthBackdrop
 	sf::Texture             m_atlas_{};
 	std::vector<sf::Vertex> m_back_{};       // glowing sprites behind the world
 	std::vector<sf::Vertex> m_dark_{};       // light blockers behind the world
-	std::vector<sf::Vertex> m_front_{};      // glowing sprites and lens dust in front of the world
+	std::vector<sf::Vertex> m_front_{};      // glowing sprites in front of the world
+	std::vector<sf::Vertex> m_lens_{};       // lens dust, fixed to the screen
 	std::vector<sf::Vertex> m_vignette_{};   // multiplied over everything
-	sf::View                m_pixel_view_{};
+	sf::View                m_pixel_view_{};    // pixels of the target holding the world
+	sf::View                m_window_view_{};   // pixels of the window
 
 	// per-layer drift, accumulated in layer units so zooming never makes a layer jump
 	std::array<sf::Vector2<double>, k_backdrop_total_layers> m_offsets_{};
@@ -49,16 +51,18 @@ public:
 	// Rebuilds the vertex lists for this frame. Cheap when disabled.
 	// focus_depth is the depth the lens is focused at (see LensFocus::update): 1 = the world plane, so the
 	// default leaves the backdrop looking exactly as designed.
-	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float dt, float focus_depth = 1.f,
+	// target_size and pivot describe what the particles are drawn into: the window, or the flat texture in plate view.
+	void update(sf::Vector2u window_size, sf::Vector2u target_size, sf::Vector2f pivot, sf::Vector2f camera_center, float zoom, float dt, float focus_depth = 1.f,
 		const ImagingStyle& style = ImagingStyle{}, float rotation_degrees = 0.f);
 
 	void draw_back(sf::RenderTarget& target) const;  // before the world
-	void draw_front(sf::RenderTarget& target) const; // after the world, before post fx
+	void draw_front(sf::RenderTarget& target) const; // after the world, same target
+	void draw_lens(sf::RenderTarget& target) const;  // dust and vignette, on the window, before post fx
 
 private:
 	// texture == nullptr draws untextured vertices
-	void draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts, const sf::BlendMode& blend,
-		const sf::Texture* texture) const;
+	void draw_batch(sf::RenderTarget& target, const std::vector<sf::Vertex>& verts, const sf::View& view,
+		const sf::BlendMode& blend, const sf::Texture* texture) const;
 };
 
 // Call from inside any tab's draw()

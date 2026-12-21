@@ -129,6 +129,9 @@ public:
 	void handle_world_event(SimCommand& cmd);
 	void reset_world();
 
+	const WorldBorder& get_world_border() const { return world_circular_bounds_; }
+	void set_border_alpha(const float a) { world_renderer_.border_alpha_ = a; }
+
 
 	// ── Accessors — spatial grids / food ─────────────────────────────────────
 	SimpleSpatialGrid* get_spatial_grid() { return collision_resolver_.get_grid(); }

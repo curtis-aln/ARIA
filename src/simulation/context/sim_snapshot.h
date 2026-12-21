@@ -36,6 +36,9 @@ struct SimSnapshot
 
     ProtozoaTracker protozoa_tracker{};
 
+    sf::Vector2f world_center{};
+    float        world_radius = 0.f;
+
 	SimSnapshot() = default;
 
     SimSnapshot(int cell_render_reserve)

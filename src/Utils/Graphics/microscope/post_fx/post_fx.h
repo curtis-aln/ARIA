@@ -15,6 +15,9 @@ class PostFx
 	std::uint64_t      frame_count_ = 0;   // drives the grain, so it re-rolls every frame even if time is paused
 	bool               ok_ = false;
 
+	sf::Shader img_shader_;
+	bool       img_ok_ = false;
+
 	// Everything that only depends on the window size.
 	void on_size_changed(sf::Vector2u size);
 
@@ -23,6 +26,9 @@ class PostFx
 public:
 	// Needs a live GL context (create the window first).
 	bool init();
+
+	// Imaging only, src into dst (same size). False if nothing was drawn.
+	bool apply_imaging(const sf::Texture& src, sf::RenderTarget& dst, const ImagingStyle& style, sf::Vector2u window_size);
 
 	// Call after the world is drawn, before ImGui renders and before display().
 	// time_s is any steadily increasing clock in seconds; it only drives the slow lighting drift.

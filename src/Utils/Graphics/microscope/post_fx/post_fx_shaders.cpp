@@ -123,6 +123,27 @@ vec3 imaging(vec3 col, vec2 uv)
     }
     return col;
 }
+
+
+)";
+
+const std::string k_img_frag = k_common + R"(
+uniform sampler2D tex;
+uniform vec2  taps[)" + std::to_string(k_taps) + R"(];
+uniform vec2  grain_seed;
+
+float hash12(vec2 p)   // same as in k_dof_frag
+{
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+)" + k_imaging + R"(
+void main()
+{
+    vec2 uv = gl_TexCoord[0].xy;
+    gl_FragColor = vec4(imaging(texture2D(tex, uv).rgb, uv), 1.0);
+}
 )";
 
     // Depth of field + chromatic aberration + vignette + uneven lighting + grain.
@@ -185,6 +206,8 @@ void main()
     gl_FragColor = vec4(col, 1.0);
 }
 )";
+
+
 
     // Vignette and uneven lighting only: no texture read. Drawn with multiply blending over the finished
     // frame, so the whole-frame copy isn't needed.

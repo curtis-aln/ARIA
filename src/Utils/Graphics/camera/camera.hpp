@@ -29,11 +29,14 @@ public:
 	float m_touchpad_pan_gain_ = 1.f;
 	float m_touchpad_zoom_gain_ = 1.f;   // exponent on the pinch scale ratio, > 1 = more sensitive
 
+	float m_tilt_ = 0.f;
+
 private:
 	using cam_clock = std::chrono::steady_clock;
 	cam_clock::time_point m_last_update_ = cam_clock::now();
 
 	sf::RenderWindow* m_window_ = nullptr;
+
 
 	// zoom
 	float m_current_zoom_ = 1.f;
@@ -56,12 +59,18 @@ private:
 	bool m_zoom_anchor_is_mouse_ = true;
 	bool m_zoom_has_anchor_ = false;
 
+
 public:
 	explicit Camera(sf::RenderWindow* window_ptr, float scale = 1.f);
 
 	void set_initial_position(const sf::Vector2f position);
 
 	float get_current_zoom() const { return m_current_zoom_; }
+
+	// Window pixel -> the pixel it would be on the untilted plane. Unchanged when the tilt is 0.
+	sf::Vector2f pixel_to_flat(sf::Vector2f pixel) const;
+
+	float get_tilt() const { return m_tilt_; }
 
 	// call at the start of each frame, before event handling
 	void update();

@@ -12,4 +12,6 @@ namespace post_fx_detail
 	extern const std::string k_imaging;    // imaging modes; must be placed after tex / taps / hash12 / fetch
 	extern const std::string k_dof_frag;   // DoF + CA + imaging + vignette + lighting + grain
 	extern const std::string k_vig_frag;   // vignette + lighting only (multiply-blended pass)
+
+	extern const std::string k_img_frag;   // imaging only, for the flat plate texture
 }

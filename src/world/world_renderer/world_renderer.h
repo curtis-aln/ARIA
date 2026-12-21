@@ -76,6 +76,8 @@ class WorldRenderer : public WorldSettings
 	float           influence_radius_ = -1.f; // radius the circle's geometry was last built for
 
 public:
+	float border_alpha_ = 1.f;
+
 	// This is the circular world border that is drawn on the screen
 	sf::CircleShape world_border_renderer_{};
 

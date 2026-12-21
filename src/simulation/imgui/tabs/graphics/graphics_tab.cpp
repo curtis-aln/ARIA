@@ -8,6 +8,8 @@
 
 #include "../../../settings/settings.h"
 #include <Utils/Graphics/soft_body/soft_body_ui.h>
+#include <Utils/Graphics/camera/plate_view.h>
+
 
 namespace
 {
@@ -70,6 +72,7 @@ void GraphicsTab::draw_scene_subtab(UiContext& ctx)
 	draw_cell_look_panel(cw, ch);        ImGui::SameLine();
 	draw_soft_body_panel(cw, ch);        ImGui::SameLine();
 	draw_background_panel(ctx, cw, ch);
+
 }
 
 void GraphicsTab::draw_optics_subtab()
@@ -183,6 +186,8 @@ void GraphicsTab::draw_microscope_panel(const float w, const float h)
 
 	draw_post_fx_ui();
 	draw_imaging_ui();   // last: its height changes with the contrast method
+
+	draw_plate_ui();
 }
 
 // ── Lens ──────────────────────────────────────────────────────────────────────
