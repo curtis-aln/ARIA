@@ -41,9 +41,28 @@ void Camera::update()
 		m_view_.move((-m_pan_velocity_ * dt / m_current_zoom_).rotatedBy(m_view_.getRotation()));
 	}
 
+	if (dt > 0.f && m_pending_pan_px_ != sf::Vector2f{})
+	{
+		const float a = 1.f - std::exp(-m_pan_smooth_speed_ * dt);
+		sf::Vector2f step = m_pending_pan_px_ * a;
+		if (step.lengthSquared() < 0.0001f)
+			step = m_pending_pan_px_;   // finish the last fraction of a pixel
+		m_pending_pan_px_ -= step;
+		m_view_.move((step / m_current_zoom_).rotatedBy(m_view_.getRotation()));
+	}
+
 	smooth_zoom(dt);
 	smooth_rotate(dt);
 	update_window_view();
+}
+
+void Camera::zoom_factor(const float factor)
+{
+	if (!(factor > 0.f) || factor == 1.f)
+		return;
+
+	m_zoom_anchor_is_mouse_ = true;
+	m_target_zoom_ = std::clamp(m_target_zoom_ * factor, m_min_zoom_, m_max_zoom_);
 }
 
 void Camera::set_initial_zoom(const float zoom_level, const std::optional<sf::Vector2f> center)
@@ -146,6 +165,13 @@ void Camera::smooth_zoom(const float dt)
 		if (std::abs(diff.x) < 0.5f && std::abs(diff.y) < 0.5f)
 			m_zoom_has_anchor_ = false;
 	}
+}
+
+
+void Camera::pan_pixels(const sf::Vector2f screen_delta)
+{
+	m_pan_velocity_ = {};   // drop any drag momentum so the two don't fight
+	m_pending_pan_px_ += screen_delta;
 }
 
 void Camera::rotate(const float scroll_delta)

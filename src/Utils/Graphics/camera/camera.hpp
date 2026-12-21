@@ -21,6 +21,14 @@ public:
 	float m_rotation_step_ = 9.f;         // degrees per scroll notch
 	float m_smooth_rotate_speed_ = 6.f;    // same feel as zoom: higher = snappier
 
+	float m_trackpad_pan_px_ = 60.f;   // screen pixels per scroll notch for two finger pan; negative flips the direction
+	float m_pinch_zoom_gain_ = 1.f;    // scales trackpad pinch zoom
+
+	float m_pan_smooth_speed_ = 30.f;
+
+	float m_touchpad_pan_gain_ = 1.f;
+	float m_touchpad_zoom_gain_ = 1.f;   // exponent on the pinch scale ratio, > 1 = more sensitive
+
 private:
 	using cam_clock = std::chrono::steady_clock;
 	cam_clock::time_point m_last_update_ = cam_clock::now();
@@ -39,6 +47,9 @@ private:
 	// pan
 	sf::Vector2f m_mouse_prev_{};
 	sf::Vector2f m_pan_velocity_{};
+
+	sf::Vector2f m_pending_pan_px_{};
+
 	bool m_is_panning_ = false;
 
 	sf::Vector2f m_zoom_anchor_{};
@@ -54,6 +65,11 @@ public:
 
 	// call at the start of each frame, before event handling
 	void update();
+
+	void zoom_factor(float factor);   // multiplies the target zoom, anchored at the cursor like zoom()
+
+	// Moves the view by a distance in screen pixels (what two finger pan produces)
+	void pan_pixels(sf::Vector2f screen_delta);
 
 	// Instantly sets zoom (and optionally center) with no smoothing.
 	// Use once after construction to establish the starting view.

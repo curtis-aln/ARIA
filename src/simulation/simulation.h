@@ -35,11 +35,12 @@
 #include <thread>
 
 
-
 #include "../Utils/Graphics/microscope/hud/microscope_hud.h"
 #include "../Utils/Graphics/microscope/post_fx/post_fx.h"
 #include "../Utils/Graphics/microscope/lens/lens_focus_controller.h"
 #include "../Utils/Graphics/microscope/backdrop/depth_backdrop.h"
+
+#include "../Utils/Graphics/camera/wheel_input.h"
 
 
 class Simulation : SimulationSettings
@@ -108,6 +109,9 @@ class Simulation : SimulationSettings
 	std::exception_ptr m_sim_error_;
 	int m_prev_selected_id_ = -1;
 
+	float m_trackpad_until_ = 0.f;   // render time until which wheel events count as a trackpad gesture
+	float m_follow_pause_ = 0.f;     // seconds left during which camera follow is suspended after a pan
+
 
 public:
 	Simulation();
@@ -145,6 +149,8 @@ private:
 	void handle_events();
 	void handle_left_release();
 	void handle_keyboard_events(const sf::Keyboard::Key& event_key_code);
+
+	void handle_wheel(const WheelEvent& e);
 
 	void handle_simulation_event(SimCommand& cmd);
 

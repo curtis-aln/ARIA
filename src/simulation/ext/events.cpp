@@ -8,6 +8,16 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <SFML/Window/Mouse.hpp>
 
+#include <cmath>
+
+namespace
+{
+	constexpr float k_trackpad_gesture_s = 0.3f;   // a burst of wheel events closer together than this is one gesture
+	constexpr float k_follow_pause_s = 0.6f;
+
+	constexpr float k_touchpad_rotate_px = 100.f;   // two finger travel, in pixels, per rotation notch
+}
+
 // ---- Mouse helpers ------------------------------------------------
 void Simulation::handle_left_click(const sf::Vector2f& world_pos)
 {
@@ -24,6 +34,33 @@ void Simulation::handle_left_click(const sf::Vector2f& world_pos)
 void Simulation::handle_left_release()
 {
 	camera_.end_pan();
+}
+
+void Simulation::handle_wheel(const WheelEvent& e)
+{
+	const float now = render_state_.total_time_elapsed;
+
+	// A mouse wheel sends whole notches; a trackpad sends fractional and horizontal deltas. A burst is one gesture,
+	// even if one delta happens to land on a whole notch.
+	if (e.precise || e.horizontal)
+		m_trackpad_until_ = now + k_trackpad_gesture_s;
+	const bool trackpad = now < m_trackpad_until_;
+
+	if (trackpad && touchpad_active())
+		return;   // DirectManipulation is handling this gesture
+
+	if (e.ctrl)   // ctrl + wheel, which is also how a pinch arrives
+		camera_.zoom(trackpad ? e.delta * camera_.m_pinch_zoom_gain_ : e.delta);
+	else if (e.shift)
+		camera_.rotate(e.delta);
+	else if (trackpad)
+	{
+		const float px = camera_.m_trackpad_pan_px_;
+		camera_.pan_pixels(e.horizontal ? sf::Vector2f{ e.delta * px, 0.f } : sf::Vector2f{ 0.f, -e.delta * px });
+		m_follow_pause_ = k_follow_pause_s;
+	}
+	else
+		camera_.zoom(e.delta);
 }
 
 
@@ -84,6 +121,7 @@ void Simulation::dispatch_event(const sf::Event& event)
 	else if (const auto* key = event.getIf<sf::Event::KeyPressed>())
 		handle_keyboard_events(key->code);
 	
+#ifndef _WIN32
 	else if (const auto* scroll = event.getIf<sf::Event::MouseWheelScrolled>())
 	{
 		if (!ImGui::GetIO().WantCaptureMouse)  // don't zoom sim if imgui is using scroll
@@ -96,6 +134,7 @@ void Simulation::dispatch_event(const sf::Event& event)
 				camera_.zoom(scroll->delta);
 		}
 	}
+#endif
 
 	else if (const auto* mouse = event.getIf<sf::Event::MouseButtonPressed>())
 	{
@@ -110,7 +149,6 @@ void Simulation::dispatch_event(const sf::Event& event)
 		if (mouse->button == sf::Mouse::Button::Left)
 			handle_left_release();
 	}
-
 }
 
 // ---- Top-level ----------------------------------------------------
@@ -122,6 +160,35 @@ void Simulation::handle_events()
 		ImGui::SFML::ProcessEvent(m_window_, *event);
 		dispatch_event(*event);
 	}
+
+	for (const WheelEvent& e : take_wheel_events())
+		if (!ImGui::GetIO().WantCaptureMouse)
+			handle_wheel(e);
+
+
+	update_touchpad();   // drives DirectManipulation, which fills the touchpad delta
+	const TouchpadDelta tp = take_touchpad_delta();
+	if (!ImGui::GetIO().WantCaptureMouse)
+	{
+		const bool shift = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
+			|| sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+		if (shift)
+			camera_.rotate(tp.pan_y / k_touchpad_rotate_px);
+		else
+		{
+			if (tp.pan_x != 0.f || tp.pan_y != 0.f)
+			{
+				camera_.pan_pixels(sf::Vector2f{ -tp.pan_x, -tp.pan_y } * camera_.m_touchpad_pan_gain_);
+
+				const bool pinching = std::abs(tp.zoom - 1.f) > 0.001f;
+				const bool real_pan = std::abs(tp.pan_x) > 0.5f || std::abs(tp.pan_y) > 0.5f;
+				if (!pinching && real_pan)
+					m_follow_pause_ = k_follow_pause_s;
+			}
+			camera_.zoom_factor(std::pow(tp.zoom, camera_.m_touchpad_zoom_gain_));
+		}
+	}
+
 	camera_.update();
 }
 

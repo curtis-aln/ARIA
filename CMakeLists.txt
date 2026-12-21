@@ -324,7 +324,7 @@ add_executable(ProjectARIA
  "src/world/ext/events.cpp" 
  "src/managers/cell_manager/ext/snapshot.cpp" 
  "src/managers/cell_manager/ext/helpers.cpp" 
- "src/Utils/Graphics/camera/camera_frame.h")
+ "src/Utils/Graphics/camera/camera_frame.h" "src/Utils/Graphics/camera/wheel_input.h" "src/Utils/Graphics/camera/wheel_input.cpp")
 
 
 

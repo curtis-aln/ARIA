@@ -193,6 +193,12 @@ void Simulation::publish_input()
 
 void Simulation::camera_follow(const SimSnapshot& snap, float dt)
 {
+	if (m_follow_pause_ > 0.f)
+	{
+		m_follow_pause_ -= dt;
+		return;
+	}
+
 	const auto& tracker = snap.protozoa_tracker;
 	const bool right_drag = m_last_input_.right_down && snap.world_stats.mouse_mode == -1;
 	if (tracker.selected_id == -1 || right_drag)
@@ -280,6 +286,8 @@ Simulation::Simulation() : m_world_(&m_window_)
 	m_window_.setVerticalSyncEnabled(vsync);
 
 	set_icon();
+
+	install_wheel_hook(m_window_.getNativeHandle());
 
 
 	const float rad = WorldSettings::bounds_radius;
@@ -432,5 +440,7 @@ void Simulation::recreate_window()
 
 	m_window_.setVerticalSyncEnabled(vsync);
 	set_icon();
+	install_wheel_hook(m_window_.getNativeHandle());
+
 	camera_.update_window_view(); // create() resets the view
 }
