@@ -374,3 +374,21 @@ void CellManager::clone_selected_protozoa()
 		new_spring->genome.copy(spring.genome);
 	}
 }
+
+void CellManager::drag_selected_cell_to_point(const sf::Vector2f& target_position, const float move_fraction)
+{
+	if (protozoa_tracker_.selected_id == -1)
+		return;
+
+	// using acceleration to move the cell rather than setting the position directly, to avoid breaking the physics simulation and the tendons it is connected to
+
+	Cell* cell = all_cells_.at(protozoa_tracker_.selected_id);
+	Body* body = bodies_->at(cell->body_id_);
+
+	const sf::Vector2f body_pos = body->get_pos();
+
+	const sf::Vector2f diff = target_position - body_pos;
+
+	body->set_pos(body_pos +diff * move_fraction); // apply a small force towards the mouse position
+}
+

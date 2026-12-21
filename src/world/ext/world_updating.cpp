@@ -60,33 +60,6 @@ void World::apply_input(const InputState& input)
 	}
 }
 
-void World::push_history(const std::vector<float>& dist)
-{
-	const CellManagerStatistics& cm = cell_manager_.get_statistics();
-	const FoodManagerStatistics& fm = food_manager_.get_statistics();
-	m_history_.push(
-		cell_manager_.get_cell_count(),      // live counts, not stats the snapshot patches later
-		food_manager_.get_size(),
-		dist,
-		cm.average_mutation_strength,
-		cm.average_offspring_count,
-		cm.average_lifetime,
-		cm.average_cells_per_protozoa,
-		cm.average_tendon_count,
-		cm.average_energy,
-		cell_manager_.get_matter_count(),
-		cell_manager_.get_all_tendons().size());
-}
-
-void World::update_wall_params()
-{
-	m_wall_params_.center = world_circular_bounds_.center_;
-	m_wall_params_.world_radius = world_circular_bounds_.bounds_radius;
-	m_wall_params_.repulsion_start = std::max(0.f, m_wall_params_.world_radius - kRepulsionZoneWidth);
-	m_wall_params_.repulsion_start_sq = m_wall_params_.repulsion_start * m_wall_params_.repulsion_start;
-	m_wall_params_.spring_k = kRepulsionCoeff / kRepulsionZoneWidth;
-	m_wall_params_.gravity_k = world_toggles.central_gravity ? kCentralGravityCoeff : 0.f;
-}
 
 bool World::should_tick_sim() const
 {

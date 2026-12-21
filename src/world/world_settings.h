@@ -19,7 +19,7 @@ struct WorldSettings
 	
 	// Mouse Interaction
 	inline static constexpr float cell_press_tollarance_factor = 1.2f; // how much bigger the cell press area is than the cell radius
-	inline static constexpr float cell_drag_strength = 0.1f; // how strong the mouse drag is on a cell
+	inline static constexpr float cell_drag_strength = 0.2f; // how strong the mouse drag is on a cell
 
 	// Grid settings
 	inline static constexpr float grid_line_thickness = 22.5f;

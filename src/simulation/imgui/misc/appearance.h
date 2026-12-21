@@ -4,7 +4,7 @@
 
 struct Appearance
 {
-	static constexpr float k_default_window_alpha = 0.94f;
+	static constexpr float k_default_window_alpha = 0.54f;
 
 	float window_alpha = k_default_window_alpha;
 	float widget_alpha = 1.f;

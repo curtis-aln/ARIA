@@ -250,3 +250,77 @@ void CellManager::apply_matter_birth_requests()
 
 	matter_birth_requests.clear();
 }
+
+
+int32_t CellManager::create_tendon(const uint32_t cell_a_id, const uint32_t cell_b_id)
+{
+	if (are_connected(cell_a_id, cell_b_id)) return -1;
+
+	// fetching the two cells
+	Cell* cell_a = all_cells_.at(cell_a_id);
+	Cell* cell_b = all_cells_.at(cell_b_id);
+
+	// if either of the cells have reached their maximum number of connections, we cannot create a tendon between them
+	if (cell_a->tendon_links_.is_full() || cell_b->tendon_links_.is_full())
+		return -1;
+
+	Tendon* tendon = all_tendons_.emplace(true, true);
+
+	if (tendon == nullptr)
+	{
+		return -1;
+	}
+	tendon->reset();
+	tendon->cell_A_id = cell_a_id;
+	tendon->cell_B_id = cell_b_id;
+	tendon->phase_ = cell_a->phase_; // a new tendon starts in step with its cells instead of fighting them
+
+	cell_a->tendon_links_.add_connection(tendon->id_);
+	cell_b->tendon_links_.add_connection(tendon->id_);
+
+	return tendon->id_;
+}
+
+
+CellBodyPair CellManager::create_cell(sf::Vector2f position, bool random_genetics)
+{
+	// This is the safest way to create a cell with a body, all creation events Must go through this function to ensure that the cell and body are linked correctly.
+	// if there are not any already avalable cells in the o_vector we create a new one
+
+	// Finding a body
+	Body* body = bodies_->emplace(true, true);
+	if (body == nullptr)
+		return { .is_valid = false };
+
+	// Finding a cell
+	Cell* cell = all_cells_.emplace(true, true);
+	if (cell == nullptr)
+	{
+		// raise an error as there shouldnt be a situation where we have a body but no cell, this should never happen
+		std::cerr << "[ERROR]: Failed to create cell during initialization. Max cells reached.\n";
+		bodies_->remove(body);
+		return { .is_valid = false };
+	}
+
+	// resetting the cell just incase it isnt brand new
+	cell->recreate();
+
+	// resetting the body just incase it isnt brand new
+	body->reset();
+
+	// connecting the two
+	cell->body_id_ = body->id_;
+	body->set_pos(position);
+
+	if (random_genetics)
+	{
+		cell->randomize();
+	}
+	cell->apply_initial_mass_to_body(body);
+
+	body->set_radius();
+
+	register_birth_stat();
+
+	return { cell->id_, body->id_, true };
+}
