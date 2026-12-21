@@ -118,7 +118,7 @@ void SaveLoadTab::select(const std::string& name)
 		m_saved_at_ = std::format("{:%Y-%m-%d %H:%M}", std::chrono::floor<std::chrono::minutes>(time));
 }
 
-void SaveLoadTab::draw(const SimSnapshot& snap, UiContext&)
+void SaveLoadTab::draw(const SimSnapshot& snap, UiContext& ctx)
 {
 	if (m_dirty_)
 		refresh();
@@ -126,7 +126,7 @@ void SaveLoadTab::draw(const SimSnapshot& snap, UiContext&)
 	if (ImGui::BeginTabBar("##save_load"))
 	{
 		if (ImGui::BeginTabItem("Organisms")) { draw_organisms(snap); ImGui::EndTabItem(); }
-		if (ImGui::BeginTabItem("Worlds")) { ImGui::TextDisabled("World saving comes later."); ImGui::EndTabItem(); }
+		if (ImGui::BeginTabItem("Worlds")) { m_worlds_.draw(ctx); ImGui::EndTabItem(); }
 		ImGui::EndTabBar();
 	}
 }

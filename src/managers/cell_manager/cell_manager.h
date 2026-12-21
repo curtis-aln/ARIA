@@ -86,6 +86,9 @@ inline static constexpr uint16_t max_mouse_selection_count = static_cast<uint16_
 // A Class which handles all protozoa related stuff in the world. updating, collisions, reproduction, etc.
 class CellManager : protected CellManagerSettings
 {
+	friend struct WorldSerializer;
+
+
 	sf::RenderWindow* m_window_ = nullptr;
 	WorldBorder* world_bounds_ = nullptr;
 

@@ -51,6 +51,8 @@ struct WallParams
 
 class World : public WorldSettings
 {
+	friend struct WorldSerializer;
+
 	unsigned max_entities = CellManagerSettings::max_cells + FoodManagerSettings::max_food;
 
 	sf::RenderWindow* m_window_ = nullptr;

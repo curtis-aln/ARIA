@@ -1,5 +1,8 @@
 #include "../world.h"
 
+#include <persistence/world_serializer.h>
+
+
 bool World::handle_mouse_click(const sf::Vector2f mouse_position)
 {
 	return cell_manager_.find_cell_at_point(mouse_position, true) != nullptr;
@@ -125,6 +128,15 @@ void World::handle_world_event(SimCommand& cmd)
 
 	case CommandType::ResetSimulation:
 		reset_world();
+		break;
+
+
+	case CommandType::SaveWorld:
+	case CommandType::LoadWorld:
+		WorldSerializer::last_ok = cmd.type == CommandType::SaveWorld
+			? WorldSerializer::save(*this, cmd.path)
+			: WorldSerializer::load(*this, cmd.path);
+		++WorldSerializer::done;
 		break;
 
 

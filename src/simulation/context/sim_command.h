@@ -17,7 +17,10 @@
 #include <type_traits>
 #include <utility>
 
-#include <memory>             
+#include <memory>     
+
+#include <string>         
+
 struct OrganismBlueprint;        
 
 
@@ -93,7 +96,9 @@ enum class CommandType
 	SetEasyNaturalBirthRatio, // set the easy natural birth ratio of the cell manager
 
 	SetHighlightedCell,
-	SpawnOrganism,          
+	SpawnOrganism,    
+	SaveWorld, LoadWorld,     
+
 
 
 	// Tendons
@@ -178,6 +183,8 @@ struct SimCommand
 	MutateParams mutate{};
 
 	std::shared_ptr<const OrganismBlueprint> blueprint{};
+	std::string path{};
+
 
 
 	float        float_val = 0;

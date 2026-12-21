@@ -1,5 +1,6 @@
 #pragma once
 #include "../i_tab.h"
+#include "world_panel.h"
 #include <persistence/organism_blueprint.h>
 #include <simulation/context/sim_snapshot.h>
 #include <optional>
@@ -31,4 +32,5 @@ private:
 	bool m_ask_delete_ = false;
 	char m_name_[48] = {};
 	std::string m_status_;
+	WorldPanel m_worlds_;
 };
