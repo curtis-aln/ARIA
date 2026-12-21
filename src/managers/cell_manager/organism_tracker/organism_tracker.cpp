@@ -15,8 +15,8 @@ void ProtozoaTracker::update_primitive(
 {
     if (selected_id == -1 || selected_id >= all_cells.size())
     {
-		deactivate();
-		return;
+        deactivate();
+        return;
     }
 
 
@@ -31,7 +31,8 @@ void ProtozoaTracker::update_primitive(
     }
 
     // Detect a changed selection so velocity isn't computed against the previous organism.
-    const bool changed = (selected_id != static_cast<int>(selected_cell->id_));
+    // Reselecting a cell of the same organism does not count. `cells` still holds last update's organism.
+    const bool changed = !is_cell_already_found(selected_cell);
     selected_id = static_cast<int>(selected_cell->id_);
 
     cells.clear();
@@ -44,6 +45,7 @@ void ProtozoaTracker::update_primitive(
     collect_connected(all_cells, all_springs, all_bodies);
 
     update_bounds();
+    update_nearby(all_bodies);
     update_locomotion_stats(changed);
     update_energy();
 
@@ -57,6 +59,7 @@ void ProtozoaTracker::deactivate()
     cells.clear();
     springs.clear();
     bodies.clear();
+    nearby.clear();
     bounds = {};
 }
 
@@ -176,25 +179,50 @@ void ProtozoaTracker::update_bounds()
     bounds.size = { max_x - min_x, max_y - min_y };
 }
 
+void ProtozoaTracker::update_nearby(const o_vector<Body>& all_bodies)
+{
+    nearby.clear();
+    for (std::size_t i = 0; i < bodies.size(); ++i)
+        for (uint8_t n = 0; n < bodies[i].nearby_ids_size_; ++n)
+        {
+            const BodyId id = bodies[i].nearby_ids_[n];
+            const Body* other = all_bodies.at(id);
+            if (other == nullptr || id == bodies[i].id_)
+                continue;
+            const bool own = std::any_of(bodies.begin(), bodies.end(), [id](const Body& b) { return b.id_ == id; });
+            nearby.push_back({ static_cast<int>(i), own, other->get_pos(), other->get_radius() });
+        }
+}
+
 // The only place position/velocity/acceleration are updated.
 void ProtozoaTracker::update_locomotion_stats(const bool changed)
 {
-    const sf::Vector2f new_position = bounds.getCenter();
+    // mass weighted, so that a change of shape does not read as movement
+    sf::Vector2f weighted_pos{}, weighted_vel{};
+    float mass = 0.f;
+    for (const Body& body : bodies)
+    {
+        weighted_pos += body.get_pos() * body.get_mass();
+        weighted_vel += body.get_vel() * body.get_mass();
+        mass += body.get_mass();
+    }
+    const sf::Vector2f new_position = mass > 0.f ? weighted_pos / mass : bounds.getCenter();
+    const sf::Vector2f new_velocity = mass > 0.f ? weighted_vel / mass : sf::Vector2f{};
 
     if (changed)
     {
         // Different organism: the old position is no use as a reference, so start from rest.
         position = new_position;
         position_prev = new_position;
-        velocity = {};
-        velocity_prev = {};
+        velocity = new_velocity;
+        velocity_prev = new_velocity;
     }
     else
     {
         position_prev = position;
         position = new_position;
         velocity_prev = velocity;
-        velocity = position - position_prev;
+        velocity = new_velocity;
     }
 
     acceleration = velocity - velocity_prev;
@@ -218,7 +246,7 @@ void ProtozoaTracker::update_energy()
     average_energy = 0.f;
     total_nutrients = 0.f;
     max_nutrients = 0.f;
-	total_integrity = 0.f;
+    total_integrity = 0.f;
     max_integrity = 0.f;
     frames_alive = 0.f;
     total_food_eaten = 0;
@@ -240,8 +268,8 @@ void ProtozoaTracker::update_energy()
         total_nutrients += cell.nutrients_;
         max_nutrients += cell.max_nutrients;
 
-		total_integrity += cell.get_integrity();
-		max_integrity += cell.max_integrity;
+        total_integrity += cell.get_integrity();
+        max_integrity += cell.max_integrity;
 
         frames_alive += cell.internal_clock_;
         total_food_eaten += cell.total_food_eaten_;

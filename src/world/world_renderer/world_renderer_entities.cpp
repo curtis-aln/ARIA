@@ -215,9 +215,6 @@ void WorldRenderer::draw_protozoa_debug(const SimSnapshot& snapshot)
 	if (!protozoa.is_active)
 		return;
 
-	if (snapshot.cell_toggles.show_bounding_boxes)
-		draw_protozoa_bounding_box(protozoa.bounds, *m_target_);
-
 	draw_newborn_connection_radius(protozoa);
 }
 

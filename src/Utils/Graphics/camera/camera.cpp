@@ -73,6 +73,20 @@ sf::Vector2f Camera::pixel_to_flat(const sf::Vector2f pixel) const
 	return half + plate::Projection::make(m_tilt_, size.y).unproject(pixel - half);
 }
 
+std::optional<sf::Vector2f> Camera::world_to_pixel(const sf::Vector2f world) const
+{
+	const sf::Vector2f size(m_window_->getSize());
+	sf::Vector2f q = (world - m_view_.getCenter()).rotatedBy(-m_view_.getRotation()) * m_current_zoom_;
+	if (m_tilt_ > 0.f)
+	{
+		const plate::Projection p = plate::Projection::make(m_tilt_, size.y);
+		if (p.dist - q.y * p.sin_t < 0.1f * p.dist)
+			return std::nullopt;
+		q = p.project(q);
+	}
+	return size * 0.5f + q;
+}
+
 void Camera::zoom_factor(const float factor)
 {
 	if (!(factor > 0.f) || factor == 1.f)

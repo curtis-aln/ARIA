@@ -2,6 +2,7 @@
 #include "organism_tab.h"
 #include <managers/cell_manager/organism_tracker/organism_tracker.h>
 #include <simulation/context/sim_snapshot.h>
+#include <Utils/Graphics/organism_overlay/organism_overlay.h>
 
 using namespace org_ui;
 
@@ -99,6 +100,5 @@ void OrganismTab::draw_debug_overlays(const SimSnapshot& snap, UiContext& ctx)
 
 	const ScopedIndent indent;
 	toggle(snap, ctx, "Protozoa Bounding Box", &CellManagerToggles::show_bounding_boxes, "B");
-	toggle(snap, ctx, "Cell Bounding Boxes", &CellManagerToggles::show_cell_bounding_boxes);
-	toggle(snap, ctx, "Show Nearby", &CellManagerToggles::show_nearby);
+	draw_organism_overlay_ui();
 }

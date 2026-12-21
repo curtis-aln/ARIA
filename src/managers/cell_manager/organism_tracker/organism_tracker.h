@@ -45,6 +45,10 @@ public:
     std::vector<Tendon> springs{};
     std::vector<Body>   bodies{};  // bodies[i] belongs to cells[i]
 
+    // Bodies recorded as nearby by each cell's body (Body::nearby_ids_)
+    struct NearbyLink { int cell; bool own; sf::Vector2f pos; float radius; };
+    std::vector<NearbyLink> nearby{};
+
     int cell_count = 0;
     int tendon_count = 0;
 
@@ -76,9 +80,9 @@ public:
     float total_nutrients = 0.f;
     float max_nutrients = 0.f;
 
-	// ---- integrity ------------------------------------------------------------------------
-	float total_integrity = 0.f;
-	float max_integrity = 0.f;
+    // ---- integrity ------------------------------------------------------------------------
+    float total_integrity = 0.f;
+    float max_integrity = 0.f;
 
     // ---- life history ---------------------------------------------------------------------
     float average_generation = 0.f;
@@ -120,13 +124,14 @@ public:
     void deactivate();
 
 private:
- 
+
 
     void collect_connected(const o_vector<Cell>& all_cells,
         const o_vector<Tendon>& all_springs,
         const o_vector<Body>& all_bodies);
 
     void update_bounds();
+    void update_nearby(const o_vector<Body>& all_bodies);
     void update_locomotion_stats(bool changed);
     void update_energy();
     void update_neighbourhood_stats(const SimpleSpatialGrid* food_grid, const SimpleSpatialGrid* cell_grid,

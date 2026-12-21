@@ -9,6 +9,7 @@
 #include <simulation/context/sim_snapshot.h>
 #include <string.h>
 #include <algorithm>
+#include "../../Utils/Graphics/organism_overlay/organism_overlay.h"
 
 
 void Simulation::init_imGUI()
@@ -41,6 +42,8 @@ void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 	CellManagerToggles cell_copy = snap.cell_toggles;
 	UiContext ctx{ sim_copy, cell_copy, world_copy, food_copy, m_cmd_mutex, m_commands, m_render_commands_,
 			   m_control_panel_.appearance() };
+
+	draw_organism_overlay(snap, camera_);
 
 	m_control_panel_.draw(snap, ctx, dt);
 

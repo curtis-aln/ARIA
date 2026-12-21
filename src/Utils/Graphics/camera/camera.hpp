@@ -70,6 +70,9 @@ public:
 	// Window pixel -> the pixel it would be on the untilted plane. Unchanged when the tilt is 0.
 	sf::Vector2f pixel_to_flat(sf::Vector2f pixel) const;
 
+	// World point -> window pixel, tilt included. Empty if it is behind the eye.
+	[[nodiscard]] std::optional<sf::Vector2f> world_to_pixel(sf::Vector2f world) const;
+
 	float get_tilt() const { return m_tilt_; }
 
 	// call at the start of each frame, before event handling

@@ -331,7 +331,7 @@ add_executable(ProjectARIA
  "src/Utils/Graphics/camera/twist_input.cpp" 
  "src/Utils/Graphics/camera/plate_view.cpp" 
  "src/Utils/Graphics/camera/plate_view.h" 
- "src/Utils/Graphics/camera/plate_projection.h")
+ "src/Utils/Graphics/camera/plate_projection.h" "src/Utils/Graphics/organism_overlay/organism_overlay.h" "src/Utils/Graphics/organism_overlay/organism_overlay.cpp")
 
 
 

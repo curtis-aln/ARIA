@@ -118,6 +118,8 @@ void GraphicsTab::draw_cell_look_panel(const float w, const float h)
 	ImGui::SliderFloat("Tendon end fade", &CellLookSettings::tendon_end_fade, 0.f, 1.f);
 
 	ImGui::EndDisabled();
+
+
 }
 
 // ── Background ────────────────────────────────────────────────────────────────
