@@ -6,9 +6,9 @@ class Camera;
 // Render thread only
 struct OrganismOverlaySettings
 {
-	inline static bool cells = true, numbers = false, tendons = true, centre = true, grip = true;
-	inline static bool rest_length = false, drive = false, cell_vel = false, relative = false, org_vel = false;
-	inline static bool trail = false, nearby = false, hover = true;
+	inline static bool cells = true, numbers = true, tendons = true, centre = true, grip = true;
+	inline static bool rest_length = true, drive = true, cell_vel = true, relative = true, org_vel = true;
+	inline static bool trail = true, nearby = true, hover = true;
 	inline static int   tendon_colour = 1;      // 0 plain, 1 stress, 2 strain
 	inline static float arrow_scale = 20.f;     // world units drawn per unit of velocity
 };
