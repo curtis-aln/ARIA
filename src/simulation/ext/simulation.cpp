@@ -250,7 +250,7 @@ void Simulation::render()
 			camera_.get_current_rotation());
 
 		m_backdrop_.draw_back(m_window_);
-		m_world_.render(snap, camera_.get_world_mouse_pos());
+		m_world_.render(m_window_, snap, camera_.get_world_mouse_pos());
 		m_backdrop_.draw_front(m_window_);
 	}
 

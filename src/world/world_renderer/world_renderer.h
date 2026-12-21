@@ -38,7 +38,7 @@ uint32_t compute_grid_cell_count(float world_size, float target_cell_size);
  */
 class WorldRenderer : public WorldSettings
 {
-	sf::RenderWindow* m_window_ = nullptr;
+	sf::RenderTarget* m_target_ = nullptr;
 
 	// this is used as a frame of reference to see how fast cells are moving
 	InfiniteGrid visual_grid_{};
@@ -87,7 +87,7 @@ public:
 		sf::FloatRect& bounds_rect,
 		WorldBorder& circular_bounds);
 
-	void render(const SimSnapshot& snapshot, const sf::Vector2f mouse_pos);
+	void render(sf::RenderTarget& target, const SimSnapshot& snapshot, const sf::Vector2f mouse_pos);
 
 private:
 	// ── world_renderer.cpp ────────────────────────────────────────────────

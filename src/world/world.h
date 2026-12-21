@@ -124,7 +124,7 @@ public:
 	void ensure_update_jobs_built();
 
 	// ── Render ───────────────────────────────────────────────────────────────
-	void render(const SimSnapshot& snapshot, sf::Vector2f mouse_pos);
+	void render(sf::RenderTarget& target, const SimSnapshot& snapshot, sf::Vector2f mouse_pos);
 
 	void handle_world_event(SimCommand& cmd);
 	void reset_world();

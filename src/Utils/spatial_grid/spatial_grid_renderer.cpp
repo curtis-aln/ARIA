@@ -51,12 +51,12 @@ void SpatialGridRenderer::rebuild()
 //  Render
 // ─────────────────────────────────────────────────────────────────────────────
 
-void SpatialGridRenderer::render(sf::RenderWindow& window,
+void SpatialGridRenderer::render(sf::RenderTarget& target,
     sf::Vector2f      query_pos,
     float             query_radius) const
 {
     // Draw the grid lines first (single GPU draw call via VertexBuffer).
-    window.draw(m_gfx->lines);
+    target.draw(m_gfx->lines);
 
     const float radius_sq = query_radius * query_radius;
 
@@ -96,7 +96,7 @@ void SpatialGridRenderer::render(sf::RenderWindow& window,
                 : text_color_dim);
             text.setString(info);
             text.setPosition(top_left + sf::Vector2f{ 4.f, 4.f });
-            window.draw(text);
+            target.draw(text);
         }
     }
 }

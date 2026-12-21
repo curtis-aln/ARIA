@@ -21,9 +21,6 @@ class CircleBatchRenderer
 	size_t first_ = 0;                             // this batch draws [first_, first_ + circle_count_) of the render arrays
 	const std::vector<uint32_t>* ids_ = nullptr;   // optional: spins each sprite's texture by its id
 
-
-	sf::RenderWindow* window_ = nullptr;
-
 	// the texture is reused in the vertex array 
 	sf::Texture texture;
 	sf::VertexArray vertex_array{ sf::PrimitiveType::Triangles };
@@ -50,11 +47,10 @@ public:
 
 
 	// One of the cell look passes: its own procedural texture, quad size and blend mode. Needs a live GL context.
-	[[nodiscard]] bool init_profile(sf::RenderWindow* window, const CellSpecies species, const CellProfile profile, const size_t max_entities)
+	[[nodiscard]] bool init_profile(const CellSpecies species, const CellProfile profile, const size_t max_entities)
 	{
 		species_ = species;
 		profile_ = profile;
-		window_ = window;
 		max_circles_ = max_entities;
 		vertex_array.resize(max_entities * 6);
 
@@ -136,14 +132,14 @@ public:
 		}
 	}
 
-	void render()
+	void render(sf::RenderTarget& target)
 	{
-		if (!window_ || vertex_array.getVertexCount() == 0) return;
+		if (max_circles_ == 0 || vertex_array.getVertexCount() == 0) return;   // 0 = never initialised
 
 		sf::RenderStates states;
 		states.blendMode = blend_;
 		states.texture = &texture;
-		window_->draw(vertex_array, states);
+		target.draw(vertex_array, states);
 	}
 
 private:

@@ -41,7 +41,7 @@ WorldRenderer::WorldRenderer(
 	sf::FloatRect& bounds_rect,
 	WorldBorder& circular_bounds)
 	:
-	m_window_(window),
+	m_target_(window),
 	collision_grid_renderer_(collision_grid),
 	food_grid_renderer_(food_grid),
 	newborn_grid_renderer_(newborn_grid)
@@ -64,9 +64,9 @@ void WorldRenderer::init_circle_renderers()
 	const auto init_species = [&](SpeciesBatches& b, const S species, const size_t capacity, const bool has_absorb)
 		{
 			if (has_absorb)
-				ok = b.absorb.init_profile(m_window_, species, CellProfile::Absorb, capacity) && ok;
-			ok = b.body.init_profile(m_window_, species, CellProfile::Body, capacity) && ok;
-			ok = b.rim.init_profile(m_window_, species, CellProfile::Rim, capacity) && ok;
+				ok = b.absorb.init_profile(species, CellProfile::Absorb, capacity) && ok;
+			ok = b.body.init_profile(species, CellProfile::Body, capacity) && ok;
+			ok = b.rim.init_profile(species, CellProfile::Rim, capacity) && ok;
 		};
 
 	init_species(cell_batches_, S::Cell, max_cells, true);
@@ -99,8 +99,10 @@ void WorldRenderer::init_influence_renderer()
 // ─────────────────────────────────────────────────────────────────────────────
 //  Per-frame entry point
 // ─────────────────────────────────────────────────────────────────────────────
-void WorldRenderer::render(const SimSnapshot& snapshot, const sf::Vector2f mouse_pos)
+void WorldRenderer::render(sf::RenderTarget& target, const SimSnapshot& snapshot, const sf::Vector2f mouse_pos)
 {
+	m_target_ = &target;
+
 	render_pheromone_grid(snapshot);           // renders the pheromones that are left behind by the cells
 
 	render_visual_grid(snapshot);              // renders the faint grid in the background of the simulation
@@ -121,7 +123,7 @@ void WorldRenderer::render(const SimSnapshot& snapshot, const sf::Vector2f mouse
 void WorldRenderer::render_world_border(const SimSnapshot& snapshot)
 {
 	if (snapshot.world_toggles.draw_world_border)
-		m_window_->draw(world_border_renderer_);  // the border ring
+		m_target_->draw(world_border_renderer_);  // the border ring
 }
 
 void WorldRenderer::render_pheromone_grid(const SimSnapshot& snapshot)
@@ -131,7 +133,7 @@ void WorldRenderer::render_pheromone_grid(const SimSnapshot& snapshot)
 
 	heatmap_.update(snapshot.render.pheromone);
 	if (heatmap_.has_image())
-		m_window_->draw(heatmap_.sprite());
+		m_target_->draw(heatmap_.sprite());
 }
 
 void WorldRenderer::render_visual_grid(const SimSnapshot& snapshot)
@@ -139,20 +141,20 @@ void WorldRenderer::render_visual_grid(const SimSnapshot& snapshot)
 	if (!snapshot.world_toggles.draw_background_grid)
 		return;
 
-	visual_grid_.update(*m_window_);   // reads the camera from the window's current view
-	visual_grid_.draw(*m_window_);
+	visual_grid_.update(*m_target_);   // reads the camera from the window's current view
+	visual_grid_.draw(*m_target_);
 }
 
 void WorldRenderer::render_spatial_grids(const SimSnapshot& snapshot, const sf::Vector2f mouse_pos)
 {
 	if (snapshot.world_toggles.draw_food_grid) // renders the food grid if the toggle is enabled
-		food_grid_renderer_.render(*m_window_, mouse_pos, spatial_grid_query_radius);
+		food_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
 
 	if (snapshot.world_toggles.draw_collision_grid) // renders the collision grid if the toggle is enabled
-		collision_grid_renderer_.render(*m_window_, mouse_pos, spatial_grid_query_radius);
+		collision_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
 
 	if (snapshot.cell_toggles.show_newborn_grid) // renders the newborn grid if the toggle is enabled
-		newborn_grid_renderer_.render(*m_window_, mouse_pos, spatial_grid_query_radius);
+		newborn_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
 }
 
 void WorldRenderer::render_influence_radii(const SimSnapshot& snapshot)
@@ -174,5 +176,5 @@ void WorldRenderer::render_influence_radii(const SimSnapshot& snapshot)
 	const sf::Vector2f mouse_pos = { snapshot.sim_stats.mouse_pos_x, snapshot.sim_stats.mouse_pos_y };
 	influence_circle_.setPosition(mouse_pos - sf::Vector2f(radius, radius));
 
-	m_window_->draw(influence_circle_);
+	m_target_->draw(influence_circle_);
 }

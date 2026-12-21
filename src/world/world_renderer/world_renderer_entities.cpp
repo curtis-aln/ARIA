@@ -72,7 +72,7 @@ namespace
 		}
 	}
 
-	void submit_batch(CircleBatchRenderer& renderer, const RenderRange& range,
+	void submit_batch(sf::RenderTarget& target, CircleBatchRenderer& renderer, const RenderRange& range,
 		const std::vector<sf::Vector2f>& positions, const std::vector<float>& radii,
 		const std::vector<CellDeformation>* deformations, const ContactFans* fans, const bool apply_interior_shift,
 		const std::vector<uint32_t>* spin_ids)
@@ -84,7 +84,7 @@ namespace
 		renderer.set_deformations(deformations, apply_interior_shift);
 		renderer.set_contact_fans(fans);
 		renderer.update();
-		renderer.render();
+		renderer.render(target);
 	}
 }
 
@@ -158,7 +158,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 			if (l.range.count == 0 || strength <= 0.f)
 				continue;
 			absorb_colors(rd.inner_colors, l.range, strength, l.batches.absorb.color_buffer());
-			submit_batch(l.batches.absorb, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
+			submit_batch(*m_target_, l.batches.absorb, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
 		}
 
 		for (const Layer& l : layers)
@@ -166,7 +166,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 			if (l.range.count == 0)
 				continue;
 			glow_colors(rd.inner_colors, l.range, L::body_glow * l.look.body_glow, l.batches.body.color_buffer());
-			submit_batch(l.batches.body, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
+			submit_batch(*m_target_, l.batches.body, l.range, rd.positions, rd.radii, deformations, fans, true, l.spin_ids);
 		}
 	}
 
@@ -181,7 +181,7 @@ void WorldRenderer::render_protozoa(const SimSnapshot& snapshot)
 		else
 			rim_colors_from_inner(rd.inner_colors, l.range, gain, L::rim_whiten * l.look.rim_whiten, l.batches.rim.color_buffer());
 
-		submit_batch(l.batches.rim, l.range, rim_positions_, rim_radii_, deformations, fans, false, l.spin_ids);
+		submit_batch(*m_target_, l.batches.rim, l.range, rim_positions_, rim_radii_, deformations, fans, false, l.spin_ids);
 	}
 }
 
@@ -198,7 +198,7 @@ void WorldRenderer::render_tendons(const SimSnapshot& snapshot)
 		return;
 
 	connection_renderer_.update(snapshot.render.tendon_connections);
-	connection_renderer_.draw(*m_window_);
+	connection_renderer_.draw(*m_target_);
 }
 
 
@@ -216,7 +216,7 @@ void WorldRenderer::draw_protozoa_debug(const SimSnapshot& snapshot)
 		return;
 
 	if (snapshot.cell_toggles.show_bounding_boxes)
-		draw_protozoa_bounding_box(protozoa.bounds, *m_window_);
+		draw_protozoa_bounding_box(protozoa.bounds, *m_target_);
 
 	draw_newborn_connection_radius(protozoa);
 }
@@ -244,6 +244,6 @@ void WorldRenderer::draw_newborn_connection_radius(const ProtozoaTracker& protoz
 		circle_outline.setRadius(rad);
 		circle_outline.setPosition(pos - sf::Vector2f{ rad, rad });
 
-		m_window_->draw(circle_outline);
+		m_target_->draw(circle_outline);
 	}
 }

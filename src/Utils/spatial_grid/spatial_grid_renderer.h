@@ -17,7 +17,7 @@ public:
 	SpatialGridRenderer& operator=(const SpatialGridRenderer&) = delete;
 
 	void rebuild();
-	void render(sf::RenderWindow& window, sf::Vector2f query_pos, float query_radius = 0.f) const;
+	void render(sf::RenderTarget& target, sf::Vector2f query_pos, float query_radius = 0.f) const;
 
 private:
 	struct Gfx;

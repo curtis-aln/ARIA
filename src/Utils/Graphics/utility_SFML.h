@@ -14,7 +14,7 @@
 #include <string>
 #include "../utility.h"
 
-inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f bottom_right, sf::RenderWindow& window, const sf::RenderStates& render_states = sf::RenderStates())
+inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f bottom_right, sf::RenderTarget& target, const sf::RenderStates& render_states = sf::RenderStates())
 {
 	// SFML 3.x change: sf::Lines -> sf::PrimitiveType::Lines
 	sf::VertexArray lines(sf::PrimitiveType::Lines, 8);
@@ -35,16 +35,16 @@ inline void draw_protozoa_bounding_box(sf::Vector2f top_left, sf::Vector2f botto
 	lines[6].position = top_left;
 	lines[7].position = { top_left.x, bottom_right.y };
 
-	window.draw(lines, render_states);
+	target.draw(lines, render_states);
 }
 
 
-inline void draw_protozoa_bounding_box(const sf::Rect<float>& rect, sf::RenderWindow& window, const sf::RenderStates& render_states = sf::RenderStates())
+inline void draw_protozoa_bounding_box(const sf::Rect<float>& rect, sf::RenderTarget& target, const sf::RenderStates& render_states = sf::RenderStates())
 {
 	// SFML 3.x change: use getPosition() and getSize()
 	const sf::Vector2f pos = rect.position;
 	const sf::Vector2f size = rect.size;
-	draw_protozoa_bounding_box(pos, pos + size, window, render_states);
+	draw_protozoa_bounding_box(pos, pos + size, target, render_states);
 }
 
 
