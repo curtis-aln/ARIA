@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include "twist_input.h"
+
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -204,6 +206,9 @@ namespace
 				g_viewport->SetContact(pointer);
 			}
 		}
+		if (message == WM_INPUT)
+			handle_twist_input(l);
+
 		return CallWindowProcW(g_previous, window, message, w, l);
 	}
 #endif
@@ -212,6 +217,8 @@ namespace
 void install_wheel_hook(const sf::WindowHandle window)
 {
 #ifdef _WIN32
+	register_twist_input(window);
+
 	g_previous = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&wheel_proc)));
 
 	if (!touchpad_init(window))

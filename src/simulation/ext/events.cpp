@@ -168,8 +168,12 @@ void Simulation::handle_events()
 
 	update_touchpad();   // drives DirectManipulation, which fills the touchpad delta
 	const TouchpadDelta tp = take_touchpad_delta();
+	const float twist = take_twist_degrees();
+
 	if (!ImGui::GetIO().WantCaptureMouse)
 	{
+		camera_.rotate(-twist / camera_.m_rotation_step_);   // the world turns with your fingers
+
 		const bool shift = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
 			|| sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
 		if (shift)
@@ -182,7 +186,7 @@ void Simulation::handle_events()
 
 				const bool pinching = std::abs(tp.zoom - 1.f) > 0.001f;
 				const bool real_pan = std::abs(tp.pan_x) > 0.5f || std::abs(tp.pan_y) > 0.5f;
-				if (!pinching && real_pan)
+				if (!pinching && twist == 0.f && real_pan)
 					m_follow_pause_ = k_follow_pause_s;
 			}
 			camera_.zoom_factor(std::pow(tp.zoom, camera_.m_touchpad_zoom_gain_));

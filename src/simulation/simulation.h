@@ -41,6 +41,7 @@
 #include "../Utils/Graphics/microscope/backdrop/depth_backdrop.h"
 
 #include "../Utils/Graphics/camera/wheel_input.h"
+#include "../Utils/Graphics/camera/twist_input.h"
 
 
 class Simulation : SimulationSettings
