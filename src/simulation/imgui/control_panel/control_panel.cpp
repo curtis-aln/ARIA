@@ -7,6 +7,7 @@
 #include "../tabs/organism/selected_tab.h"
 #include "../tabs/sim/simulation_tab.h"
 #include "../tabs/graphics/graphics_tab.h"
+#include "../tabs/save_load/save_load_tab.h"
 
 #include "../misc/ui_scale.h" 
 #include "../misc/theme.h"
@@ -38,6 +39,7 @@ ControlPanel::ControlPanel()
 	m_tabs_.push_back(std::make_unique<DebugTab>());
 	m_tabs_.push_back(std::make_unique<FoodTab>());
 	m_tabs_.push_back(std::make_unique<GraphicsTab>());
+	m_tabs_.push_back(std::make_unique<SaveLoadTab>());
 }
 
 ControlPanel::~ControlPanel()
