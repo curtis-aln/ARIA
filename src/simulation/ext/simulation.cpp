@@ -200,13 +200,19 @@ void Simulation::camera_follow(const SimSnapshot& snap, float dt)
 		return;
 	}
 
-	const auto& tracker = snap.protozoa_tracker;
+	const SelectionKind kind = selection_kind(snap);
 	const bool right_drag = m_last_input_.right_down && snap.world_stats.mouse_mode == -1;
-	if (tracker.selected_id == -1 || right_drag)
+	if (kind == SelectionKind::None || right_drag)
 		return;
 
+	const auto& tracker = snap.protozoa_tracker;
 	sf::Vector2f target = tracker.position;
-	if (OrganismOverlaySettings::follow_cell)
+
+	if (kind == SelectionKind::Food)
+		target = snap.food_tracker.body.get_pos();
+	else if (kind == SelectionKind::Matter)
+		target = snap.matter_tracker.body.get_pos();
+	else if (OrganismOverlaySettings::follow_cell)
 		for (size_t i = 0; i < tracker.cells.size() && i < tracker.bodies.size(); ++i)
 			if (static_cast<int>(tracker.cells[i].id_) == OrganismOverlaySettings::focus_cell)
 				target = tracker.bodies[i].get_pos();
@@ -219,18 +225,22 @@ void Simulation::camera_follow(const SimSnapshot& snap, float dt)
 
 void Simulation::update_tab_selection(const SimSnapshot& snap)
 {
+	const SelectionKind kind = selection_kind(snap);
 	const int id = snap.protozoa_tracker.selected_id;
-	if (id == m_prev_selected_id_)
-		return;
 
-	OrganismOverlaySettings::focus_cell = id;   // the clicked cell, or -1
+	if (id != m_prev_selected_id_)
+		OrganismOverlaySettings::focus_cell = id;   // the clicked cell, or -1
 
-	if (id != -1 && m_prev_selected_id_ == -1)
-		m_control_panel_.select_tab(TabId::Organism);
-	else if (id == -1)
-		m_control_panel_.select_tab(TabId::Simulation);
+	if (kind != m_prev_kind_)
+	{
+		if (kind == SelectionKind::None)
+			m_control_panel_.select_tab(TabId::Simulation);
+		else if (m_prev_kind_ == SelectionKind::None)
+			m_control_panel_.select_tab(TabId::Organism);
+	}
 
 	m_prev_selected_id_ = id;
+	m_prev_kind_ = kind;
 }
 
 void Simulation::render()

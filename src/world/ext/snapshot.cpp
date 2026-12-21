@@ -30,6 +30,8 @@ void World::fill_snapshot(SimSnapshot& snapshot, const InputState& input)
 	sf::Vector2f grid_size = pheromone_grid->get_grid_size();
 	snapshot.food_manager_stats.pheromone_grid_cells_x = grid_size.x;
 	snapshot.food_manager_stats.pheromone_grid_cells_y = grid_size.y;
+
+	fill_selection_snapshot(snapshot);
 }
 
 

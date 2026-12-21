@@ -163,6 +163,18 @@ public:
 	void handle_right_click(WorldBorder& spawn_area);
 
 private:
+	struct PrimitiveSelection   // selected food or matter; cells are tracked by CellManager
+	{
+		SelectionKind kind = SelectionKind::None;
+		int      id = -1;
+		uint32_t body_id = 0;
+		uint32_t age = 0;       // goes backwards if the slot was reused
+	} selection_{};
+
+	void select_at_point(sf::Vector2f pos);
+	void clear_selection();
+	void fill_selection_snapshot(SimSnapshot& snapshot);
+
 	void fill_snapshot(SimSnapshot& snapshot, const InputState& input);
 	void apply_input(const InputState& input);
 

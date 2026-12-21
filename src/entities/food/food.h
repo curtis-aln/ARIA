@@ -65,7 +65,7 @@ struct Food : FoodSettings
 		return nutrients * nutrients_to_mass_scale;
 	}
 
-	bool can_reproduce()
+	bool can_reproduce() const
 	{
 		bool  is_fully_grown = age >= fully_grown_age;
 		const bool is_dying = age >= death_age;

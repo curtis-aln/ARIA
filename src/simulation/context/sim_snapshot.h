@@ -15,6 +15,11 @@
 #include "simulation/imgui/tabs/graphs/population_history.h"
 #include "../../managers/cell_manager/organism_tracker/organism_tracker.h"
 
+#include "../../managers/food_manager/food_tracker.h"
+#include "../../managers/cell_manager/cell_matter_tracker.h"
+
+
+enum class SelectionKind : uint8_t { None, Organism, Food, Matter };
 
 struct SimSnapshot
 {
@@ -36,6 +41,9 @@ struct SimSnapshot
 
     ProtozoaTracker protozoa_tracker{};
 
+    FoodTracker   food_tracker{};
+    MatterTracker matter_tracker{};
+
     sf::Vector2f world_center{};
     float        world_radius = 0.f;
 
@@ -49,3 +57,12 @@ struct SimSnapshot
 	    render.radii.reserve(cell_render_reserve);
     }
 };
+
+
+inline SelectionKind selection_kind(const SimSnapshot& s)
+{
+    if (s.protozoa_tracker.selected_id != -1) return SelectionKind::Organism;
+    if (s.food_tracker.is_active)             return SelectionKind::Food;
+    if (s.matter_tracker.is_active)           return SelectionKind::Matter;
+    return SelectionKind::None;
+}

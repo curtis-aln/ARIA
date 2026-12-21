@@ -64,7 +64,7 @@ public:
 
 	bool active = true;
 
-	explicit Body(BodyId id = 0) : id_(id) {}
+	Body(BodyId id = 0) : id_(id) {}
 
 	static float mass_to_radius(float mass)
 	{

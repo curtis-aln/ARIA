@@ -83,7 +83,6 @@ struct CellMatter : CellMatterSettings
 		recompute_colors(); // seed cache immediately so inner_color()/outer_color() are valid right away
 	}
 
-private:
 	// 0 while alive, rising to 1 across the fade-out window
 	float decay_progress() const
 	{
@@ -92,6 +91,8 @@ private:
 
 		return std::min(1.f, static_cast<float>(time_alive - max_time_to_live) / static_cast<float>(fade_out_frames));
 	}
+private:
+
 
 	void recompute_colors(const float decay = 0.f)
 	{

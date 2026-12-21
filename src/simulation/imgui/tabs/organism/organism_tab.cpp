@@ -77,6 +77,13 @@ void OrganismTab::draw(const SimSnapshot& snap, UiContext& ctx)
 	sync_selection(ctx, organism);   // after the UI, so clicks in any tab are captured
 }
 
+void OrganismTab::clear_selection(UiContext& ctx)
+{
+	push_highlight(ctx, k_no_key);
+	m_sel_org_id_ = -1;
+	OrganismOverlaySettings::focus_cell = -1;
+}
+
 void OrganismTab::draw_organism_tabs(const SimSnapshot& snap, UiContext& ctx, const ProtozoaTracker& organism)
 {
 	ImGui::BeginChild("TAB_panel", { -1.f, -1.f }, false);

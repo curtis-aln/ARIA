@@ -127,9 +127,13 @@ void World::handle_world_event(SimCommand& cmd)
 		reset_world();
 		break;
 
+
 	case CommandType::SelectAtPoint:
-		if (!cell_manager_.find_cell_at_point(cmd.position, true))
-			cell_manager_.deselect_cell();
+		select_at_point(cmd.position);
+		break;
+
+	case CommandType::DeselectCell:
+		clear_selection();
 		break;
 
 	case CommandType::SetWorldRadius:
@@ -140,9 +144,6 @@ void World::handle_world_event(SimCommand& cmd)
 		world_renderer_.world_border_renderer_.setPosition({ max_bounds_radius - bounds_radius, max_bounds_radius - bounds_radius });
 		break;
 
-	case CommandType::DeselectCell:
-		cell_manager_.deselect_cell();
-		break;
 
 	case CommandType::TogglePause:
 		world_toggles.paused = !world_toggles.paused;

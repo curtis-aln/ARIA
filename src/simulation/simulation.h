@@ -110,7 +110,9 @@ class Simulation : SimulationSettings
 	SimulationStatistics render_state_{};    // render-owned; sim_state_ is now sim-owned
 	std::vector<SimCommand> m_render_commands_;
 	std::exception_ptr m_sim_error_;
+
 	int m_prev_selected_id_ = -1;
+	SelectionKind m_prev_kind_ = SelectionKind::None;
 
 	float m_trackpad_until_ = 0.f;   // render time until which wheel events count as a trackpad gesture
 	float m_follow_pause_ = 0.f;     // seconds left during which camera follow is suspended after a pan

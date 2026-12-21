@@ -4,7 +4,7 @@
 #include "../tabs/graphs/graphs_tab.h"
 #include "../tabs/grid/grid_tab.h"
 #include "../tabs/o_vector/o_vector_tab.h"
-#include "../tabs/organism/organism_tab.h"
+#include "../tabs/organism/selected_tab.h"
 #include "../tabs/sim/simulation_tab.h"
 #include "../tabs/graphics/graphics_tab.h"
 
@@ -32,7 +32,7 @@ ControlPanel::ControlPanel()
 {
 	m_tabs_.push_back(std::make_unique<SimulationTab>());
 	m_tabs_.push_back(std::make_unique<GraphsTab>());
-	m_tabs_.push_back(std::make_unique<OrganismTab>());
+	m_tabs_.push_back(std::make_unique<SelectedTab>());
 	m_tabs_.push_back(std::make_unique<GridTab>());
 	m_tabs_.push_back(std::make_unique<OVecDebugTab>());
 	m_tabs_.push_back(std::make_unique<DebugTab>());

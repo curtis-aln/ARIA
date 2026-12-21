@@ -134,6 +134,8 @@ public:
 	const char* label() const override { return "Organism"; }
 	void        draw(const SimSnapshot& snap, UiContext& ctx)   override;
 
+	void clear_selection(UiContext& ctx);
+
 private:
 	// ── Selection ─────────────────────────────────────────────────────────
 	// Selection is stored by ID (the *_key_ fields). The *_idx_ fields are tracker

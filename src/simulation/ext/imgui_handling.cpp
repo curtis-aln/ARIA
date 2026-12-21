@@ -10,6 +10,33 @@
 #include <string.h>
 #include <algorithm>
 #include "../../Utils/Graphics/organism_overlay/organism_overlay.h"
+#include <cmath>
+
+namespace
+{
+	// Ring round selected food or matter. Projecting each point keeps it correct when rotated or tilted.
+	void draw_selection_ring(const SimSnapshot& snap, const Camera& camera)
+	{
+		const SelectionKind kind = selection_kind(snap);
+		if (kind != SelectionKind::Food && kind != SelectionKind::Matter)
+			return;
+
+		const Body& body = kind == SelectionKind::Food ? snap.food_tracker.body : snap.matter_tracker.body;
+		const float radius = body.get_radius() * 1.35f;
+
+		constexpr int n = 40;
+		ImVec2 points[n];
+		for (int i = 0; i < n; ++i)
+		{
+			const float a = 6.2831853f * static_cast<float>(i) / n;
+			const auto p = camera.world_to_pixel(body.get_pos() + sf::Vector2f{ std::cos(a), std::sin(a) } * radius);
+			if (!p)
+				return;   // point can't be projected: skip the ring this frame
+			points[i] = { p->x, p->y };
+		}
+		ImGui::GetBackgroundDrawList()->AddPolyline(points, n, IM_COL32(255, 255, 255, 220), ImDrawFlags_Closed, 2.f);
+	}
+}
 
 
 void Simulation::init_imGUI()
@@ -42,7 +69,8 @@ void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 	CellManagerToggles cell_copy = snap.cell_toggles;
 	UiContext ctx{ sim_copy, cell_copy, world_copy, food_copy, m_cmd_mutex, m_commands, m_render_commands_,
 			   m_control_panel_.appearance() };
-
+	
+	draw_selection_ring(snap, camera_);
 	draw_organism_overlay(snap, camera_);
 
 	m_control_panel_.draw(snap, ctx, dt);

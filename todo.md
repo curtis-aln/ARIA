@@ -27,10 +27,6 @@
 - Add ambient music with mild bubble sound effects
 
 ##### Rendering TODO
-- Add a subtle bloom effect to the simulation, so that the cells and food glow slightly
-- background should be a blurred gradient rather than a solid color
-- There should be a second SFML grid which is dimmer and moves a lot slower than the main grid, to give the illusion of depth
-- Add a layered background like you saw in that video
 
 #### Multithreading todo
 - BenchMark the performance with my old laptop

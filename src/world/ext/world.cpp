@@ -49,6 +49,8 @@ void World::reset_world()
 	m_history_.reset();
 
 	tick_count_ = 0;
+
+	selection_ = {};
 }
 
 
