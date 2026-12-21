@@ -11,6 +11,8 @@
 #include "backdrop_layers.h"
 #include "backdrop_palette.h"
 
+#include "../../camera/camera_frame.h"
+
 // Turns layers into sprite quads. Render thread only.
 namespace backdrop
 {
@@ -38,6 +40,8 @@ namespace backdrop
 		float               flow_shear;    // per layer flow direction spread, 0 = one shared current
 		float               dark_objects;  // share of sprites drawn as light blockers, 0 = off
 		bool                align_to_flow; // thread-like sprites point along the current
+
+		double              rotation = 0.0;   // view rotation in radians (clockwise), 0 = upright
 	};
 
 	struct LayerCtx
@@ -50,6 +54,8 @@ namespace backdrop
 		float                    soft_chance; // chance a sprite is soft, after the focus has been applied
 		float                    growth;      // size multiplier from defocus, 1 = unchanged
 		double                   flow_angle;  // screen direction this layer's current runs in, radians
+
+		CameraFrame              view;        // layer space to screen pixels, including the camera rotation
 	};
 
 	struct TileCtx

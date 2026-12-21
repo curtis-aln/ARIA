@@ -165,12 +165,22 @@ void Simulation::push_command(SimCommand cmd)
 void Simulation::publish_input()
 {
 	constexpr float k_pad = 150.f;   // largest cell radius
-	const sf::Vector2f tl = m_window_.mapPixelToCoords({ 0, 0 });
-	const sf::Vector2f br = m_window_.mapPixelToCoords(static_cast<sf::Vector2i>(m_window_.getSize()));
+
+	const sf::Vector2i size = static_cast<sf::Vector2i>(m_window_.getSize());
+	const sf::Vector2f corners[4] = { camera_.pixel_to_world({ 0, 0 }), camera_.pixel_to_world({ size.x, 0 }),
+		camera_.pixel_to_world({ 0, size.y }), camera_.pixel_to_world(size) };
+
+	sf::Vector2f lo = corners[0], hi = corners[0];
+	for (const sf::Vector2f& c : corners)
+	{
+		lo = { std::min(lo.x, c.x), std::min(lo.y, c.y) };
+		hi = { std::max(hi.x, c.x), std::max(hi.y, c.y) };
+	}
 
 	InputState in;
 	in.world_mouse = camera_.get_world_mouse_pos();
-	in.visible_world = { { tl.x - k_pad, tl.y - k_pad },{ br.x - tl.x + 2.f * k_pad, br.y - tl.y + 2.f * k_pad } };
+	in.visible_world = { { lo.x - k_pad, lo.y - k_pad },{ hi.x - lo.x + 2.f * k_pad, hi.y - lo.y + 2.f * k_pad } };
+
 	in.zoom = camera_.get_current_zoom();
 	in.right_down = sf::Mouse::isButtonPressed(sf::Mouse::Button::Right) && !ImGui::GetIO().WantCaptureMouse;
 	in.rendering_frame_rate = render_state_.rendering_frame_rate;
@@ -230,7 +240,9 @@ void Simulation::render()
 
 	if (toggles_.m_rendering_)
 	{		
-		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, backdrop_dt(snap, dt), focus_depth, imaging);
+		m_backdrop_.update(m_window_.getSize(), camera_.m_view_.getCenter(), zoom, backdrop_dt(snap, dt), focus_depth, imaging,
+			camera_.get_current_rotation());
+
 		m_backdrop_.draw_back(m_window_);
 		m_world_.render(snap, camera_.get_world_mouse_pos());
 		m_backdrop_.draw_front(m_window_);

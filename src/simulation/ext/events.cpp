@@ -47,6 +47,8 @@ void Simulation::handle_keyboard_events(const sf::Keyboard::Key& key)
 		ImagingSettings::mode = static_cast<ImagingMode>((static_cast<int>(ImagingSettings::mode) + 1) % 5);
 		break;
 
+	case sf::Keyboard::Key::Home:   camera_.reset_rotation(); break;
+
 	default:
 		push_command({ .section = CommandSection::WorldEvent, .type = CommandType::KeyShortcut,
 					   .int_val = static_cast<int>(key) });
@@ -81,11 +83,20 @@ void Simulation::dispatch_event(const sf::Event& event)
 
 	else if (const auto* key = event.getIf<sf::Event::KeyPressed>())
 		handle_keyboard_events(key->code);
+	
 	else if (const auto* scroll = event.getIf<sf::Event::MouseWheelScrolled>())
 	{
 		if (!ImGui::GetIO().WantCaptureMouse)  // don't zoom sim if imgui is using scroll
-			camera_.zoom(scroll->delta);
+		{
+			const bool shift = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
+				|| sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+			if (shift)
+				camera_.rotate(scroll->delta);
+			else
+				camera_.zoom(scroll->delta);
+		}
 	}
+
 	else if (const auto* mouse = event.getIf<sf::Event::MouseButtonPressed>())
 	{
 		if (!ImGui::GetIO().WantCaptureMouse)

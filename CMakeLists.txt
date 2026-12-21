@@ -319,7 +319,12 @@ add_executable(ProjectARIA
  "src/simulation/imgui/misc/font_manager.cpp" 
  "src/simulation/imgui/misc/ui_scale.h" 
  "src/managers/food_manager/food_tracker.h" 
- "src/managers/cell_manager/cell_matter_tracker.h" "src/world/ext/snapshot.cpp" "src/world/ext/events.cpp" "src/managers/cell_manager/ext/snapshot.cpp" "src/managers/cell_manager/ext/helpers.cpp")
+ "src/managers/cell_manager/cell_matter_tracker.h" 
+ "src/world/ext/snapshot.cpp" 
+ "src/world/ext/events.cpp" 
+ "src/managers/cell_manager/ext/snapshot.cpp" 
+ "src/managers/cell_manager/ext/helpers.cpp" 
+ "src/Utils/Graphics/camera/camera_frame.h")
 
 
 

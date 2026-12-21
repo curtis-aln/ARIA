@@ -145,10 +145,10 @@ namespace backdrop
 		const double ly = (static_cast<double>(ty) + jitter_y + wander_y + swirl_y) * tile.size_layer;
 
 		Instance in;
-		in.screen = { static_cast<float>((lx - ctx.center.x) * ctx.scale) + f.half_window.x,
-					  static_cast<float>((ly - ctx.center.y) * ctx.scale) + f.half_window.y };
+		in.screen = ctx.view.to_screen(lx, ly);
+
 		in.size_px = size_frac * static_cast<float>(tile.size_px) * ctx.growth;
-		in.angle = angle0 + spin * static_cast<float>(f.time);
+		in.angle = angle0 + spin * static_cast<float>(f.time) - static_cast<float>(f.rotation);
 		in.shape = shape;
 		in.softness = 0;
 
@@ -167,7 +167,7 @@ namespace backdrop
 
 		// threads ride the current instead of spinning, with a slight swim wobble
 		if (f.align_to_flow && shape == static_cast<int>(BackdropShape::Wisp))
-			in.angle = static_cast<float>(ctx.flow_angle) + 0.3f * static_cast<float>(std::sin(f.time * 2.0 + wander_phase_x));
+			in.angle = static_cast<float>(ctx.flow_angle - f.rotation) + 0.3f * static_cast<float>(std::sin(f.time * 2.0 + wander_phase_x));
 
 		const float size_fade = std::min(in.size_px / k_full_alpha_size_px, 1.f);
 		const float breathe = 0.7f + 0.3f * static_cast<float>(std::sin(f.time * breathe_rate + breathe_phase));
@@ -218,8 +218,10 @@ namespace backdrop
 		const TileCtx tile{ size_layer, size_layer * ctx.scale, octave, weight,
 							std::clamp(layer.occupancy * f.density, 0.f, 1.f) };
 
-		const double half_w = f.half_window.x / ctx.scale;
-		const double half_h = f.half_window.y / ctx.scale;
+		const sf::Vector2<double> reach = ctx.view.half_extent();   // world box containing the rotated screen
+		const double half_w = reach.x;
+		const double half_h = reach.y;
+
 		// Sprites overhang their tile, defocused ones overhang more, and currents carry them further.
 		const int    pad = static_cast<int>(std::ceil(layer.size_max * 0.5f * ctx.growth + layer.wobble
 			+ f.swirl * k_swirl_tiles));
@@ -264,11 +266,14 @@ namespace backdrop
 			growth = std::min(1.f + f.bokeh_growth * std::max(shift, 0.f), 3.f);   // cap: alpha is divided by growth^2
 		}
 
+		const sf::Vector2<double> center{ f.center.x - offset.x, f.center.y - offset.y };
 		const LayerCtx ctx{ .layer = layer, .index = index, .scale = scale,
-							.center = { f.center.x - offset.x, f.center.y - offset.y },
+							.center = center,
 							.tint = make_tints(f.palette, layer.fog),
 							.soft_chance = soft_chance, .growth = growth,
-							.flow_angle = drift_angle(index, f.time, f.flow_shear) };
+							.flow_angle = drift_angle(index, f.time, f.flow_shear),
+							.view = CameraFrame{ center,{ f.half_window.x, f.half_window.y }, scale,
+												 std::cos(f.rotation), std::sin(f.rotation) } };
 
 		emit_octave(out, f, ctx, k0, 1.f - s);
 		emit_octave(out, f, ctx, k0 + 1, s);

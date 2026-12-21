@@ -38,10 +38,11 @@ void Camera::update()
 			m_pan_velocity_ *= std::exp(-m_pan_friction_ * dt);           // frame-rate independent decay
 		}
 
-		m_view_.move(-m_pan_velocity_ * dt / m_current_zoom_);
+		m_view_.move((-m_pan_velocity_ * dt / m_current_zoom_).rotatedBy(m_view_.getRotation()));
 	}
 
 	smooth_zoom(dt);
+	smooth_rotate(dt);
 	update_window_view();
 }
 
@@ -145,4 +146,39 @@ void Camera::smooth_zoom(const float dt)
 		if (std::abs(diff.x) < 0.5f && std::abs(diff.y) < 0.5f)
 			m_zoom_has_anchor_ = false;
 	}
+}
+
+void Camera::rotate(const float scroll_delta)
+{
+	m_target_rotation_ += scroll_delta * m_rotation_step_;   // scroll up turns the world clockwise; flip the sign to reverse
+}
+
+void Camera::reset_rotation()
+{
+	m_target_rotation_ = std::round(m_current_rotation_ / 360.f) * 360.f;
+}
+
+// keeps the world point under the cursor fixed, like apply_zoom
+void Camera::apply_rotation(const float degrees)
+{
+	m_current_rotation_ = degrees;
+	m_view_.setRotation(sf::degrees(degrees));   // an sf::View turns about its own centre, which is the screen centre
+}
+
+void Camera::smooth_rotate(const float dt)
+{
+	const float diff = m_target_rotation_ - m_current_rotation_;
+	if (std::abs(diff) < 0.01f)
+	{
+		if (diff != 0.f)
+			apply_rotation(m_target_rotation_);   // snap the last hundredth of a degree
+
+		const float turns = std::floor(m_target_rotation_ / 360.f) * 360.f;   // keep the numbers small, same orientation
+		m_target_rotation_ -= turns;
+		m_current_rotation_ -= turns;
+		return;
+	}
+
+	const float a = 1.f - std::exp(-m_smooth_rotate_speed_ * dt);
+	apply_rotation(m_current_rotation_ + diff * a);
 }

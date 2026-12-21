@@ -51,6 +51,9 @@ class InfiniteGrid
 		sf::Color           color{};
 		int                 thickness = 1;
 
+		float rotation = 0.f;
+
+
 		bool operator==(const Key&) const = default;
 	};
 
@@ -61,7 +64,7 @@ class InfiniteGrid
 
 public:
 	// Rebuilds the vertex list if anything changed since the last call. Cheap when disabled or unchanged.
-	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom);
+	void update(sf::Vector2u window_size, sf::Vector2f camera_center, float zoom, float rotation_degrees = 0.f);
 
 	// Convenience: reads the camera from the target's current view (zoom = pixels per world unit).
 	void update(const sf::RenderTarget& target);

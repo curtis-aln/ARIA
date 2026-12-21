@@ -68,7 +68,7 @@ namespace
 	}
 
 	backdrop::Frame make_frame(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom,
-		const double time, const float focus_depth, const ImagingStyle& style, const backdrop::Palette& palette)
+		const double time, const float focus_depth, const ImagingStyle& style, const backdrop::Palette& palette, const float rotation_degrees)
 	{
 		using S = BackdropSettings;
 		using L = LensSettings;
@@ -92,7 +92,9 @@ namespace
 			.swirl = std::max(S::flow_swirl, 0.f),
 			.flow_shear = std::max(S::flow_shear, 0.f),
 			.dark_objects = std::clamp(S::dark_objects, 0.f, 1.f),
-			.align_to_flow = S::align_to_flow };
+			.align_to_flow = S::align_to_flow,
+			.rotation = static_cast<double>(rotation_degrees) * 3.14159265358979323846 / 180.0
+		};
 	}
 }
 
@@ -107,7 +109,7 @@ bool DepthBackdrop::init()
 }
 
 void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f camera_center, const float zoom, const float dt,
-	const float focus_depth, const ImagingStyle& style)
+	const float focus_depth, const ImagingStyle& style, const float rotation_degrees)
 {
 	using S = BackdropSettings;
 
@@ -127,7 +129,7 @@ void DepthBackdrop::update(const sf::Vector2u window_size, const sf::Vector2f ca
 
 	if (S::enabled)
 	{
-		const backdrop::Frame frame = make_frame(window_size, camera_center, zoom, m_time_, focus_depth, style, palette);
+		const backdrop::Frame frame = make_frame(window_size, camera_center, zoom, m_time_, focus_depth, style, palette, rotation_degrees);
 		advance_drift(m_offsets_, m_time_, zoom, step);
 
 		backdrop::Batch back{ m_back_, k_max_back_quads * k_verts_per_quad, &m_dark_, k_max_dark_quads * k_verts_per_quad };

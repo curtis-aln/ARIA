@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <imgui.h>
 
+#include "../camera/camera_frame.h"
+
 namespace
 {
 	grid_levels::Params current_params()
@@ -31,10 +33,34 @@ namespace
 	{
 		return static_cast<float>(std::floor(pos - 0.5 * thickness + 0.5));
 	}
+
+	// A line from a to b in pixels, `half` wide each side, with a one pixel feather on both edges: a rotated line
+// cannot snap to the pixel grid, so it is anti-aliased instead
+	void push_line(std::vector<sf::Vertex>& out, const sf::Vector2f a, const sf::Vector2f b, const float half, const sf::Color color)
+	{
+		const sf::Vector2f d = b - a;
+		const float len = std::sqrt(d.x * d.x + d.y * d.y);
+		if (len < 0.0001f)
+			return;
+
+		const sf::Vector2f n = sf::Vector2f{ -d.y, d.x } / len;
+		const float offset[4] = { -half - 1.f, -half, half, half + 1.f };
+		const sf::Color clear{ color.r, color.g, color.b, 0 };
+		const sf::Color col[4] = { clear, color, color, clear };
+
+		for (int i = 0; i < 3; ++i)
+		{
+			const sf::Vertex a0{ a + n * offset[i], col[i] }, a1{ a + n * offset[i + 1], col[i + 1] };
+			const sf::Vertex b0{ b + n * offset[i], col[i] }, b1{ b + n * offset[i + 1], col[i + 1] };
+			out.push_back(a0); out.push_back(a1); out.push_back(b1);
+			out.push_back(a0); out.push_back(b1); out.push_back(b0);
+		}
+	}
 }
 
 
-void InfiniteGrid::update(const sf::Vector2u size, const sf::Vector2f center, const float zoom)
+
+void InfiniteGrid::update(const sf::Vector2u size, const sf::Vector2f center, const float zoom, const float rotation_degrees)
 {
 	using S = InfiniteGridSettings;
 
@@ -45,7 +71,7 @@ void InfiniteGrid::update(const sf::Vector2u size, const sf::Vector2f center, co
 		return;
 	}
 
-	const Key key{ size, center, zoom, current_params(), S::color, std::max(S::line_px, 1) };
+	const Key key{ size, center, zoom, current_params(), S::color, std::max(S::line_px, 1), rotation_degrees };
 	if (m_has_key_ && key == m_key_)
 		return;   // nothing moved or changed, so last frame's vertices are still right
 	m_key_ = key;
@@ -70,6 +96,30 @@ void InfiniteGrid::update(const sf::Vector2u size, const sf::Vector2f center, co
 		};
 
 	// Vertical lines: world x to screen x
+	const CameraFrame cam = CameraFrame::make(size, center, zoom, rotation_degrees);
+	if (!cam.is_upright())
+	{
+		const sf::Vector2<double> reach = cam.half_extent();
+		const float half = 0.5f * thickness;
+
+		grid_levels::for_each_line(levels, cx - reach.x, cx + reach.x,
+			[&](const double world_x, const float alpha)
+			{
+				const sf::Color colour = colour_with(alpha);
+				if (colour.a != 0)
+					push_line(m_vertices_, cam.to_screen(world_x, cy - reach.y), cam.to_screen(world_x, cy + reach.y), half, colour);
+			});
+
+		grid_levels::for_each_line(levels, cy - reach.y, cy + reach.y,
+			[&](const double world_y, const float alpha)
+			{
+				const sf::Color colour = colour_with(alpha);
+				if (colour.a != 0)
+					push_line(m_vertices_, cam.to_screen(cx - reach.x, world_y), cam.to_screen(cx + reach.x, world_y), half, colour);
+			});
+		return;
+	}
+
 	grid_levels::for_each_line(levels, cx - 0.5 * width / scale, cx + 0.5 * width / scale,
 		[&](const double world_x, const float alpha)
 		{
@@ -100,7 +150,7 @@ void InfiniteGrid::update(const sf::RenderTarget& target)
 		update({ 0u, 0u }, view.getCenter(), 0.f);
 		return;
 	}
-	update(target.getSize(), view.getCenter(), static_cast<float>(target.getSize().x) / view.getSize().x);
+	update(target.getSize(), view.getCenter(), static_cast<float>(target.getSize().x) / view.getSize().x, view.getRotation().asDegrees());
 }
 
 void InfiniteGrid::draw(sf::RenderTarget& target) const

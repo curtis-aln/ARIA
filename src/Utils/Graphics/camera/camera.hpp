@@ -16,7 +16,10 @@ public:
 	float m_pan_lerp_ = 10.0f;      // lower = more lag when starting/changing direction
 
 	float m_min_zoom_ = 0.001f;
-	float m_max_zoom_ = 10000000000000000000000000000.f;
+	float m_max_zoom_ = 10000.f;
+
+	float m_rotation_step_ = 9.f;         // degrees per scroll notch
+	float m_smooth_rotate_speed_ = 6.f;    // same feel as zoom: higher = snappier
 
 private:
 	using cam_clock = std::chrono::steady_clock;
@@ -27,8 +30,11 @@ private:
 	// zoom
 	float m_current_zoom_ = 1.f;
 	float m_target_zoom_ = 1.f;
-	float m_zoom_strength_ = 0.38f;
+	float m_zoom_strength_ = 0.09f;
 	float m_smooth_zoom_speed_ = 8.0f;
+
+	float m_current_rotation_ = 0.f;   // degrees
+	float m_target_rotation_ = 0.f;
 
 	// pan
 	sf::Vector2f m_mouse_prev_{};
@@ -56,6 +62,11 @@ public:
 	// smoothly sets zoom to an absolute level. If 'center' is given, the view
 	// also smoothly pans so that world point becomes the view center.
 	void set_zoom(float zoom_level, std::optional<sf::Vector2f> center = std::nullopt);
+
+	// shift + scroll: turns the view around the world point under the cursor, eased like zoom
+	void rotate(float scroll_delta);
+	void reset_rotation();   // eases back to upright by the shortest way
+	float get_current_rotation() const { return m_current_rotation_; }   // degrees
 
 	void begin_pan() { m_is_panning_ = true; }
 	void end_pan() { m_is_panning_ = false; }
@@ -87,4 +98,7 @@ private:
 
 	void apply_zoom(float z);
 	void smooth_zoom(float dt);
+
+	void apply_rotation(float degrees);
+	void smooth_rotate(float dt);
 };
