@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <SFML/Window/VideoMode.hpp>
 #include <SFML/Window/WindowEnums.hpp>
+#include <Utils/Graphics/organism_overlay/organism_overlay.h>
 
 #ifdef _WIN32
 namespace
@@ -204,9 +205,15 @@ void Simulation::camera_follow(const SimSnapshot& snap, float dt)
 	if (tracker.selected_id == -1 || right_drag)
 		return;
 
+	sf::Vector2f target = tracker.position;
+	if (OrganismOverlaySettings::follow_cell)
+		for (size_t i = 0; i < tracker.cells.size() && i < tracker.bodies.size(); ++i)
+			if (static_cast<int>(tracker.cells[i].id_) == OrganismOverlaySettings::focus_cell)
+				target = tracker.bodies[i].get_pos();
+
 	const float a = 1.f - std::exp(-k_camera_follow_rate * std::min(dt, 0.1f));
 	const sf::Vector2f c = camera_.m_view_.getCenter();
-	camera_.m_view_.setCenter(c + (tracker.position - c) * a);
+	camera_.m_view_.setCenter(c + (target - c) * a);
 	camera_.update_window_view();
 }
 
@@ -215,6 +222,8 @@ void Simulation::update_tab_selection(const SimSnapshot& snap)
 	const int id = snap.protozoa_tracker.selected_id;
 	if (id == m_prev_selected_id_)
 		return;
+
+	OrganismOverlaySettings::focus_cell = id;   // the clicked cell, or -1
 
 	if (id != -1 && m_prev_selected_id_ == -1)
 		m_control_panel_.select_tab(TabId::Organism);

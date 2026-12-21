@@ -29,6 +29,7 @@ namespace
 	std::vector<uint32_t>              g_ids;     // cells of the organism the history belongs to
 	long long                          g_iteration = -1;
 
+
 	void record(const ProtozoaTracker& t, const long long iteration)
 	{
 		const bool same = std::any_of(t.cells.begin(), t.cells.end(),
@@ -116,10 +117,48 @@ namespace
 	}
 }
 
+// Click a cell to focus it, and mark the focused cell
+void draw_focus(const ProtozoaTracker& t, const Camera& camera)
+{
+	const bool clicked = !ImGui::GetIO().WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+	const sf::Vector2f mouse = camera.get_world_mouse_pos();
+	if (clicked)
+		for (size_t i = 0; i < t.cells.size(); ++i)
+			if ((mouse - t.bodies[i].get_pos()).length() < t.bodies[i].get_radius())
+				S::focus_cell = static_cast<int>(t.cells[i].id_);
+
+	for (size_t i = 0; i < t.cells.size(); ++i)
+	{
+		const int id = static_cast<int>(t.cells[i].id_);
+		ImVec2 pts[k_points];
+		if (id != S::focus_cell || !circle(camera, t.bodies[i].get_pos(), t.bodies[i].get_radius() * 1.25f, pts))
+			continue;
+
+		ImDrawList* dl = ImGui::GetBackgroundDrawList();
+		dl->AddPolyline(pts, k_points, IM_COL32(0, 0, 0, 180), ImDrawFlags_Closed, 5.f);
+		dl->AddPolyline(pts, k_points, IM_COL32(255, 220, 90, 255), ImDrawFlags_Closed, 2.5f);
+
+		const auto number = std::count_if(t.cells.begin(), t.cells.end(),
+			[id](const Cell& c) { return static_cast<int>(c.id_) < id; });
+		char text[16];
+		std::snprintf(text, sizeof text, "Cell %d", static_cast<int>(number));
+		float top = pts[0].y, x = 0.f;
+		for (const ImVec2& p : pts)
+		{
+			top = std::min(top, p.y);
+			x += p.x / k_points;
+		}
+		dl->AddText({ x - ImGui::CalcTextSize(text).x * 0.5f, top - 20.f }, IM_COL32(255, 220, 90, 255), text);
+	}
+}
+
 void draw_organism_overlay(const SimSnapshot& snap, const Camera& camera)
 {
 	const ProtozoaTracker& t = snap.protozoa_tracker;
-	if (!t.is_active || !snap.world_toggles.debug_mode || t.cells.size() != t.bodies.size() || t.cells.empty())
+	if (!t.is_active || t.cells.empty() || t.cells.size() != t.bodies.size())
+		return;
+	draw_focus(t, camera);
+	if (!snap.world_toggles.debug_mode)
 		return;
 
 	record(t, static_cast<long long>(snap.world_stats.iterations_));

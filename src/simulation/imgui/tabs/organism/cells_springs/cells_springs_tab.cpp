@@ -2,6 +2,7 @@
 // (cell_details.cpp / spring_details.cpp) for whichever is selected on the right.
 #include "../organism_tab.h"
 #include <managers/cell_manager/organism_tracker/organism_tracker.h>
+#include <Utils/Graphics/organism_overlay/organism_overlay.h>
 
 using namespace org_ui;
 
@@ -81,6 +82,7 @@ void OrganismTab::draw_cells_springs_tab(UiContext& ctx, const ProtozoaTracker& 
 void OrganismTab::draw_entity_list(const ProtozoaTracker& organism)
 {
 	ImGui::BeginChild("CS_list", { k_list_w, -1.f }, true);
+	ImGui::Checkbox("Follow cell", &OrganismOverlaySettings::follow_cell);
 
 	for (int k = 0; k < organism.cell_count; ++k)
 	{
@@ -94,6 +96,7 @@ void OrganismTab::draw_entity_list(const ProtozoaTracker& organism)
 		{
 			m_sel_cell_idx_ = i;
 			m_sel_is_spring_ = false;
+			OrganismOverlaySettings::follow_cell = true;   // picking a cell moves the camera to it
 		}
 	}
 

@@ -80,7 +80,7 @@ void OrganismTab::draw_overview(const SimSnapshot& snap, UiContext& ctx, const P
 	const float integrity_fraction = safe_frac(organism.total_integrity, organism.max_integrity);
 
 	char title[32];
-	std::snprintf(title, sizeof title, "Organism #%d", static_cast<int>(organism.selected_id));
+	std::snprintf(title, sizeof title, "Organism #%d", m_sorted_cell_keys_.empty() ? 0 : static_cast<int>(m_sorted_cell_keys_.front()));
 	draw_status_header(title, organism_status(organism, energy_fraction, integrity_fraction));
 
 	draw_tiles_and_compass(organism);

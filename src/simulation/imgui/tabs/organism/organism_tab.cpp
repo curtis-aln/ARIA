@@ -11,6 +11,7 @@
 
 #include <simulation/context/sim_command.h>
 #include <simulation/context/sim_snapshot.h>
+#include <Utils/Graphics/organism_overlay/organism_overlay.h>
 
 
 namespace
@@ -113,10 +114,23 @@ void OrganismTab::draw_no_selection()
 // ─────────────────────────────────────────────────────────────────────────────
 void OrganismTab::rebuild_ordering(const ProtozoaTracker& t)
 {
-	if (t.selected_id != m_sel_org_id_)   // genuinely different organism: reset
+	if (t.selected_id != m_sel_org_id_)
 	{
+		// a different cell of the same organism is not a new organism
+		const bool same = org_ui::index_of_sorted_key(m_sorted_cell_keys_, static_cast<uint32_t>(t.selected_id)) >= 0;
 		m_sel_org_id_ = t.selected_id;
-		m_sel_cell_key_ = m_sel_spring_key_ = k_no_key;
+		if (!same)
+		{
+			m_sel_spring_key_ = k_no_key;
+			m_sel_is_spring_ = false;
+		}
+	}
+
+	// a click in the world wins over the list
+	const int focus = OrganismOverlaySettings::focus_cell;
+	if (focus >= 0 && std::any_of(t.cells.begin(), t.cells.end(), [focus](const Cell& c) { return static_cast<int>(c.id_) == focus; }))
+	{
+		m_sel_cell_key_ = static_cast<uint32_t>(focus);
 		m_sel_is_spring_ = false;
 	}
 
@@ -143,6 +157,8 @@ void OrganismTab::sync_selection(UiContext& ctx, const ProtozoaTracker& t)
 		m_sel_spring_key_ = spring_key(t.springs[m_sel_spring_idx_]);
 	}
 	push_highlight(ctx, (!m_sel_is_spring_ && t.cell_count > 0) ? m_sel_cell_key_ : k_no_key);
+
+	OrganismOverlaySettings::focus_cell = (!m_sel_is_spring_ && t.cell_count > 0) ? static_cast<int>(m_sel_cell_key_) : -1;
 }
 
 void OrganismTab::push_highlight(UiContext& ctx, const uint32_t key)
