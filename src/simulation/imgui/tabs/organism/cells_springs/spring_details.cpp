@@ -77,5 +77,6 @@ void OrganismTab::draw_spring_detail(UiContext& ctx, const Tendon& s, const int 
 		wave_param<G::Amplitude>(s.genome, "Amplitude = %.3f", CommandType::SetTendonAmplitude),
 		wave_param<G::Frequency>(s.genome, "Frequency = %.5f", CommandType::SetTendonFrequency),
 		wave_param<G::Offset>(s.genome, "Phase     = %.3f", CommandType::SetTendonOffset),
-		wave_param<G::VerticalShift>(s.genome, "Shift     = %.3f", CommandType::SetTendonVerticalShift));
+		wave_param<G::VerticalShift>(s.genome, "Shift     = %.3f", CommandType::SetTendonVerticalShift),
+		s.phase_);
 }

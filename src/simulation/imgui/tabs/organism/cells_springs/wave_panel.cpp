@@ -54,17 +54,19 @@ namespace
 	};
 
 	// "Now": model value as a ring, the real value (when known) as a dot.
-	void draw_wave_plot(const WaveModel& wave, const WaveCurve& curve, const double now, const double actual_value, const ImVec4& col)
+	void draw_wave_plot(const WaveModel& wave, const WaveCurve& curve, const double now, const double actual_value, const ImVec4& col, const bool is_grip)
 	{
 		if (!ImPlot::BeginPlot("##wave", { -1.f, k_wave_plot_height }, k_embedded_plot_flags))
 			return;
 
 		static constexpr double y_ticks[] = { 0.0, 0.5, 1.0 };
+		static constexpr const char* grip_labels[] = { "Min grip", "0.5", "Max grip" };
+		static constexpr const char* length_labels[] = { "Min len", "0.5", "Max len" };
+
 		ImPlot::SetupAxes(nullptr, nullptr, ImPlotAxisFlags_NoTickMarks, ImPlotAxisFlags_NoTickMarks);
 		ImPlot::SetupAxisLimits(ImAxis_X1, curve.x_min, curve.x_max, ImGuiCond_Always);
-		ImPlot::SetupAxisLimits(ImAxis_Y1, std::min(0.0, wave.raw_low()) - k_wave_y_margin,
-			std::max(1.0, wave.raw_high()) + k_wave_y_margin, ImGuiCond_Always);
-		ImPlot::SetupAxisTicks(ImAxis_Y1, y_ticks, 3);
+		ImPlot::SetupAxisLimits(ImAxis_Y1, -k_wave_y_margin, 1.0 + k_wave_y_margin, ImGuiCond_Always);
+		ImPlot::SetupAxisTicks(ImAxis_Y1, y_ticks, 3, is_grip ? grip_labels : length_labels);
 
 		const double band_x[2] = { curve.x_min, curve.x_max }, band_y[2] = { 1.0, 1.0 };   // the valid [0, 1] band
 		ImPlot::SetNextFillStyle({ 1.f, 1.f, 1.f, 1.f }, 0.04f);
@@ -134,14 +136,18 @@ namespace
 void OrganismTab::draw_wave_panel(UiContext& ctx, const char* child_id, const char* description,
 	const double now, const int idx, const char* value_label, const float actual_value, const ImVec4 col,
 	const WaveParam& amplitude, const WaveParam& frequency,
-	const WaveParam& offset, const WaveParam& vertical_shift)
+	const WaveParam& offset, const WaveParam& vertical_shift, const float live_phase)
 {
-	const WaveModel wave{ amplitude.value, frequency.value, offset.value, vertical_shift.value };
+	WaveModel wave{ amplitude.value, frequency.value, offset.value, vertical_shift.value };
+	if (!std::isnan(live_phase))   // anchor the curve to the sim's phase at "now"
+		wave.phase += live_phase - wave.frequency * static_cast<float>(now);
 	const WaveCurve curve(wave, now, m_wave_cycles_);
 
 	const PlotPanel panel(child_id);
 	ImGui::TextDisabled("%s", description);
-	draw_wave_plot(wave, curve, now, actual_value, col);
+
+	draw_wave_plot(wave, curve, now, actual_value, col, std::strcmp(value_label, "Friction") == 0);
+
 	draw_wave_readout(wave, now, value_label, actual_value, col);
 
 	ImGui::Spacing();

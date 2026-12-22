@@ -15,6 +15,8 @@ void Spring::reset()
 	spring_force = 0.f;
 	damping_force = 0.f;
 
+	strain = 0.f;
+
 	movement_vector = { 0, 0 };
 }
 

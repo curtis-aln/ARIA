@@ -320,6 +320,7 @@ add_executable(ProjectARIA
  "src/simulation/imgui/misc/ui_scale.h" 
  "src/managers/food_manager/food_tracker.h" 
  "src/managers/cell_manager/cell_matter_tracker.h" 
+
  "src/world/ext/snapshot.cpp" 
  "src/world/ext/events.cpp" 
  "src/managers/cell_manager/ext/snapshot.cpp" 
@@ -345,7 +346,12 @@ add_executable(ProjectARIA
  "src/persistence/organism_blueprint.h" 
  "src/persistence/organism_blueprint.cpp" 
  "src/simulation/imgui/tabs/save_load/save_load_tab.h"
- "src/simulation/imgui/tabs/save_load/save_load_tab.cpp" "src/managers/cell_manager/ext/spawn_organism.cpp" "src/persistence/world_serializer.cpp" "src/persistence/world_serializer.h" "src/simulation/imgui/tabs/save_load/world_panel.h" "src/simulation/imgui/tabs/save_load/world_panel.cpp")
+ "src/simulation/imgui/tabs/save_load/save_load_tab.cpp" 
+ "src/managers/cell_manager/ext/spawn_organism.cpp" 
+ "src/persistence/world_serializer.cpp" 
+ "src/persistence/world_serializer.h" 
+ "src/simulation/imgui/tabs/save_load/world_panel.h" 
+ "src/simulation/imgui/tabs/save_load/world_panel.cpp")
 
 
 

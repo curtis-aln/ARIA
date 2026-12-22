@@ -88,7 +88,8 @@ void OrganismTab::draw_cell_friction_panel(UiContext& ctx, const Cell& c)
 		wave_param<G::Amplitude>(c, "Amplitude = %.3f", CommandType::SetAmplitude),
 		wave_param<G::Frequency>(c, "Frequency = %.5f", CommandType::SetFrequency),
 		wave_param<G::Offset>(c, "Phase     = %.3f", CommandType::SetOffset),
-		wave_param<G::VerticalShift>(c, "Shift     = %.3f", CommandType::SetVerticalShift));
+		wave_param<G::VerticalShift>(c, "Shift     = %.3f", CommandType::SetVerticalShift),
+		c.phase_);
 }
 
 // ── "Cell" sub-tab: biology / genetics ──────────────────────────────────────

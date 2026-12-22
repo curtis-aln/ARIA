@@ -104,7 +104,7 @@ void CellManager::create_new_protozoa(int count, WorldBorder* spawn_area)
 	for (int i = 0; i < count; i++)
 	{
 		sf::Vector2f pos = spawn_area->rand_pos();
-		unsigned cell_count = Random::rand_range(2u, 3u);
+		unsigned cell_count = Random::rand_range(2u, 8u);
 		create_protozoa_from_pool(pos, cell_count, unsigned(cell_count * 1.5));
 	}
 	

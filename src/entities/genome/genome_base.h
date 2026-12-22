@@ -60,10 +60,8 @@ public:
 
 	void mutate() {
 		for (auto& g : genes_)
-		{
 			g.mutate();
-			compile_phenotypes();
-		}
+		compile_phenotypes();
 		increment_generation();
 	}
 

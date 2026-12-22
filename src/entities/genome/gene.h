@@ -9,7 +9,7 @@
 namespace GeneSettings
 {
 	// The range of the mutation strength, how much the gene can change during mutation
-	inline constexpr Range mutation_strength_range = { 0.01f, .2f };
+	inline constexpr Range mutation_strength_range = { 0.002f, 0.05f };
 
 	// Mutation strength (sigma) is mutated multiplicatively (log-normal) rather than additively.
 	// Additive noise is a fixed size, so it is too violent for small sigma (can push it to 0)
@@ -63,19 +63,12 @@ struct Gene
 
 	void crossover(const Gene& other)
 	{
-		// For this simulation it makes more sense to average the two genes, rather than randomly picking one of the two. This is because springs are made between two cells and their genome is the combination of the two cell's genomes. if we choose random genes the sprigns behaviour will be different every single time and the organism as a whole will struggle to survive.
-		if (wrap_)
-		{
-			// circular mean of two points on [0,1)
-			float d = other.gene_val_ - gene_val_;
-			if (d > 0.5f) d -= 1.f;
-			if (d < -0.5f) d += 1.f;
-			gene_val_ = wrap01(gene_val_ + 0.5f * d);
-		}
-		else
-		{
+		// Genes are averaged, not picked at random, so a tendon behaves consistently between generations.
+		// Wrapped genes keep this side's value: a circular mean jumps half a turn
+		// when the two values are close to opposite.
+		if (!wrap_)
 			gene_val_ = (gene_val_ + other.gene_val_) * 0.5f;
-		}
+
 		mutation_strength_ = (mutation_strength_ + other.mutation_strength_) * 0.5f;
 	}
 

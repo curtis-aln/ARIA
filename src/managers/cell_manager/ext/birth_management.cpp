@@ -182,6 +182,9 @@ void CellManager::create_weak_offspring(uint32_t parent_id)
 	// and connects them with a tendon that is weak and has low oscillation. 
 	// The offspring is initialized with some random properties to ensure it doesn't cling too tightly to the parent.
 	// This is so when this mutation occours it doesnt throw off the whole organism
+	if (all_cells_.at(parent_id)->tendon_links_.is_full()) 
+		return;
+
 
 	CellBodyPair pair = create_cell();
 	if (!pair.is_valid)
@@ -193,13 +196,18 @@ void CellManager::create_weak_offspring(uint32_t parent_id)
 	Body* child_body = bodies_->at(pair.body_id);
 
 	// creating a child which doesnt grab on too much
-	child_body->copy(parent_body);
-	child_body->set_pos(child_body->get_pos() + Random::rand_vector(10.f, 50.f));
-
-	// setting the child cell properties
-	child_cell->copy(*parent_cell);   // assumes this also copies tendon_genome
+	child_cell->copy(*parent_cell);
+	child_cell->tendon_genome.copy(parent_cell->tendon_genome);
 	child_cell->mutate();
+	child_cell->tendon_genome.mutate();
+
 	child_cell->apply_initial_mass_to_body(child_body);
+	child_cell->set_init_mass_curve_ceiling();
+	child_cell->set_max_energy_nut_integrity(child_body->get_mass());
+
+	const float half = parent_cell->get_energy() * 0.5f;
+	parent_cell->set_energy(half);
+	child_cell->set_energy(half);
 
 	child_cell->set<CellGenome::Amplitude>(0.01f);
 	child_cell->set<CellGenome::VerticalShift>(0.05f);

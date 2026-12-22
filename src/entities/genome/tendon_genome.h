@@ -35,13 +35,14 @@ private:
 	{
 		return {
 			make_gene({ .limits = { 0.f, 1.f },            .spawn = { 0.1f, 0.8f } }),            // Amplitude
-			make_gene({ .limits = { -1.f / 120.f, 1.f },   .spawn = { 1.f / 15.f, 1.f / 5.f } }), // Frequency (cycles/frame)
+			make_gene({ .limits = { -1.f / 120.f, 1.f / 3.f }, .spawn = { 1.f / 15.f, 1.f / 5.f } }),
+			// Frequency (cycles/frame)
 			make_gene({ .limits = { -3.14159f, 3.14159f }, .wrap = true }),                       // Offset
 			make_gene({ .limits = { -1.f, 1.f },           .spawn = { 0.3f, 1.f } }),             // VerticalShift
 			make_gene({ .limits = { -1.f, 1.f },           .spawn = { -0.1f, 0.5f } }),           // NutrientTransferRate
-			make_gene({ .limits = { 0.f, 5.f },            .spawn = { 1.55f, 2.8f } }),           // SpringConst
-			make_gene({ .limits = { 0.f, 1.f },            .spawn = { 0.01f, 0.1f } }),           // Damping
-			make_gene({ .limits = { 0.f, 1.f },            .spawn = { 0.f, 0.1f } }),             // PhaseSyncRate
+			make_gene({ .limits = { 0.f, 5.f },     .spawn = { 3.f, 4.5f } }),           // SpringConst
+			make_gene({ .limits = { 0.f, 1.f },     .spawn = { 0.2f, 0.45f } }),           // Damping
+			make_gene({ .limits = { 0.f, 1.f },     .spawn = { 0.1f, 0.35f } }),             // PhaseSyncRate
 		};
 	}
 };

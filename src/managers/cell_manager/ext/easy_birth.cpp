@@ -21,82 +21,79 @@
 
 void CellManager::create_protozoa_from_pool(const sf::Vector2f position, const unsigned max_cells, const unsigned max_tendons)
 {
-	float spawn_radius = CellSettings::spawn_radius * 5.f;
+	constexpr unsigned cluster_max = 7; // centre + hexagonal ring
+	constexpr float sixty_deg = 1.04719755f;
+	constexpr float packing = 1.02f;    // matches min_rest_length in update_tendons
 
-	std::vector<uint32_t> cell_indexes;
-	cell_indexes.reserve(max_cells);
+	const unsigned wanted = std::min(max_cells, cluster_max);
+	std::array<cell_idx, cluster_max> ids{};
+	unsigned n = 0;
+	float spacing = 0.f;
+	const float rotation = Random::rand01_float() * 6.28318531f;
 
-	for (unsigned i = 0; i < max_cells; ++i)
+	for (; n < wanted; ++n)
 	{
-		const sf::Vector2f spawn_pos = Random::rand_position_in_circle(position, spawn_radius);
-		const CellBodyPair& pair = create_cell(spawn_pos, true);
+		const CellBodyPair pair = create_cell(position, n == 0);
 		if (!pair.is_valid)
 			break;
-		cell_indexes.push_back(pair.cell_id);
+
+		// fetch after create_cell in case the pools moved
+		Cell* cell = all_cells_.at(pair.cell_id);
+		Body* body = bodies_->at(pair.body_id);
+
+		if (n > 0)
+		{
+			const auto body_id = cell->body_id_;
+			cell->copy(*all_cells_.at(ids[0])); // same genome: same size and colour
+			cell->body_id_ = body_id;
+			cell->apply_initial_mass_to_body(body);
+			body->set_radius();
+		}
+
+		using G = TendonGenome;
+		cell->tendon_genome.set_phenotypes({
+			{ G::VerticalShift, 0.3f },
+			{ G::Amplitude,     0.25f },
+			{ G::Damping,       0.4f },
+		});
+
+		cell->set_init_mass_curve_ceiling();
+		cell->set_max_energy_nut_integrity(body->get_mass());
+		cell->phase_ = 0.f;
+		cell->seek_newborn_links_ = false;
+
+		if (n == 0)
+			spacing = 2.f * body->get_radius() * packing;
+		else
+		{
+			const float angle = rotation + (n - 1) * sixty_deg;
+			body->set_pos(position + sf::Vector2f{ std::cos(angle), std::sin(angle) } * spacing);
+		}
+
+		ids[n] = pair.cell_id;
 	}
 
-	const size_t n = cell_indexes.size();
-	if (n < 2 || max_tendons == 0)
-		return; // nothing to connect
+	unsigned placed = 0;
+	auto link = [&](const unsigned a, const unsigned b)
+		{
+			if (placed >= max_tendons)
+				return;
+			const int32_t id = create_tendon(ids[a], ids[b]);
+			if (id < 0)
+				return;
 
-	// Track which pairs already have a tendon, so we never place two tendons
-	// on the same pair of cells. Pair key: smaller index combined with larger.
-	auto pair_key = [](uint32_t a, uint32_t b) -> uint64_t {
-		if (a > b) std::swap(a, b);
-		return (static_cast<uint64_t>(a) << 32) | b;
+			Tendon* tendon = all_tendons_.at(id);
+			tendon->genome.sexually_reproduce(all_cells_.at(ids[a])->tendon_genome,
+				all_cells_.at(ids[b])->tendon_genome);
+			++placed;
 		};
-	std::unordered_set<uint64_t> used_pairs;
-	used_pairs.reserve(max_tendons);
 
-	unsigned tendons_placed = 0;
-
-	auto try_add_tendon = [&](uint32_t cell_a, uint32_t cell_b) -> bool {
-		const uint64_t key = pair_key(cell_a, cell_b);
-		if (used_pairs.contains(key))
-			return false;
-
-		const int32_t result = create_tendon(cell_a, cell_b); // adjust to your actual API
-		if (result == -1)
-			return false;
-
-		Tendon* tendon = all_tendons_.at(result);
-		tendon->genome.sexually_reproduce(all_cells_.at(cell_a)->tendon_genome,
-			all_cells_.at(cell_b)->tendon_genome);
-
-		used_pairs.insert(key);
-		++tendons_placed;
-		return true;
-		};
-
-	// --- Phase 1: random spanning tree, guarantees every cell is connected ---
-	// Shuffle the indexes, then link each new cell to a random *already-connected* cell.
-	// This produces a random tree shape rather than a straight chain or star.
-	std::vector<uint32_t> shuffled = cell_indexes;
-	std::shuffle(shuffled.begin(), shuffled.end(), Random::get_engine());
-
-	for (size_t i = 1; i < shuffled.size() && tendons_placed < max_tendons; ++i)
-	{
-		const size_t connect_to = Random::rand_range(size_t(0), i - 1); // random index in [0, i)
-		try_add_tendon(shuffled[i], shuffled[connect_to]);
-	}
-
-	// --- Phase 2: fill remaining tendon budget with random extra edges ---
-	const unsigned remaining_budget = max_tendons - tendons_placed;
-	if (remaining_budget == 0 || n < 2)
-		return;
-
-	// Cap attempts so a nearly-saturated small graph can't spin forever
-	// trying to find a pair that isn't already used.
-	const unsigned max_attempts = remaining_budget * 10;
-	for (unsigned attempt = 0; attempt < max_attempts && tendons_placed < max_tendons; ++attempt)
-	{
-		const uint32_t a = cell_indexes[Random::rand_range(size_t(0), n - 1)];
-		uint32_t b = cell_indexes[Random::rand_range(size_t(0), n - 1)];
-		if (a == b)
-			continue;
-
-		try_add_tendon(a, b);
-	}
+	for (unsigned i = 1; i < n; ++i)     // spokes
+		link(0, i);
+	for (unsigned i = 1; i + 1 < n; ++i) // rim
+		link(i, i + 1);
+	if (n == cluster_max)                // close the hexagon
+		link(6, 1);
 }
 
 
@@ -156,6 +153,9 @@ bool CellManager::can_protozoa_reproduce(const cell_idx start_id, FixedSpan<cell
 		{
 			const uint32_t tendon_id = links.connected_tendon_ids_[link];
 			const Tendon& tendon = *all_tendons_.at(tendon_id);
+			if (tendon.is_tendon_broken()) 
+				continue;
+
 			assert(tendon.cell_A_id == current_cell_id || tendon.cell_B_id == current_cell_id);
 
 			const cell_idx neighbour_id = other_end_of(tendon, current_cell_id);
@@ -226,6 +226,9 @@ void CellManager::protozoa_reproduce(FixedSpan<cell_idx>& parent_ids)
 		{
 			const uint32_t parent_tendon_id = links.connected_tendon_ids_[link];
 			const Tendon* parent_tendon = all_tendons_.at(parent_tendon_id);
+
+			if (parent_tendon->is_tendon_broken()) 
+				continue;
 
 			// each tendon is seen from both of its cells, so only handle it from the A side
 			if (parent_tendon->cell_A_id != parent_cell_id)
@@ -399,6 +402,7 @@ bool CellManager::clone_tendon(const uint32_t parent_tendon_id, const cell_idx o
 	TendonGenome& genome_a = all_cells_.at(offspring_cell_a)->tendon_genome;
 	TendonGenome& genome_b = all_cells_.at(offspring_cell_b)->tendon_genome;
 	offspring_tendon->genome.sexually_reproduce(genome_a, genome_b);
+
 	return true;
 }
 

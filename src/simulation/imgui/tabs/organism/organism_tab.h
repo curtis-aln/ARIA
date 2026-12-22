@@ -15,6 +15,7 @@
 #include <simulation/context/sim_snapshot.h>
 #include <limits>
 #include <vector>
+#include <limits>
 #include <cmath>
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -206,7 +207,7 @@ private:
 	void draw_wave_panel(UiContext& ctx, const char* child_id, const char* description,
 		double now, int idx, const char* value_label, float actual_value, ImVec4 col,
 		const WaveParam& amplitude, const WaveParam& frequency,
-		const WaveParam& offset, const WaveParam& vertical_shift);
+		const WaveParam& offset, const WaveParam& vertical_shift, const float live_phase = std::numeric_limits<float>::quiet_NaN());
 
 	void draw_cell_detail(UiContext& ctx, const Cell& c, const Body& body);
 	CellDetailTab draw_cell_detail_stats(UiContext& ctx, const Cell& c, const Body& body);   // left panel; returns the open sub-tab
