@@ -72,6 +72,7 @@ struct Cell : public CellGenome, CellSettings
 
 	float old_age_threshold = 0.f; // the age at which the cell starts to decay, based on its mass
 
+	float env_drag_scale_ = 1.f;
 
 private:
 	bool reproduce_ = false; // signals to the protozoa manager that this cell needs an offspring index set

@@ -81,6 +81,9 @@ void World::tick_sim()
 	food_manager_.update(tick_count_);
 	cell_manager_.update(tick_count_);
 	food_eat_resolver_.resolve(tick_count_);
+
+	update_environment();
+
 	update_entities();
 
 	if (!world_toggles.track_statistics)

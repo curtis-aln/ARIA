@@ -351,7 +351,7 @@ add_executable(ProjectARIA
  "src/persistence/world_serializer.cpp" 
  "src/persistence/world_serializer.h" 
  "src/simulation/imgui/tabs/save_load/world_panel.h" 
- "src/simulation/imgui/tabs/save_load/world_panel.cpp")
+ "src/simulation/imgui/tabs/save_load/world_panel.cpp" "src/environment/env_zone.h" "src/environment/env_forces.h" "src/environment/env_types.h" "src/environment/env_overlay.h" "src/environment/env_overlay.cpp" "src/simulation/imgui/tabs/environment/environment_tab.h" "src/simulation/imgui/tabs/environment/environment_tab.cpp" "src/world/ext/world_environment.cpp")
 
 
 

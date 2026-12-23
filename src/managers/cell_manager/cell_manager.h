@@ -170,6 +170,8 @@ public:
 	void kill_selected_protozoa();
 	void force_reproduce_selected_protozoa();
 
+	void consume_matter(const uint32_t id) { remove_cell_matter(id); }
+
 	// data fetching
 	unsigned get_cell_count() const { return all_cells_.size(); }
 	unsigned get_matter_count() const { return all_cell_matter_.size(); }

@@ -18,6 +18,8 @@
 #include "../../managers/food_manager/food_tracker.h"
 #include "../../managers/cell_manager/cell_matter_tracker.h"
 
+#include <environment/env_zone.h>
+
 
 enum class SelectionKind : uint8_t { None, Organism, Food, Matter };
 
@@ -34,6 +36,8 @@ struct SimSnapshot
 	FoodManagerStatistics food_manager_stats;
 
     RenderData render;
+
+    EnvState env{};
 
     SpatialGridData food_grid;
     SpatialGridData cell_grid;

@@ -8,6 +8,7 @@
 #include "../tabs/sim/simulation_tab.h"
 #include "../tabs/graphics/graphics_tab.h"
 #include "../tabs/save_load/save_load_tab.h"
+#include "../tabs/environment/environment_tab.h"
 
 #include "../misc/ui_scale.h" 
 #include "../misc/theme.h"
@@ -34,6 +35,7 @@ ControlPanel::ControlPanel()
 	m_tabs_.push_back(std::make_unique<SimulationTab>());
 	m_tabs_.push_back(std::make_unique<GraphsTab>());
 	m_tabs_.push_back(std::make_unique<SelectedTab>());
+	m_tabs_.push_back(std::make_unique<EnvironmentTab>());
 	m_tabs_.push_back(std::make_unique<GridTab>());
 	m_tabs_.push_back(std::make_unique<OVecDebugTab>());
 	m_tabs_.push_back(std::make_unique<DebugTab>());

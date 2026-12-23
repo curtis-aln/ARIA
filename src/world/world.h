@@ -36,6 +36,8 @@
 #include <Utils/o_vec/o_vector.hpp>
 #include <vector>
 
+#include <environment/env_forces.h> 
+
 
 // instead of recalculating the wall parameters for each body, we can calculate them once per frame and store them in this struct
 struct WallParams
@@ -74,6 +76,9 @@ class World : public WorldSettings
 	o_vector<Body> bodies_{ max_entities };
 
 	float tex_rad = 120;
+
+	EnvState env_{}; 
+
 
 	FoodManager        food_manager_{ m_window_, &world_circular_bounds_, &bodies_ };
 	CellManager 	  cell_manager_{ m_window_ , &world_circular_bounds_, &bodies_ };
@@ -172,6 +177,10 @@ private:
 		uint32_t body_id = 0;
 		uint32_t age = 0;       // goes backwards if the slot was reused
 	} selection_{};
+
+
+	void update_environment();
+	void handle_env_command(const SimCommand& cmd);
 
 	void select_at_point(sf::Vector2f pos);
 	void clear_selection();

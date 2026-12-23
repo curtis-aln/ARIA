@@ -7,7 +7,7 @@
 namespace
 {
 	constexpr uint32_t k_magic = 0x41495241;   // "ARIA"
-	constexpr uint32_t k_version = 1;
+	constexpr uint32_t k_version = 2;
 	constexpr uint32_t k_max_items = 2'000'000; // guards against a corrupt file
 	constexpr size_t k_max_points = 6000;
 
@@ -139,6 +139,8 @@ bool WorldSerializer::save(World& world, const std::filesystem::path& path)
 		put_pool(out, cm.all_tendons_);
 		put_pool(out, cm.all_cell_matter_);
 		put_pool(out, food);
+		put(out, world.env_);
+
 		if (!out.flush())
 			return false;
 	}
@@ -167,6 +169,11 @@ bool WorldSerializer::load(World& world, const std::filesystem::path& path)
 	if (!get_pool(in, bodies) || !get_pool(in, cells) || !get_pool(in, tendons) || !get_pool(in, matter)
 		|| !get_pool(in, loaded_food))
 		return false;
+
+	EnvState env;
+	if (!get(in, env)) return false;
+
+	world.env_ = env;
 
 	world.bodies_ = std::move(bodies);
 	cm.all_cells_ = std::move(cells);

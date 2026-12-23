@@ -192,6 +192,13 @@ void World::handle_world_event(SimCommand& cmd)
 		//m_world_.get_food_spatial_grid()->change_cell_dimsensions(cmd.int_val, cmd.int_val);
 		//m_world_.update_spatial_renderers();
 		break;
+
+	case CommandType::AddZone:
+	case CommandType::UpdateZone:
+	case CommandType::RemoveZone:
+	case CommandType::ClearZones:
+		handle_env_command(cmd);
+		break;
 	}
 
 }

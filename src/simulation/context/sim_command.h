@@ -13,6 +13,7 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/System/Vector2.hpp>
 
+#include <environment/env_zone.h>
 #include <vector> 
 #include <type_traits>
 #include <utility>
@@ -67,6 +68,8 @@ enum class CommandType
 	TogglePause,
 	StepOnce,
 	KeyShortcut,
+
+	AddZone, UpdateZone, RemoveZone, ClearZones,
 
 	// CELL MANAGER EVENT  ──────────────────────────────────────────────────
 	SetCellToggle,
@@ -182,6 +185,8 @@ struct SimCommand
 
 	MutateParams mutate{};
 
+	EnvZone zone{};
+
 	std::shared_ptr<const OrganismBlueprint> blueprint{};
 	std::string path{};
 
@@ -220,6 +225,7 @@ struct UiContext
 	CellManagerToggles& cell_toggles;
 	WorldToggles& world_toggles;
 	FoodToggles& food_toggles;
+
 
 	std::mutex& cmd_mutex;
 	std::queue<SimCommand>& commands;    // -> sim thread

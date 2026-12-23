@@ -130,7 +130,8 @@ void CellManager::update_cell(Cell* cell)
 	body->add_mass(delta_mass);
 	body->set_radius();
 	
-	body->apply_drag(cell->cell_calculated_drag_);
+	body->apply_drag(cell->cell_calculated_drag_ * cell->env_drag_scale_);
+	cell->env_drag_scale_ = 1.f;
 
 	speed_tax_cell(cell);
 	impulse_tax_cell(cell, body->impulse_);

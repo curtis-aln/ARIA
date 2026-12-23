@@ -8,6 +8,8 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <SFML/Window/Mouse.hpp>
 
+#include <environment/env_overlay.h>
+
 #include <cmath>
 
 #include <persistence/organism_blueprint.h>
@@ -32,6 +34,8 @@ void Simulation::handle_left_click(const sf::Vector2f& world_pos)
 		push_command(std::move(cmd));
 		return;
 	}
+
+	if (EnvUi::wants_mouse) return;
 
 	SimCommand cmd{ .section = CommandSection::WorldEvent, .type = CommandType::DeselectCell };
 	if (camera_.get_current_zoom() > min_zoom_to_select_protozoa)

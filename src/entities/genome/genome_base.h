@@ -65,6 +65,13 @@ public:
 		increment_generation();
 	}
 
+	void mutate_gene(const size_t i) 
+	{ 
+		assert(i < gene_count); 
+		genes_[i].mutate(); 
+		compile_phenotypes(); 
+	}
+
 	void reset_generation() { generation_ = 0; }
 
 	void increment_generation() { ++generation_; }

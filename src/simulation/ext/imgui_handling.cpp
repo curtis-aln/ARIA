@@ -11,6 +11,7 @@
 #include <algorithm>
 #include "../../Utils/Graphics/organism_overlay/organism_overlay.h"
 #include <cmath>
+#include <environment/env_overlay.h>
 
 namespace
 {
@@ -72,6 +73,7 @@ void Simulation::handle_imGUI(const SimSnapshot& snap, float dt)
 	
 	draw_selection_ring(snap, camera_);
 	draw_organism_overlay(snap, camera_);
+	draw_environment_overlay(snap, camera_, ctx);
 
 	m_control_panel_.draw(snap, ctx, dt);
 

@@ -18,6 +18,8 @@ void World::fill_snapshot(SimSnapshot& snapshot, const InputState& input)
 	snapshot.food_toggles = food_manager_.toggles_;
 	snapshot.cell_toggles = cell_manager_.toggles_;
 
+	snapshot.env = env_;
+
 	copy_render_data_to_snapshot(snapshot); // render data
 
 	snapshot.world_stats.highlighted_food = food_manager_.selected_cells_indexes_.count;
