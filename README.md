@@ -1,151 +1,141 @@
 # Project A.R.I.A
-A Complex Emergent Evolution Simulator
+
+**An evolution simulator where creatures have to work out how to live.**
 
 ![C++](https://img.shields.io/badge/C%2B%2B-23-blue.svg?style=flat&logo=c%2B%2B)
 ![SFML](https://img.shields.io/badge/SFML-3.0-8CC445.svg?style=flat)
 ![CMake](https://img.shields.io/badge/CMake-3.21%2B-064F8C.svg?style=flat&logo=cmake)
-![License](https://img.shields.io/github/license/curtis-aln/Evolution-Simulator?style=flat)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg)
-![Stars](https://img.shields.io/github/stars/curtis-aln/Evolution-Simulator?style=social)
-![Last Commit](https://img.shields.io/github/last-commit/curtis-aln/Evolution-Simulator)
+![License](https://img.shields.io/github/license/curtis-aln/ARIA?style=flat)
+![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)
 
-A complex, emergent evolution and natural selection simulator built in C++23 and SFML 3. Organisms called *protozoa* are made up of cells connected by springs. Locomotion is achieved by a sin-wave genetic system that mutates across generations. All behaviour between cells is localised, there is no "protozoa" class or container, only individual cells and springs exist.
+![Zooming from a single organism out to a whole colony](docs/media/gifs/aria_5_3d_view.gif)
 
+**[⬇ Download the latest release](https://github.com/curtis-aln/ARIA/releases/latest)** · **[▶ Watch the demo](https://youtu.be/rUsfT7OLaL8)**
 
-### Adaptive Realtime Intelligence Architecture
+## What is ARIA?
 
-[![Project A.R.I.A Demo](https://img.youtube.com/vi/rUsfT7OLaL8/maxresdefault.jpg)](https://youtu.be/rUsfT7OLaL8)
+ARIA is a passion project I've been building for two years. Its creatures, the protozoa, are made of cells joined by tendons. There is no organism object in the code: each part only knows about its immediate neighbours, and a creature is what you see when those parts work together. I try to hardcode as little behaviour as I can and let evolution find the rest.
 
-[![Watch on YouTube](https://img.shields.io/badge/▶-Watch%20Demo-red?style=for-the-badge&logo=youtube)](https://youtu.be/rUsfT7OLaL8)
+![Protozoa moving around the world](docs/media/gifs/aria_1_organisms.gif)
 
+## The seed launchers
+
+My favourite thing to evolve so far was a creature made of just two cells. It spun incredibly fast until the pair flung each other to opposite sides of the map, like seeds. Each one reproduced, and then they did it all again. I never programmed anything like it.
+
+## How it works
+
+**Movement.** There is no “swim” command. Tendons stretch and shrink in a rhythm, while cells change how strongly they grip the world. Get the timing right and a creature travels. Get it wrong and it twitches on the spot.
+
+![A two-celled organism oscillating](docs/media/gifs/aria_2_cell_oscillation.gif)
+
+**Energy and death.** Cells eat, digest nutrients into energy and spend it on staying alive, gripping, moving and growing. Spare energy repairs damage. When a cell's integrity runs out, it dies.
+
+**Evolution.** Genes mutate at birth, including the genes that control how strongly each one mutates. Bodies can gain or lose cells and tendons. A cell also carries a gene that affects how much of its body must be ready before reproducing. Once enough of it is ready, the body is copied with mutations.
+
+For the maths and architecture, read [How it works](docs/HOW_IT_WORKS.md).
+
+## A world to experiment in
+
+Drop zones into the world and see how the population copes.
+
+| Zone | Effect |
+|---|---|
+| Black hole | Pulls everything in and can consume it |
+| White hole | Pushes everything away |
+| Vortex | Swirls whatever is caught in it |
+| Gel | Slows movement |
+| Slick | Makes gripping very hard |
+| Radiation | Mutates nearby cells |
+| Plasmid cloud | Passes genes between visitors |
+
+You can also save and load individual organisms or whole worlds.
+
+![A whole petri dish in magenta](docs/media/images/aria_view_petri_dish_magenta.jpg)
+
+## Look inside
+
+Click a cell, some food or cell matter to inspect it. You can watch energy budgets, read and mutate genes, follow population graphs and export them as CSV.
+
+![Inspecting a selected organism](docs/media/images/aria_ui_selected_organism.png)
+![The genes panel](docs/media/images/aria_ui_genes_panel.png)
+![The population graph](docs/media/images/aria_ui_population_graph.png)
+
+## Microscope views
+
+| | |
+|---|---|
+| ![Colony zoomed out](docs/media/images/aria_view_colony_zoomed_out.jpg) | ![Brown view](docs/media/images/aria_view_brown.jpg) |
+| ![Sepia view](docs/media/images/aria_view_sepia.jpg) | ![Blue on white view](docs/media/images/aria_view_blue_on_white.jpg) |
+
+## Get it
+
+### Download
+
+Grab the `.exe` from the [releases page](https://github.com/curtis-aln/ARIA/releases/latest). Keep its `media` folder beside it.
+
+> Known issue: the released build does not yet read a shipped `aria_settings.toml`, and runs on its built-in defaults.
+
+### Build from source
+
+You need Windows, Visual Studio 2022 (17.5 or later), CMake 3.21 or later and Git. CMake downloads the libraries for you.
+
+```bash
+git clone https://github.com/curtis-aln/ARIA.git
+cd ARIA
+cmake -B build
+cmake --build build --config Release
+cd build/Release
+./ProjectARIA.exe
+```
+
+Edit `aria_settings.toml` to change the starting conditions. Linux is currently untested.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Space / O | Pause / step one tick |
+| Left click | Select |
+| Right mouse | Use the selected mouse tool |
+| Mouse wheel | Zoom |
+| Shift + wheel | Rotate |
+| Trackpad | Pan, pinch to zoom, twist to rotate |
+| Home | Reset rotation |
+| V | Toggle the 3D view |
+| M | Change imaging mode |
+| R / Q | Toggle rendering / panels |
+| F11 / F9 | Fullscreen / title bar |
+| Esc | Quit |
 
 <details>
-<summary>📑 Table of Contents</summary>
+<summary>Debug keys</summary>
 
-- [How It Works](#how-it-works)
-- [ImGui Interface](#imgui-interface)
-- [Features](#features)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Build](#build)
-  - [Run](#run)
-- [Controls](#controls)
-- [Settings](#settings)
-- [Performance Notes](#performance-notes)
-- [License](#license)
-- [Contributing](#contributing)
+| Key | Action |
+|---|---|
+| D | Debug mode |
+| C | Collisions, or connections in debug mode |
+| B / K | Bounding boxes / skeleton view (debug mode) |
+| G / F | Collision grid / food grid |
+| T | Statistics tracking |
 
 </details>
 
-## How It Works
+## Performance
 
----
-![Protozoa in action](media/gifs/video1.gif)
+About 50,000 entities at 200 FPS.
 
-Reproduction has to be Learned by the protozoa, and is not hard-coded.
+> TODO: add the CPU, GPU and RAM this was measured on.
 
-![Whole Sim](media/images/WholeWorld.png)
+## Roadmap
 
-![Whole Sim 2](media/images/ZoomedOut.png)
+These are not built yet:
 
-![Biome](media/images/Biome1.png)
+- **Cognition:** a small neural unit in every cell and tendon, linked into a graph network.
+- **Natural multicellular birth:** newborn cells finding each other and forming a body.
+- **Living tendons:** tendons with their own growth, energy and health.
 
----
+## Licence and contact
 
-Each protozoa is a small physics object made of **cells** (circles) connected by **springs**. Every cell and spring has its own gene — a sin-wave with four parameters (`amplitude`, `frequency`, `offset`, `vertical_shift`) — that controls how it moves and behaves. Cells modulate their own friction, springs modulate their rest length, and the combination produces emergent locomotion.
+Released under the [MIT Licence](LICENSE), © 2025 Curtis Ahlin.
 
-When it comes time to reproduce, each cell will create an offspring tied to itself through a weak spring, these offspring will "hunt" for other nearby offspring and connect to them.
-This is a very messy process and leads to a lot of birth defects, but the organisms who survive the reproductive process go on to refine it and pass it down to their children. Over time, the population of protozoa will evolve to become more efficient at reproducing and surviving.
-
-CellMatter consists of dead cells, they have a very high friction coefficient, and they last for tens of thousands of iterations, this creates a natural environment for the cells as moving through the cell matter
-becomes more difficult, this lets speciation occur.
-
-![Food](media/images/Food.png)
-The Food in this simulation has no genes, they are simple and carry nutrients for the cells.
-
-
-### ImGui Interface
-
-![Full](media/images/OrganismTab2.png)
-![OrganismTab](media/images/OrganismTab.png)
-![EnergyBar](media/images/EnergyBar.png)
-
-There is a complex ImGui interface for the simulation, the above just shows the section for inspecting, debugging, and manipulating individual organisms
-
----
-
-## Features
-
-- **Real-time physics** — cells and springs simulate Hooke's law with damping every frame
-- **Verlet integration** — cells update their position and velocity using a simple and stable numerical method
-- **Genetic system** — every cell and spring has its own evolvable gene controlling behaviour
-- **Dynamic Structures** — At any point in the simulation organisms can change their structure, adding or removing cells and springs
-- **Spatial hash grid** — accelerates proximity queries for both cell collision and food detection across up to 80,000 food particles
-- **GPU circle renderering** — all cells rendered in one draw call via a custom shader and vertex buffer
-- **Advanced Debugging** — select any organism to inspect its cells, springs, forces, gene values, energy, and lineage in real time
-- **Realistic Reproduction** — offspring are created by cells and must find and connect to other offspring to form a new organism
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Windows (primary) or Linux
-- C++23 compiler — **MSVC via Visual Studio 2022 v17.5+** recommended on Windows
-- CMake 3.21 or later
-- Git (CMake fetches SFML 3 automatically — no manual installation needed)
-
-### Build
-```bash
-git clone https://github.com/curtis-aln/Evolution-Simulator.git
-cd Evolution-Simulator
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
-```
-
-The `media/` folder is automatically copied next to the executable as a post-build step.
-
-### Run
-```bash
-./build/Release/ProjectARIA      # Linux
-build\Release\ProjectARIA.exe    # Windows
-```
-
-Or open the folder in Visual Studio 2022, let it detect the `CMakeLists.txt`, and press **Run**.
-
-
-## Settings
-aria_settings.toml contains the default simulation settings. You can edit this file to change the initial conditions of the simulation.
-
-## Technical Notes
-### Rendering
-- Rendering of all objects is batched and all drawn on the GPU in 2 draw calls. All bodies in the simulation are drawn as an inner and outer circle to provide at least a little bit of visual depth. 
-- Level of Detail (LOD) is used to reduce the load on the CPU when zoomed out. Details are removed in this order: 1. Spring size changes (curves are dropped below 0.08 zoom, springs render as straight lines), 2. Inner circle fill color is dropped below 0.05 zoom, leaving only the outer outline circles visible. Below 0.012 zoom, springs stop rendering entirely.
-
-### Physics & Updating
-- Collision detection and Cell-Food detection use a `SimpleSpatialGrid` so only nearby cells are checked
-- The Rendering and Updating of this simulation happens on two seperate threads. The rendering is the main thread, and the updating is a sub-thread.
-- The Updating uses up to 16 other threads to update the physics of the simulation, and the number of threads can be changed in the settings menu. The updating thread is also capable of running at a different speed than the rendering thread, so you can have the simulation running at 2x speed while rendering at 1x speed. Due to the implementation of a triple buffer
-
-### Genetics
-- The cells contain the genetics for both itself and any potential spring it will create. When two cells want to make a spring between thmselves, a crossover genetic process will occour between their respective spring genes to create a new spring gene for the new spring. This allows for the evolution of the springs as well as the cells.
-
-## Performance Notes
-This simulation is capable of simulating 300,000 - 600,000 of Cells, Springs, Cell Matter, and Food particles at around 90fps.
-Alternatively you can choose to run a smaller simulation with only 10,000 - 30,000 Cells and springs and expect a frame rate of 1400 - 2500fps.
-I Run this simulation on an Intel core i7 with an NVIDIA RTX 5070 and 16GB of RAM.
-
-I usually run the simulation for about 500,000 - 2 million iterations.
-
-
-- The `nearby_ids` buffer is stack-allocated and sized for 9-cell neighbourhood lookups
-- A `ThreadPool` is available for parallelising update loops — not yet wired into the hot path
-
----
-
-## License
-
-MIT — see [LICENSE](LICENSE)
-
----
+> TODO: add your YouTube channel, contact details and whether you welcome contributions.
