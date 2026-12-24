@@ -10,7 +10,7 @@
 
 ![Zooming from a single organism out to a whole colony](media/gifs/aria_5_3d_view.gif)
 
-**[⬇ Download the latest release](https://github.com/curtis-aln/ARIA/releases/latest)** · **[▶ Watch the demo](https://youtu.be/rUsfT7OLaL8)**
+**[⬇ Download the latest release](https://github.com/curtis-aln/ARIA/releases/latest)** · **[▶ Watch the demo](https://youtu.be/26b12D3WlpM?si=oXJBxXCQrVZtxwW0)**
 
 ## What is ARIA?
 
@@ -123,8 +123,7 @@ Edit `aria_settings.toml` to change the starting conditions. Linux is currently 
 ## Performance
 
 About 50,000 entities at 200 FPS.
-
-> TODO: add the CPU, GPU and RAM this was measured on.
+measured on a 2024 laptop with an Intel Core i7-14900H, NVIDIA RTX 5060 and 16GB RAM.
 
 ## Roadmap
 
@@ -134,8 +133,16 @@ These are not built yet:
 - **Natural multicellular birth:** newborn cells finding each other and forming a body.
 - **Living tendons:** tendons with their own growth, energy and health.
 
-## Licence and contact
+
+## Contributing
+
+Contributions are welcome. Found a bug or have an idea? [Open an issue](https://github.com/curtis-aln/ARIA/issues), or fork the repository and send a pull request. For bigger changes, please open an issue first so we can talk it through.
+
+## Contact
+
+- **YouTube:** [Emergent Life Archive](https://www.youtube.com/@EmergentLifeArchive), where I post devlogs and demos
+- **Email:** [curtisahlin@gmail.com](mailto:curtisahlin@gmail.com)
+
+## Licence
 
 Released under the [MIT Licence](LICENSE), © 2025 Curtis Ahlin.
-
-> TODO: add your YouTube channel, contact details and whether you welcome contributions.
