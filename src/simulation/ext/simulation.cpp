@@ -82,6 +82,8 @@ float Simulation::backdrop_dt(const SimSnapshot& snap, const float dt)
 
 void Simulation::run_simulation()
 {
+	std::cout << "[simulation.cpp] Simulation running...\n";
+
 	t_role = ThreadRole::Render;
 	publish_input();
 
@@ -352,7 +354,7 @@ Simulation::Simulation() : m_world_(&m_window_)
 	updating_clock_.set_target_fps(sim_state_.max_frame_rate_updating);
 	rendering_clock_.set_target_fps(render_state_.max_frame_rate_rendering);
 
-	std::cout << "Program Finished initialising. running. . .\n";
+	std::cout << "[simulation.cpp] Program Finished initialising. running. . .\n";
 }
 
 void Simulation::set_icon()

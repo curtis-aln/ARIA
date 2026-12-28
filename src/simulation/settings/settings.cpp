@@ -8,6 +8,35 @@
 #include "entities/cell/cell_settings.h"
 #include "entities/food/food.h"
 
+#include <filesystem>
+#include <iostream>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
+
+static std::filesystem::path executable_dir()
+{
+#ifdef _WIN32
+    wchar_t buf[MAX_PATH];
+    DWORD len = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    if (len == 0 || len == MAX_PATH)
+        throw std::runtime_error("Could not get executable path");
+    return std::filesystem::path(buf).parent_path();
+#elif defined(__APPLE__)
+    char buf[4096];
+    uint32_t size = sizeof(buf);
+    if (_NSGetExecutablePath(buf, &size) != 0)
+        throw std::runtime_error("Could not get executable path");
+    return std::filesystem::canonical(buf).parent_path();
+#else
+    return std::filesystem::canonical("/proc/self/exe").parent_path();
+#endif
+}
+
 template<typename T>
 static T require_value(const toml::node_view<toml::node>& node, std::string_view path)
 {
@@ -124,32 +153,31 @@ static void load_food_settings(toml::table& tbl)
 
 void load_settings(const std::string& path)
 {
-    std::string full_path = std::string(PROJECT_ROOT) + "/" + path;
+    const std::filesystem::path full_path = executable_dir() / path;
 
     toml::table tbl;
 
     try
     {
-        tbl = toml::parse_file(path);
+        tbl = toml::parse_file(full_path.string());
     }
     catch (const toml::parse_error& err)
     {
         std::cerr
-            << "Error parsing file '" << err.source().path
+            << "[settings.cpp]: Error parsing file '" << err.source().path
             << "':\n" << err.description()
             << "\n (" << err.source().begin << ")\n";
+        throw;
         return;
     }
 
-    std::cout << "Loading settings from: "
-        << std::filesystem::absolute(path) << '\n';
+    std::cout << "[settings.cpp] Successfully loaded settings from: " << full_path << '\n';
 
-
-    load_simulation_settings(tbl);
-    load_world_settings(tbl);
-    load_cell_settings(tbl);
-	load_spring_settings(tbl);
-    load_food_settings(tbl);
-    load_cell_manager_settings(tbl);
-    load_food_manager_settings(tbl);
+	load_simulation_settings(tbl); std::cout << "[settings.cpp] Loaded simulation settings.\n";
+	load_world_settings(tbl); std::cout << "[settings.cpp] Loaded world settings.\n";
+	load_cell_settings(tbl); std::cout << "[settings.cpp] Loaded cell settings.\n";
+	load_spring_settings(tbl); std::cout << "[settings.cpp] Loaded spring settings.\n";
+	load_food_settings(tbl); std::cout << "[settings.cpp] Loaded food settings.\n";
+	load_cell_manager_settings(tbl); std::cout << "[settings.cpp] Loaded cell manager settings.\n";
+	load_food_manager_settings(tbl); std::cout << "[settings.cpp] Loaded food manager settings.\n";
 }

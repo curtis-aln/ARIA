@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.28)
 project(ProjectARIA LANGUAGES CXX)
 
 # ── Language standard ─────────────────────────────────────────────────────────
@@ -356,8 +356,9 @@ add_executable(ProjectARIA
 
 
 target_compile_definitions(ProjectARIA PRIVATE
-    ARIA_SETTINGS_PATH="${CMAKE_SOURCE_DIR}/aria_settings.toml"
+    ARIA_SETTINGS_PATH="aria_settings.toml"
 )
+
 
 
 # ── Include directories ───────────────────────────────────────────────────────
@@ -420,3 +421,10 @@ add_custom_command(TARGET ProjectARIA POST_BUILD
         "$<TARGET_FILE_DIR:ProjectARIA>/media"
     COMMENT "Copying media assets..."
 )
+
+
+add_custom_target(copy_config ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/aria_settings.toml"
+        "$<TARGET_FILE_DIR:ProjectARIA>")
+add_dependencies(ProjectARIA copy_config)

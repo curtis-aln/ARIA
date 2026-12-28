@@ -20,7 +20,8 @@ FoodManager::FoodManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_
 		WorldSettings::bounds_radius * 2.f, WorldSettings::bounds_radius * 2.f,
 		WorldSettings::updating_threads)
 {
-
+	std::cout << "[food_manager.cpp] Constructor Initialized FoodManager with max_food: " << FoodManagerSettings::max_food
+		<< " and initial_food: " << FoodManagerSettings::initial_food << "\n";
 }
 
 void FoodManager::initial_iterations()

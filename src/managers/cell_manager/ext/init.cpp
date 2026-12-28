@@ -4,6 +4,9 @@ CellManager::CellManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_
 	: m_window_(window), world_bounds_(world_bounds), bodies_(bodies), 
 	all_cells_(max_cells), all_tendons_(max_cells), all_cell_matter_(max_cells)
 {
+	std::cout << "[cell_manager | info.cpp] Initializing CellManager with max_cells: " << max_cells 
+		<< "and initial protozoa: " << CellManagerSettings::initial_protozoa << "\n";
+
 	// Initialize the cell manager with the given window, world bounds, and body vector
 	create_new_protozoa(CellManagerSettings::initial_protozoa, world_bounds);
 
@@ -17,12 +20,12 @@ CellManager::CellManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_
 	matter_birth_requests.reserve(initial_request_capacity);
 	tendon_death_requests.reserve(initial_request_capacity);
 
-	std::cout << "[INFO]: CellManager initialized with protozoa: " << all_cells_.size() << "\n";
 	if (window == nullptr)
 	{
 		std::cerr << "[ERROR]: CellManager initialized with null window pointer.\n";
 	}
 
+	std::cout << "[INFO]: CellManager initialized with protozoa: " << all_cells_.size() << "\n";
 }
 
 

@@ -125,6 +125,37 @@ void World::update_environment()
 			}
 		});
 
+	// radiation also mutates living tendons, judged by their midpoint
+	auto& cells = cell_manager_.get_all_cells();
+	for (Tendon* tendon : cell_manager_.get_all_tendons())
+	{
+		if (tendon->is_tendon_broken() ||
+			(tick_count_ + static_cast<int>(tendon->id_)) % k_effect_interval != 0)
+			continue;
+
+		const Body* a = bodies_.at(cells.at(tendon->cell_A_id)->body_id_);
+		const Body* b = bodies_.at(cells.at(tendon->cell_B_id)->body_id_);
+		const sf::Vector2f mid = (a->get_pos() + b->get_pos()) * 0.5f;
+
+		for (uint32_t i = 0; i < env_.count; ++i)
+		{
+			EnvZone& z = env_.zones[i];
+			if (!z.enabled || z.type != EnvType::Radiation || !(z.affects & AffectCells))
+				continue;
+
+			const sf::Vector2f d = z.pos - mid;
+			const float d2 = d.x * d.x + d.y * d.y;
+			const float r2 = z.radius * z.radius;
+			if (d2 >= r2 || roll() >= z.strength * std::pow(1.f - d2 / r2, z.falloff))
+				continue;
+
+			for (int g = 0; g < static_cast<int>(z.params[0]); ++g)
+				tendon->genome.mutate_gene(pick(TendonGenome::gene_count));
+			++z.events;
+		}
+	}
+
+
 	// remove only after iterating
 	for (const int id : eaten_food)
 		food_manager_.remove_food(id);
