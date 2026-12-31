@@ -54,12 +54,12 @@ void World::copy_render_data_to_snapshot(SimSnapshot& snapshot)
 
 void World::copy_spatial_grids_to_snapshot(SimSnapshot& snapshot)
 {
-	// printing if there is a protozoa selected
 	auto* cell_grid = get_spatial_grid();
 	auto* food_grid = &food_eat_resolver_.get_spatial_grid();
 
-	snapshot.food_grid = get_grid_data(food_grid);
-	snapshot.cell_grid = get_grid_data(cell_grid);
+	copy_grid_data(*food_grid, snapshot.food_grid, snapshot.world_toggles.draw_food_grid);
+	copy_grid_data(*cell_grid, snapshot.cell_grid, snapshot.world_toggles.draw_collision_grid);
+	copy_grid_data(*cell_manager_.get_new_born_cell_grid(), snapshot.newborn_grid, snapshot.cell_toggles.show_newborn_grid);
 
 	if (world_toggles.track_spatial_grids)
 	{

@@ -1,5 +1,6 @@
 #include "spatial_grid_renderer.h"
 #include "simple_spatial_grid.h"
+#include <simulation/context/spatial_grid_data.h>
 
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Vertex.hpp>
@@ -29,32 +30,34 @@ struct SpatialGridRenderer::Gfx
     sf::Text         text{ font };   // declared after font: it references it
 };
 
-SpatialGridRenderer::SpatialGridRenderer(const SimpleSpatialGrid* grid)
-    : m_grid(grid)
-    , m_gfx(std::make_unique<Gfx>())
+SpatialGridRenderer::SpatialGridRenderer()
+    : m_gfx(std::make_unique<Gfx>())
 {
-    sync_dimensions();
     load_font();
-    build_line_buffer();
 }
 
 // Must be defined here, where Gfx is a complete type.
 SpatialGridRenderer::~SpatialGridRenderer() = default;
-
-void SpatialGridRenderer::rebuild()
-{
-    sync_dimensions();
-    build_line_buffer();
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Render
 // ─────────────────────────────────────────────────────────────────────────────
 
 void SpatialGridRenderer::render(sf::RenderTarget& target,
-    sf::Vector2f      query_pos,
-    float             query_radius) const
+    const SpatialGridData& grid, sf::Vector2f query_pos, float query_radius)
 {
+    if (grid.cell_capacities.empty())
+        return;
+
+    const sf::Vector2f cell_dim{ grid.cell_width, grid.cell_height };
+    if (grid.cells_x != m_cells_x || grid.cells_y != m_cells_y || cell_dim != m_cell_dim)
+    {
+        m_cells_x = grid.cells_x;
+        m_cells_y = grid.cells_y;
+        m_cell_dim = cell_dim;
+        build_line_buffer(grid);
+    }
+
     // Draw the grid lines first (single GPU draw call via VertexBuffer).
     target.draw(m_gfx->lines);
 
@@ -80,7 +83,7 @@ void SpatialGridRenderer::render(sf::RenderTarget& target,
             // row-major order — must match hash()/track_stats() or we read the
             // occupancy of the wrong cell entirely.
             const cell_idx idx_1d = calcZOrder(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
-            const int  obj_count = static_cast<int>(m_grid->cell_capacities[idx_1d]);
+            const int  obj_count = static_cast<int>(grid.cell_capacities[idx_1d]);
 
             const std::string info =
                 "1D: " + std::to_string(idx_1d) + "\n"
@@ -88,9 +91,7 @@ void SpatialGridRenderer::render(sf::RenderTarget& target,
                 "TL: (" + fmt_float(top_left.x) + ", " + fmt_float(top_left.y) + ")\n"
                 "objs: " + std::to_string(obj_count);
 
-            // const_cast is safe here — Text::setString/setFillColor/setPosition
-            // only modify the Text object's own state, not the grid.
-            auto& text = const_cast<sf::Text&>(m_gfx->text);
+            auto& text = m_gfx->text;
             text.setFillColor(obj_count > 0
                 ? text_color_active
                 : text_color_dim);
@@ -105,21 +106,14 @@ void SpatialGridRenderer::render(sf::RenderTarget& target,
 //  Private helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-void SpatialGridRenderer::sync_dimensions()
-{
-    m_cells_x = m_grid->CellsX;
-    m_cells_y = m_grid->CellsY;
-    m_cell_dim = { m_grid->cell_width, m_grid->cell_height };
-}
-
-void SpatialGridRenderer::build_line_buffer()
+void SpatialGridRenderer::build_line_buffer(const SpatialGridData& grid)
 {
     // One line per column boundary + one per row boundary, two vertices each.
     const std::size_t vertex_count = (m_cells_x + m_cells_y) * 2;
     std::vector<sf::Vertex> vertices(vertex_count);
 
-    const float world_w = m_grid->world_width;
-    const float world_h = m_grid->world_height;
+    const float world_w = grid.world_width;
+    const float world_h = grid.world_height;
 
     std::size_t vi = 0;
 
