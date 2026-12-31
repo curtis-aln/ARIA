@@ -39,8 +39,9 @@ struct SimSnapshot
 
     EnvState env{};
 
-    SpatialGridData food_grid;
-    SpatialGridData cell_grid;
+    SpatialGridData food_grid{};
+    SpatialGridData cell_grid{};
+    SpatialGridData newborn_grid{};
     PopulationHistory history;
 
     ProtozoaTracker protozoa_tracker{};

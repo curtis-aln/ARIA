@@ -35,16 +35,10 @@ uint32_t compute_grid_cell_count(float world_size, float target_cell_size)
 // ─────────────────────────────────────────────────────────────────────────────
 WorldRenderer::WorldRenderer(
 	sf::RenderWindow* window,
-	SimpleSpatialGrid* collision_grid,
-	SimpleSpatialGrid* food_grid,
-	SimpleSpatialGrid* newborn_grid,
 	sf::FloatRect& bounds_rect,
 	WorldBorder& circular_bounds)
 	:
-	m_target_(window),
-	collision_grid_renderer_(collision_grid),
-	food_grid_renderer_(food_grid),
-	newborn_grid_renderer_(newborn_grid)
+	m_target_(window)
 {
 	InfiniteGridSettings::color = grid_color;
 
@@ -154,13 +148,13 @@ void WorldRenderer::render_visual_grid(const SimSnapshot& snapshot)
 void WorldRenderer::render_spatial_grids(const SimSnapshot& snapshot, const sf::Vector2f mouse_pos)
 {
 	if (snapshot.world_toggles.draw_food_grid) // renders the food grid if the toggle is enabled
-		food_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
+		food_grid_renderer_.render(*m_target_, snapshot.food_grid, mouse_pos, spatial_grid_query_radius);
 
 	if (snapshot.world_toggles.draw_collision_grid) // renders the collision grid if the toggle is enabled
-		collision_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
+		collision_grid_renderer_.render(*m_target_, snapshot.cell_grid, mouse_pos, spatial_grid_query_radius);
 
 	if (snapshot.cell_toggles.show_newborn_grid) // renders the newborn grid if the toggle is enabled
-		newborn_grid_renderer_.render(*m_target_, mouse_pos, spatial_grid_query_radius);
+		newborn_grid_renderer_.render(*m_target_, snapshot.newborn_grid, mouse_pos, spatial_grid_query_radius);
 }
 
 void WorldRenderer::render_influence_radii(const SimSnapshot& snapshot)

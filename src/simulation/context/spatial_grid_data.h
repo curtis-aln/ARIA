@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <vector>
 
 struct SpatialGridData
 {
@@ -13,4 +15,7 @@ struct SpatialGridData
 
 	int total = 0, max_in = 0, full = 0, empty = 0;
 	float inv = 0.f;
+
+	// Morton-indexed occupancy for the overlay, owned by this snapshot slot.
+	std::vector<uint8_t> cell_capacities;
 };

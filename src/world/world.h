@@ -92,9 +92,6 @@ class World : public WorldSettings
 
 	WorldRenderer world_renderer_{
 		m_window_,
-		collision_resolver_.get_grid(),
-		&food_eat_resolver_.get_spatial_grid(),
-		cell_manager_.get_new_born_cell_grid(),
 		world_rect_bounds_,
 		world_circular_bounds_ };
 
@@ -155,7 +152,7 @@ public:
 	int get_food_count() const { return food_manager_.get_size(); }
 
 	// world.h
-	static SpatialGridData get_grid_data(SimpleSpatialGrid* grid);
+	static void copy_grid_data(const SimpleSpatialGrid& grid, SpatialGridData& data, bool draw);
 	void calculate_spatial_grid_statistics(SimpleSpatialGrid* grid, SpatialGridData& data);
 
 	// ── Statistics getters — read by ImGui from snapshot ─────────────────────

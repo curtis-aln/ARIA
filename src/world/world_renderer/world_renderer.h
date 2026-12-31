@@ -8,7 +8,6 @@
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/System/Vector2.hpp>
-#include <Utils/spatial_grid/simple_spatial_grid.h>
 #include <Utils/spatial_grid/spatial_grid_renderer.h>
 
 #include "../world_border.h"
@@ -83,9 +82,6 @@ public:
 
 	WorldRenderer(
 		sf::RenderWindow* window,
-		SimpleSpatialGrid* collision_grid,
-		SimpleSpatialGrid* food_grid,
-		SimpleSpatialGrid* newborn_grid,
 		sf::FloatRect& bounds_rect,
 		WorldBorder& circular_bounds);
 

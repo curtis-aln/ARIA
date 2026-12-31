@@ -23,17 +23,24 @@ void World::update_statistics()
 }
 
 
-SpatialGridData World::get_grid_data(SimpleSpatialGrid* grid)
+void World::copy_grid_data(const SimpleSpatialGrid& grid, SpatialGridData& data, bool draw)
 {
-	return SpatialGridData{
-		grid->CellsX,
-		grid->CellsY,
-		grid->cell_max_capacity,
-		grid->world_width,
-		grid->world_height,
-		grid->cell_width,
-		grid->cell_height,
-	};
+	data.cells_x = grid.CellsX;
+	data.cells_y = grid.CellsY;
+	data.cell_max_capacity = grid.cell_max_capacity;
+	data.world_width = grid.world_width;
+	data.world_height = grid.world_height;
+	data.cell_width = grid.cell_width;
+	data.cell_height = grid.cell_height;
+	data.total = data.max_in = data.full = data.empty = 0;
+	data.inv = 0.f;
+
+	// A slot is reused across frames. Keep its capacity, but only copy counts
+	// for a visible overlay, including the padding of a rectangular Morton grid.
+	if (draw)
+		data.cell_capacities = grid.cell_capacities;
+	else
+		data.cell_capacities.clear();
 }
 
 void World::calculate_spatial_grid_statistics(SimpleSpatialGrid* grid, SpatialGridData& data)
