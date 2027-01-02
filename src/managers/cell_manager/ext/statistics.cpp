@@ -75,9 +75,6 @@ void CellManager::update_protozoa_tracker()
 
 void CellManager::update_statistics()
 {
-	statistics_.min_speed += delta_min_speed;
-
-
 	// Peak population
 	const int count = static_cast<int>(all_cells_.size());
 	statistics_.peak_protozoa_ever = std::max(count, statistics_.peak_protozoa_ever);

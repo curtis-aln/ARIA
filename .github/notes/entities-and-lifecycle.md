@@ -33,4 +33,5 @@ Defines the simulation's cell, tendon, food, and physical-body data; managers cr
 - Store `Tendon` as `Tendon`, not `Spring`; the derived biological fields would be sliced off by a base-type container.
 - Pool IDs are indices and slots may be reused; don't treat an ID as a permanent identity after removal.
 - `CellManager::update` relies on deferred requests and its reproduction-before-death-before-update ordering.
+- Aggregate `CellManager` statistics refresh on the first tick and every 30 ticks; averages and stored peaks/tendon/matter counts can be stale by up to 29 ticks, and short-lived peaks may be missed. Snapshot cell count is refreshed live; the gameplay `min_speed` threshold and per-cell statistics still update every tick.
 - Detailed behavior for every food/cell setting combination is unverified.

@@ -95,7 +95,11 @@ void CellManager::update(int iterations)
 	check_for_extinction_event();
 
 	// --------------- statistics ---------------
-	update_statistics();
+	// This threshold affects cell-death behavior, so advance it every tick.
+	statistics_.min_speed += delta_min_speed;
+	constexpr int aggregate_statistics_interval = 30;
+	if (iterations == 1 || iterations % aggregate_statistics_interval == 0)
+		update_statistics();
 }
 
 void CellManager::update_cells()

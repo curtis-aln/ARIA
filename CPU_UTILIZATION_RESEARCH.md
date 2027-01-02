@@ -47,11 +47,19 @@ Collision and food-bite full detection are performed every 30 ticks; cached/quic
 
 ## User-provided Release benchmark sample
 
+### Before snapshot gating
+
 The user ran the Release simulation with 16 update threads. The application reported 28.2673 seconds of simulation time and 12,567 iterations (about 444.6 iterations per internal second), ending with 13,615 cells and 2,783 food items. The process monitor reported 29.5 seconds elapsed, a 25.0% peak sampled CPU share across 16 logical processors, and a 246 MB peak working set.
 
 The monitor printed blank process CPU time and exit code, and its displayed 0.0% average CPU is therefore not a usable measurement. The process elapsed time and simulation elapsed time differ and should not be compared as if they were the same interval. This is one run without recorded hardware/power settings, render rate, or repeated measurements, so it does not establish a performance cause or a stable before/after baseline.
 
-Step 2a now gates render-snapshot assembly and publication on whether the previous frame is unread; world updates and selection tracking still run on every update. The Release build succeeded, but no post-change run has been measured, so the performance effect is unknown.
+### After snapshot gating
+
+The user reports updating at 60 FPS and rendering at 144 FPS. The application reported 30.0335 seconds of simulation time and 15,617 iterations (about 520.0 iterations per internal second), ending with 13,664 cells and 2,888 food items. The process monitor reported 31.5 seconds elapsed, 88.1 seconds of process CPU time, 17.5% average and 22.0% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. Its exit-code field was blank.
+
+With the reported update/render rates, the renderer should usually consume a snapshot before the next update, so snapshot gating is expected to skip little work. The two runs are not a controlled comparison: the first lacks valid average CPU, the populations differ, and there are no repeated runs or recorded hardware/power settings. The increased iteration count in the second run does not establish a gain from snapshot gating.
+
+Step 2a gates render-snapshot assembly and publication on whether the previous frame is unread; world updates and selection tracking still run on every update. Step 2b refreshes aggregate cell statistics on the first tick and every 30 ticks. `min_speed` still advances every tick because it affects cell-death behavior; UI/history aggregates may lag by up to 29 ticks, and transient peaks may be missed. Release builds passed after both changes; no post-2b runtime benchmark has been run.
 
 ## User-provided Visual Studio profiling evidence
 
@@ -88,7 +96,7 @@ The measured hot functions point to several contributors, not a single confirmed
 
 ## Missing measurements
 
-The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, actual pause/toggle state, live matter/tendon counts, environment-zone count, or render rate. Neither the screenshots nor the single benchmark sample provides per-stage timings, per-worker busy/wait time, context-switch counts, or repeated throughput measurements. The benchmark's process CPU time and exit code were blank, so its average CPU result cannot be used.
+The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, actual pause/toggle state, live matter/tendon counts, or environment-zone count. Neither the screenshots nor the two benchmark runs provides per-stage timings, per-worker busy/wait time, context-switch counts, or repeated throughput measurements. The first run's process CPU time and both runs' exit codes were blank.
 
 ## Required investigation and validation
 
