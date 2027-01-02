@@ -86,6 +86,15 @@ using obj_idx = uint32_t;
 
 struct SimpleSpatialGrid
 {
+	struct BuildStats
+	{
+		uint32_t inserted_objects = 0;
+		uint32_t dropped_objects = 0;
+		uint32_t occupied_buckets = 0;
+		uint32_t full_buckets = 0;
+		uint8_t max_occupancy = 0;
+	};
+
 	uint32_t CellsX = 0;
 	uint32_t CellsY = 0;
 	uint8_t cell_max_capacity = 0;
@@ -97,6 +106,7 @@ struct SimpleSpatialGrid
 
 	alignas(64) std::vector<obj_idx>  grid{};
 	alignas(64) std::vector<uint8_t>  cell_capacities{};
+	BuildStats build_stats{};
 
 public:
 	explicit SimpleSpatialGrid(uint32_t cells_x, uint32_t cells_y, uint8_t cell_capacity,
@@ -139,6 +149,7 @@ public:
 		const uint32_t total = mortonTableSize(CellsX, CellsY);
 		grid.assign(total * cell_max_capacity, 0);
 		cell_capacities.assign(total, 0);
+		build_stats = {};
 	}
 
 	// --- hash is now Morton order instead of row-major ---
@@ -158,8 +169,16 @@ public:
 
 		if (cap < cell_max_capacity)
 		{
+			if (cap == 0)
+				++build_stats.occupied_buckets;
 			grid[index * cell_max_capacity + cap++] = static_cast<obj_idx>(obj_id);
+			++build_stats.inserted_objects;
+			build_stats.max_occupancy = std::max(build_stats.max_occupancy, cap);
+			if (cap == cell_max_capacity)
+				++build_stats.full_buckets;
 		}
+		else
+			++build_stats.dropped_objects;
 
 		return index;
 	}
@@ -167,6 +186,7 @@ public:
 	void clear()
 	{
 		std::memset(cell_capacities.data(), 0, cell_capacities.size());
+		build_stats = {};
 	}
 
 	size_t get_total_cells() const { return CellsX * CellsY; }
@@ -178,7 +198,7 @@ public:
 
 	void find_from_index(const cell_idx index, FixedSpan<obj_idx>* container) const
 	{
-		container->count = 0;
+		container->clear();
 
 		// Recover grid coordinates from Morton index for bounds checking
 		const uint32_t cell_x = mortonToX(index);
