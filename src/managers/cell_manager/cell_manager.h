@@ -88,6 +88,12 @@ class CellManager : protected CellManagerSettings
 {
 	friend struct WorldSerializer;
 
+	struct TendonUpdateWork
+	{
+		Tendon* tendon;
+		Body* body_a;
+		Body* body_b;
+	};
 
 	sf::RenderWindow* m_window_ = nullptr;
 	WorldBorder* world_bounds_ = nullptr;
@@ -125,9 +131,14 @@ class CellManager : protected CellManagerSettings
 	ProtozoaTracker protozoa_tracker_{};
 
 	std::vector<std::function<void()>> updating_bodies_;
+	std::vector<TendonUpdateWork> tendons_for_physics_;
+	std::vector<std::function<void()>> tendon_physics_jobs_;
 	BarrierThreadPool thread_pool_{ (int)WorldSettings::updating_threads };
 	bool update_jobs_built_ = false;
+	bool tendon_physics_jobs_built_ = false;
 	int  current_total_cells_ = 0;
+	int current_total_tendons_ = 0;
+	bool tendon_update_immune_ = false;
 
 	// this spatial grid holds new born cells so that the they can form connections between other newly born cells
 	uint32_t cells_x = 2 << WorldSettings::birth_cell_power;
@@ -237,6 +248,7 @@ private: // only functions this class can access
 
 	// updating
 	void update_tendons(bool immune);
+	void update_tendon_physics(const TendonUpdateWork& work);
 	void update_cells();
 	void update_cell_matter();
 	void update_cell(Cell* cell);
@@ -248,6 +260,7 @@ private: // only functions this class can access
 	void add_matter_to_render_data(RenderData& rend_data, const sf::FloatRect& visible_bounds);
 
 	void ensure_update_jobs_built();
+	void ensure_tendon_physics_jobs_built();
 
 	// newly born cells
 	void add_new_cells_to_grid();

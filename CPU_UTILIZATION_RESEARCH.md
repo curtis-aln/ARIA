@@ -93,6 +93,8 @@ The profile confirms that food candidate checks and collision detection are mean
 
 The measured hot functions point to several contributors, not a single confirmed bug. The serial tendon and statistics work is visible, but their reported shares alone do not prove they limit total throughput. The profile does not establish that thread-allocation overhead is the primary cause.
 
+The tendon update now keeps order-dependent organic changes serial, parallelizes only each active tendon’s independent `Spring::update_physics` calculation using the existing `CellManager` pool, then accumulates endpoint forces serially in tendon order. This avoids concurrent writes to shared cells and bodies and does not create another pool. Release build and runtime throughput still need validation after this change.
+
 ## Interpretation and hypotheses (not runtime conclusions)
 
 - If "10-15% total" means aggregate usage over 16 logical processors, it corresponds to roughly 1.6-2.4 fully busy logical-core equivalents. This conversion is conditional on the metric's denominator. A thread migrating between processors can make all per-core graphs show activity without saturating all cores simultaneously.
