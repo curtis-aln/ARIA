@@ -424,7 +424,9 @@ add_custom_command(TARGET ProjectARIA POST_BUILD
 
 
 add_custom_target(copy_config ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:ProjectARIA>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_SOURCE_DIR}/aria_settings.toml"
-        "$<TARGET_FILE_DIR:ProjectARIA>")
+        "$<TARGET_FILE_DIR:ProjectARIA>/aria_settings.toml")
 add_dependencies(ProjectARIA copy_config)
