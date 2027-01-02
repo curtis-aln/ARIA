@@ -101,7 +101,6 @@ class World : public WorldSettings
 
 	std::vector<std::function<void()>> updating_bodies_;
 	BarrierThreadPool thread_pool_{ (int)updating_threads };
-	PoolDispatchProbe update_pool_probe_{ "World::bound_bodies" };
 
 	int  current_total_bodies_ = 0;
 	bool update_jobs_built_ = false;

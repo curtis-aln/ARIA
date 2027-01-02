@@ -16,7 +16,7 @@
 
 FoodManager::FoodManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_vector<Body>* bodies)
 	: world_bounds_(world_bounds), bodies_(bodies),
-	pheromone_grid(2 << pheromone_grid_power, 2 << pheromone_grid_power,
+	pheromone_grid(1u << pheromone_grid_power, 1u << pheromone_grid_power,
 		WorldSettings::bounds_radius * 2.f, WorldSettings::bounds_radius * 2.f,
 		WorldSettings::updating_threads)
 {

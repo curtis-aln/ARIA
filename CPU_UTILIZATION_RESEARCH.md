@@ -65,7 +65,9 @@ Step 2a gates render-snapshot assembly and publication on whether the previous f
 
 The user supplied a process-only benchmark summary: 41.6 seconds elapsed, 123.4 seconds of process CPU time, 18.5% average and 24.1% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. The exit code was blank; simulation iterations and population counts were not included, so throughput and workload cannot be compared.
 
-The step 3 diagnostic build alternates each fixed-range cell, food, and body-update dispatch between running the same jobs sequentially on the simulation thread and dispatching them to the pool. It reports per-mode timings in work-count buckets through 100,000 items when the owning subsystem is destroyed. This compares the two complete execution paths rather than isolating wake-up cost; no inline cutoff or shared pool is selected yet. Compare runs at small, medium, and large populations before choosing cutoffs.
+The user-provided direct-versus-pooled run at about 13,400 cells and 14,700-17,000 bodies measured pooled body updates at 57-71 microseconds versus 115-142 microseconds direct, and pooled cell updates at 180 microseconds versus 441 microseconds direct. Food updates at about 2,930 items were effectively tied (43.9 microseconds both); around 4,180 items, pooled was slightly faster (44.9 versus 47.0 microseconds). The temporary timing probes and alternating execution were removed after this comparison; normal updates use the pools. No inline cutoff was selected.
+
+At the user's direction, pheromone-grid power 9 now creates a 512x512 grid, matching the configuration comment; the prior `2 << power` expression created 1024x1024. This reduces grid storage and full-grid work by four times while lowering spatial resolution. No user benchmark of this resolution change has been supplied yet.
 
 ## User-provided Visual Studio profiling evidence
 
