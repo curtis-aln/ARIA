@@ -1,14 +1,7 @@
 /*
-This class handles the resolution of cels trying to eat food. it is very optimized and this is the process it follows
-Firstly All the food are appended to a spatial grid, to allow us to access nearby food from the cell positions.
-
-Then we create one job per configured thread, each with its own BiteResolution object.
-
-In the situation where a cell overlaps food, it will write the foods id to the bite resolution object and update its nutrients
-
-After all worker jobs finish, we single-threadedly process their BiteResolutions and take the appropriate amount of nutrients from the food.
-
-Foodmanager will handle if the food gets removed
+Food is indexed in a spatial grid. Worker jobs claim cell chunks dynamically and stage bites in
+per-worker buffers; after the workers finish, bites are applied serially in cell order so the
+first-claim behavior stays stable.
 */
 
 #pragma once
@@ -67,16 +60,20 @@ class FoodEatResolver : private FoodResolutionSettings
 	std::vector<std::function<void()>> quick_collision_jobs_;
 
 	std::vector<BiteResolution> bite_resolutions_;
+	std::vector<const Bite*> ordered_bites_;
 
 	int  current_total_cells_ = 0;
-	bool detection_jobs_built_ = false;
-
-	bool quick_collision_jobs_built_ = false;
 
 	// Shared by the threaded "fresh grid query" path and the single-threaded
 // "cached candidates" path — the only place bite/collision logic lives.
 	template <class FoodIdContainer>
-	void resolve_bites_against_candidates(Cell* cell, Body* body, const FoodIdContainer& food_ids, int count, BiteResolution& resolution)
+	void resolve_bites_against_candidates(
+		Cell* cell,
+		Body* body,
+		const FoodIdContainer& food_ids,
+		int count,
+		const std::uint32_t cell_order,
+		BiteResolution& resolution)
 	{
 		if (!cell->can_eat())
 			return; // also skips all the distance math for digesting cells
@@ -102,7 +99,12 @@ class FoodEatResolver : private FoodResolutionSettings
 			if (f < CellSettings::bite_min_force)
 				continue; // too heavy or too weak: try the next candidate
 
-			resolution.add({ cell, static_cast<obj_idx>(food_id), f });
+			resolution.add({
+				.cell = cell,
+				.food_id = static_cast<obj_idx>(food_id),
+				.force = f,
+				.cell_order = cell_order
+			});
 			return;
 		}
 	}
@@ -122,81 +124,6 @@ public:
 		init_jobs();
 	}
 
-	void ensure_detection_jobs_built()
-	{
-		if (detection_jobs_built_)
-			return;
-
-		detection_jobs_.clear();
-		detection_jobs_.reserve(thread_count_);
-
-		// For each of the threads
-		for (int t = 0; t < (int)thread_count_; ++t)
-		{
-			detection_jobs_.emplace_back([this, t] {
-				const int total_cells = current_total_cells_;
-				if (total_cells == 0)
-					return;
-
-				const int chunk = std::max(1, (total_cells + (int)thread_count_ - 1) / (int)thread_count_);
-				const int begin = t * chunk;
-				if (begin >= total_cells)
-					return;
-				const int end = std::min(begin + chunk, total_cells);
-
-				for (int k = begin; k < end; ++k)
-				{
-					const int cell_id = cell_vector_->occupied_list[k];
-					Cell* cell = cell_vector_->at(cell_id);
-					Body* body = body_vector_->at(cell->body_id_);
-					detect_bite_for_cell(cell, body, bite_resolutions_[t]);
-				}
-				});
-		}
-
-		thread_pool_.set_jobs(detection_jobs_);   // only ever called this once
-		detection_jobs_built_ = true;
-	}
-
-	void ensure_quick_collision_jobs_built()
-	{
-		if (quick_collision_jobs_built_)
-			return;
-
-		quick_collision_jobs_.clear();
-		quick_collision_jobs_.reserve(thread_count_);
-
-		for (int t = 0; t < (int)thread_count_; ++t)
-		{
-			quick_collision_jobs_.emplace_back([this, t] {
-				const int total_cells = current_total_cells_;
-				if (total_cells == 0)
-					return;
-
-				const int chunk = std::max(1, (total_cells + (int)thread_count_ - 1) / (int)thread_count_);
-				const int begin = t * chunk;
-				if (begin >= total_cells)
-					return;
-				const int end = std::min(begin + chunk, total_cells);
-
-				for (int k = begin; k < end; ++k)
-				{
-					const int cell_id = cell_vector_->occupied_list[k];
-					Cell* cell = cell_vector_->at(cell_id);
-
-					if (cell->nearby_food_ids_size_ == 0)
-						continue;
-
-					Body* body = body_vector_->at(cell->body_id_);
-					resolve_bites_against_candidates(cell, body, cell->nearby_food_ids_, cell->nearby_food_ids_size_, bite_resolutions_[t]);
-				}
-				});
-		}
-
-		quick_collision_thread_pool_.set_jobs(quick_collision_jobs_);
-		quick_collision_jobs_built_ = true;
-	}
-
 	void resolve(const int iterations)
 	{
 		constexpr int food_resolution_interval = 30; // how often to resolve food bites, in iterations
@@ -212,7 +139,6 @@ public:
 		if (current_total_cells_ == 0)
 			return;   // nothing to detect or resolve — skip the pool entirely
 
-		ensure_detection_jobs_built();
 		food_bite_detection();
 		food_bite_resolution();
 	}
@@ -231,7 +157,7 @@ private:
 			detection_jobs_.emplace_back([this, t] {
 				drain(next_work_, (uint32_t)current_total_cells_, 64, [&](uint32_t k) {
 					Cell* cell = cell_vector_->at(cell_vector_->occupied_list[k]);
-					detect_bite_for_cell(cell, body_vector_->at(cell->body_id_), bite_resolutions_[t]);
+					detect_bite_for_cell(cell, body_vector_->at(cell->body_id_), k, bite_resolutions_[t]);
 					});
 				});
 
@@ -240,7 +166,7 @@ private:
 					Cell* cell = cell_vector_->at(cell_vector_->occupied_list[k]);
 					if (cell->nearby_food_ids_size_ == 0) return;
 					resolve_bites_against_candidates(cell, body_vector_->at(cell->body_id_),
-						cell->nearby_food_ids_, cell->nearby_food_ids_size_, bite_resolutions_[t]);
+						cell->nearby_food_ids_, cell->nearby_food_ids_size_, k, bite_resolutions_[t]);
 					});
 				});
 		}
@@ -251,6 +177,7 @@ private:
 	void init_bite_resolutions(int reserve_per_thread)
 	{
 		bite_resolutions_.resize(thread_count_, BiteResolution(reserve_per_thread));
+		ordered_bites_.reserve(static_cast<std::size_t>(reserve_per_thread) * thread_count_);
 	}
 
 
@@ -281,7 +208,7 @@ private:
 	}
 	
 
-	void detect_bite_for_cell(Cell* cell, Body* body, BiteResolution& resolution)
+	void detect_bite_for_cell(Cell* cell, Body* body, const std::uint32_t cell_order, BiteResolution& resolution)
 	{
 		const sf::Vector2f pos = body->get_pos();
 		cell->nearby_food_ids_size_ = 0;
@@ -296,7 +223,7 @@ private:
 			cell->nearby_food_ids_[cell->nearby_food_ids_size_++] = tl_nearby_ids_[i];
 		}
 
-		resolve_bites_against_candidates(cell, body, tl_nearby_ids_, tl_nearby_ids_.count, resolution);
+		resolve_bites_against_candidates(cell, body, tl_nearby_ids_, tl_nearby_ids_.count, cell_order, resolution);
 	}
 
 	void resolve_existing_detections()
@@ -307,7 +234,6 @@ private:
 		if (current_total_cells_ == 0)
 			return;
 
-		ensure_quick_collision_jobs_built();
 		next_work_.store(0, std::memory_order_relaxed);
 		quick_collision_thread_pool_.run_and_wait();
 
@@ -317,20 +243,28 @@ private:
 	// This function will resolve the bites, by taking the appropriate amount of nutrients from the food and adding it to the cell
 	void food_bite_resolution()
 	{
+		ordered_bites_.clear();
 		for (BiteResolution& br : bite_resolutions_)
 		{
-			for (const Bite& b : br)
-			{
-				Food* food = food_vector_->at(b.food_id);
-				const float take = std::min({ CellSettings::bite_amount * b.force,
-							  food->nutrients,
-							  b.cell->max_nutrients - b.cell->nutrients_ });
-				if (take <= 0.f)
-					continue;
+			for (const Bite& bite : br)
+				ordered_bites_.push_back(&bite);
+		}
 
-				if (b.cell->eat(take))      // re-checks digestion; first claimant wins
-					food->nutrients -= take;
-			}
+		// Dynamic scheduling changes worker-buffer order; preserve first-claim behavior by cell order.
+		std::sort(ordered_bites_.begin(), ordered_bites_.end(),
+			[](const Bite* a, const Bite* b) { return a->cell_order < b->cell_order; });
+
+		for (const Bite* bite : ordered_bites_)
+		{
+			Food* food = food_vector_->at(bite->food_id);
+			const float take = std::min({ CellSettings::bite_amount * bite->force,
+						  food->nutrients,
+						  bite->cell->max_nutrients - bite->cell->nutrients_ });
+			if (take <= 0.f)
+				continue;
+
+			if (bite->cell->eat(take))      // re-checks digestion; first claimant wins
+				food->nutrients -= take;
 		}
 	}
 };

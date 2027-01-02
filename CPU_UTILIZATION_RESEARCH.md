@@ -27,9 +27,9 @@ Important conditional: `WorldToggles::paused` defaults to `true` in `src/simulat
 
 There are eight distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, and `FoodManager`; two in `CollisionResolver`; two in `FoodEatResolver`; and one in `PheromoneGrid`. This is 128 persistent pool workers, plus application threads. It is **not** evidence that 128 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
 
-`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver::init_jobs()` initially creates similar draining jobs, but its lazy first-use builders replace them with fixed per-worker cell ranges for both fresh detection and cached-candidate resolution. Some jobs can have little or no work, depending on population and stage.
+`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver` now also dynamically drains 64-cell fresh-detection chunks and 128-cell cached-candidate chunks; it records each bite's occupied-cell order and applies results serially in that order to preserve first-claim behavior.
 
-`PheromoneGrid` is constructed with the configured 16 threads. There is a source/config discrepancy to investigate: the comment in `aria_settings.toml` says power 9 means 512 (`2^n`), but `FoodManager` passes `2 << pheromone_grid_power`, which evaluates to 1024 per dimension at power 9 (1,048,576 cells, four times 512x512). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase. Confirm the intended size and its measured cost; do not assume the comment or expression is the intended behavior.
+`PheromoneGrid` is constructed with the configured 16 threads. `FoodManager` uses `1u << pheromone_grid_power`, so power 9 means 512 cells per side (262,144 cells). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase.
 
 ### Tick pipeline and visible serial work
 
@@ -37,7 +37,7 @@ There are eight distinct `BarrierThreadPool` instances, each configured for 16 w
 
 Several potentially substantial operations are visibly serial:
 
-- `CellManager::update()` in `src/managers/cell_manager/ext/updating.cpp` collects/applies connection, reproduction, and death requests, updates tendons and cell matter, and gathers statistics on the calling thread. `update_tendons()` and `update_cell_matter()` iterate their collections serially; only `update_cells()` dispatches its pool.
+- `CellManager::update()` in `src/managers/cell_manager/ext/updating.cpp` collects/applies connection, reproduction, and death requests, updates tendons and cell matter, and gathers statistics on the calling thread. Tendon organic changes and force accumulation remain serial; independent spring-physics calculations and cell updates use the existing manager pool. Cell matter updates remain serial.
 - `FoodEatResolver::food_bite_resolution()` applies bite results serially after parallel detection.
 - `CollisionResolver::handle_collision_resolutions()` processes collision vectors and pairs serially after detection work.
 - `World::update_environment()` is in the tick path; its cost depends on whether environment zones exist and how much entity data they scan.
@@ -79,7 +79,7 @@ The CPU Usage details list these top functions as shares of the profiler's sampl
 |---|---:|---:|---|
 | `FoodEatResolver::resolve_bites_against_candidates` | 7.13% | 6.89% | Candidate food checks and distance/force tests; cost can vary with each cell's candidate list. |
 | `CollisionResolver::init_collision_jobs` lambda | 4.78% | 4.06% | Collision work over active spatial-grid cells, dispatched through a shared chunk counter. |
-| `Tendon::sync_oscillators` | 4.14% | 3.15% | Called from tendon updates, which `CellManager` currently iterates serially. |
+| `Tendon::sync_oscillators` | 4.14% | 3.15% | Called from the order-dependent serial tendon-organics phase. |
 | `Cell::calculate_sin_output` | 3.42% | 3.11% | Per-cell work inside the parallel cell update. |
 | `CellManager::update_statistics` | 3.07% | 3.03% | Serial pass over cells, including per-cell aggregation. |
 
@@ -94,6 +94,8 @@ The profile confirms that food candidate checks and collision detection are mean
 The measured hot functions point to several contributors, not a single confirmed bug. The serial tendon and statistics work is visible, but their reported shares alone do not prove they limit total throughput. The profile does not establish that thread-allocation overhead is the primary cause.
 
 The tendon update now keeps order-dependent organic changes serial, parallelizes only each active tendon’s independent `Spring::update_physics` calculation using the existing `CellManager` pool, then accumulates endpoint forces serially in tendon order. This avoids concurrent writes to shared cells and bodies and does not create another pool. Release build and runtime throughput still need validation after this change.
+
+The food-eating resolver now dynamically assigns cells in small chunks to its existing worker pools. Staged bites are sorted by occupied-cell order before serial application, preserving first-claim behavior across workers. Release build and runtime throughput still need validation after this change.
 
 ## Interpretation and hypotheses (not runtime conclusions)
 

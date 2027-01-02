@@ -1,6 +1,14 @@
 #pragma once
 
-struct Bite { Cell* cell; obj_idx food_id; float force = 1.f; };
+#include <cstdint>
+
+struct Bite
+{
+	Cell* cell;
+	obj_idx food_id;
+	float force = 1.f;
+	std::uint32_t cell_order = 0;
+};
 
 struct alignas(64) BiteResolution
 {
