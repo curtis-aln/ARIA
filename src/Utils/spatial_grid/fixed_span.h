@@ -11,7 +11,6 @@ struct FixedSpan
     std::unique_ptr<T[]> buffer;
     SizeType count = 0;
     SizeType max_size = 0;
-    uint32_t dropped_count = 0;
 
 	FixedSpan(SizeType max_elements)
         : buffer(std::make_unique<T[]>(max_elements))
@@ -23,8 +22,6 @@ struct FixedSpan
     {
         if (count < max_size)
             buffer[count++] = value;
-        else
-            ++dropped_count;
     }
 
     // Direct index access into the buffer
@@ -42,17 +39,12 @@ struct FixedSpan
         : buffer(std::make_unique<T[]>(other.max_size))
         , count(other.count)
         , max_size(other.max_size)
-        , dropped_count(other.dropped_count)
     {
         std::copy(other.buffer.get(), other.buffer.get() + other.count, buffer.get());
     }
 
     // Resets the count without deallocating — existing data is simply overwritten on next add
-    void clear()
-    {
-        count = 0;
-        dropped_count = 0;
-    }
+    void clear() { count = 0; }
 
     // O(1) removal — swaps target with last element then decrements count.
 // Does not preserve order, which is fine for an unordered query result.

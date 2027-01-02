@@ -20,14 +20,15 @@
 
 World::World(sf::RenderWindow* window) : m_window_(window)
 {
-	std::cout << "[world.cpp] Constructor Initializing World with bounds_radius : " << WorldSettings::bounds_radius 
-		<< " and updating_threads: " << WorldSettings::updating_threads << "\n";
+	std::cout << "[startup] Initializing world state (radius: " << WorldSettings::bounds_radius
+		<< ", update threads: " << WorldSettings::updating_threads << ")...\n";
 
 	update_wall_params();
 	food_manager_.create_food_pool(food_manager_.initial_food);
 	bound_bodies();
 
 	max_bounds_radius = bounds_radius;
+	std::cout << "[startup] World state ready.\n";
 }
 
 

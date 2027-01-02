@@ -1,4 +1,5 @@
 #include "../food_manager.h"
+#include <entities/body/body.h>
 
 
 

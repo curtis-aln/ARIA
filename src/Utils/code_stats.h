@@ -1,16 +1,16 @@
 #pragma once
-// code_stats.h - header-only line counter for your own project.
+// code_stats.h - header-only, text-based source summary for your own project.
 //
 // Usage:
-//     #include "utils/code_stats.h"
+//     #include "Utils/code_stats.h"
 //     code_stats::print();                      // scans PROJECT_ROOT/src
 //     code_stats::print("C:/some/other/dir");   // or any folder
 //
 // Or grab the numbers yourself (e.g. to show in an ImGui tab):
 //     auto t = code_stats::scan(root);  t.code, t.comments, t.files, ...
 //
-// Comment/string detection is a simple per-line scanner, so treat the
-// numbers as very good estimates rather than compiler-exact.
+// Counts are heuristic: this scanner does not preprocess or fully parse C++.
+// The report groups source by top-level directory and lists files by code lines.
 
 #include <algorithm>
 #include <cctype>
@@ -45,6 +45,10 @@ namespace code_stats {
         std::size_t todos = 0, includes = 0, types = 0, longest_line = 0;
         std::string longest_line_file;
         std::map<std::string, std::size_t> lines_by_ext, files_by_ext;
+        struct AreaStats {
+            std::size_t files = 0, code = 0, comments = 0, blank = 0, bytes = 0;
+        };
+        std::map<std::string, AreaStats> areas;
         std::vector<FileStats> file_list;
         double seconds = 0.0;
     };
@@ -158,6 +162,16 @@ namespace code_stats {
             t.total += f.total; t.code += f.code; t.comments += f.comments; t.blank += f.blank; t.bytes += f.bytes;
             t.lines_by_ext[ext] += f.total;
             t.files_by_ext[ext]++;
+            const fs::path relative_path = p.lexically_relative(root);
+            const std::string area = relative_path.parent_path().empty()
+                ? "(root)"
+                : (*relative_path.begin()).string();
+            auto& area_stats = t.areas[area];
+            ++area_stats.files;
+            area_stats.code += f.code;
+            area_stats.comments += f.comments;
+            area_stats.blank += f.blank;
+            area_stats.bytes += f.bytes;
             t.file_list.push_back(std::move(f));
         }
 
@@ -176,14 +190,15 @@ namespace code_stats {
 
         line("Files", commas(t.files));
         line("Total lines", commas(t.total));
-        line("Code", std::format("{}  ({:.1f}%)", commas(t.code), pct(t.code, t.total)));
-        line("Comments", std::format("{}  ({:.1f}%)", commas(t.comments), pct(t.comments, t.total)));
+        line("Code lines*", std::format("{}  ({:.1f}%)", commas(t.code), pct(t.code, t.total)));
+        line("Comment lines*", std::format("{}  ({:.1f}%)", commas(t.comments), pct(t.comments, t.total)));
         line("Blank", std::format("{}  ({:.1f}%)", commas(t.blank), pct(t.blank, t.total)));
         line("Size", std::format("{:.1f} KB", static_cast<double>(t.bytes) / 1024.0));
         line("Avg lines/file", commas(t.total / t.files));
-        line("#includes", commas(t.includes));
-        line("Classes/structs", commas(t.types));
-        line("TODO / FIXME", commas(t.todos));
+        line("Include lines*", commas(t.includes));
+        line("Type decl. lines*", commas(t.types));
+        line("TODO/FIXME", commas(t.todos));
+        std::cout << "  *Approximate text-based counts; strings/comments are not parsed like a compiler.\n";
 
         std::cout << "\n  Composition\n";
         std::cout << std::format("    code     {} {:5.1f}%\n", bar(pct(t.code, t.total)), pct(t.code, t.total));
@@ -195,21 +210,27 @@ namespace code_stats {
             std::cout << std::format("    {:<6}{:>8} lines  {:>4} files  {}\n", ext, commas(lines),
                 commas(t.files_by_ext.at(ext)), bar(pct(lines, t.total), 20));
 
+        std::vector<std::pair<std::string, Totals::AreaStats>> areas(t.areas.begin(), t.areas.end());
+        std::ranges::sort(areas, [](const auto& a, const auto& b) { return a.second.code > b.second.code; });
+        std::cout << "\n  By top-level area (code lines)\n";
+        for (const auto& [area, stats] : areas)
+            std::cout << std::format("    {:<24}{:>8} code lines  {:>4} files  {:>5.1f}%\n",
+                area, commas(stats.code), commas(stats.files), pct(stats.code, t.code));
+
         auto sorted = t.file_list;
-        std::ranges::sort(sorted, [](const FileStats& a, const FileStats& b) { return a.total > b.total; });
-        std::cout << "\n  Biggest files\n";
-        for (std::size_t i = 0; i < std::min<std::size_t>(5, sorted.size()); ++i)
-            std::cout << std::format("    {:>2}. {:>6} lines  {}\n", i + 1, commas(sorted[i].total),
+        std::ranges::sort(sorted, [](const FileStats& a, const FileStats& b) {
+            return a.code == b.code ? a.total > b.total : a.code > b.code;
+        });
+        std::cout << "\n  Largest files by code lines\n";
+        for (std::size_t i = 0; i < std::min<std::size_t>(10, sorted.size()); ++i)
+            std::cout << std::format("    {:>2}. {:>6} code / {:>6} total  {}\n",
+                i + 1, commas(sorted[i].code), commas(sorted[i].total),
                 fs::relative(sorted[i].path, root, ec).generic_string());
 
-        std::cout << "\n  Fun facts\n";
-        std::cout << std::format("    Printed at 60 lines/page, that's ~{} pages.\n", commas(t.total / 60 + 1));
-        std::cout << std::format("    Longest line: {} chars ({})\n", t.longest_line, t.longest_line_file);
-        double cr = pct(t.comments, t.code);
-        std::cout << "    Comment density: " << (cr < 5 ? "mysterious (the code speaks for itself, right?)"
-            : cr < 20 ? "healthy"
-            : "novelist")
-            << "\n";
+        std::cout << "\n  Other indicators\n";
+        std::cout << std::format("    Longest physical line: {} chars ({})\n", t.longest_line, t.longest_line_file);
+        std::cout << std::format("    Comment/code ratio*: {:.1f}%\n", pct(t.comments, t.code));
+        std::cout << std::format("    Approximate pages at 60 lines/page: {}\n", commas(t.total / 60 + 1));
         std::cout << std::format("\n  Scanned in {:.1f} ms\n", t.seconds * 1000.0);
         std::cout << "====================================================\n\n";
     }

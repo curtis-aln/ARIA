@@ -1,4 +1,5 @@
 #include "organism_blueprint.h"
+#include <entities/body/body.h>
 #include <entities/genome/gene_info.h>
 #include <toml++/toml.hpp>
 #include <fstream>

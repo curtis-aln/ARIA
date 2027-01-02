@@ -1,7 +1,6 @@
 #pragma once
 
 
-#include "../../entities/body/body.h"
 #include "../../entities/food/food.h"
 
 #include "../../simulation/context/render_data.h"
@@ -37,6 +36,8 @@ struct FoodBodyPair
 		return (food_id != -1) && (body_id != -1);
 	}
 };
+
+class Body;
 
 inline static constexpr int age_variation = 1500; // random age variation for food
 

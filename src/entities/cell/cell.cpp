@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <entities/body/body.h>
 #include <entities/growth/growth.h>
 #include <random>
 #include <SFML/Graphics/Rect.hpp>
@@ -12,6 +13,11 @@
 #include <Utils/oscillator.h>
 #include <Utils/random/random.h>
 
+void CellGenome::apply_initial_mass_to_body(Body* body) const
+{
+	body->set_mass(get<InitialMass>());
+	body->set_radius();
+}
 
 void Cell::recreate()
 {
