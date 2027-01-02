@@ -2,12 +2,11 @@
 This class handles the resolution of cels trying to eat food. it is very optimized and this is the process it follows
 Firstly All the food are appended to a spatial grid, to allow us to access nearby food from the cell positions.
 
-Then we create 16 or so threads Each With their own BiteResolutions Object
+Then we create one job per configured thread, each with its own BiteResolution object.
 
 In the situation where a cell overlaps food, it will write the foods id to the bite resolution object and update its nutrients
 
-At the end of the 16 threads, join them
-We then single threadedly go through all 16 of these BiteResolutions and take the appropriate amount of nutrients from the food
+After all worker jobs finish, we single-threadedly process their BiteResolutions and take the appropriate amount of nutrients from the food.
 
 Foodmanager will handle if the food gets removed
 */
@@ -23,6 +22,7 @@ Foodmanager will handle if the food gets removed
 #include <entities/food/food.h>
 #include <functional>
 #include <SFML/Graphics/Rect.hpp>
+#include <stdexcept>
 #include <Utils/o_vec/o_vector.hpp>
 #include <Utils/spatial_grid/fixed_span.h>
 #include <Utils/spatial_grid/simple_spatial_grid.h>
@@ -36,6 +36,7 @@ inline static thread_local FixedSpan<uint32_t> tl_nearby_ids_{ 100 };
 class FoodEatResolver : private FoodResolutionSettings
 {
 	std::atomic<uint32_t> next_work_{ 0 };
+	unsigned thread_count_ = 0;
 
 	template <class F>
 	static void drain(std::atomic<uint32_t>& counter, uint32_t total, uint32_t batch, F&& fn)
@@ -60,7 +61,7 @@ class FoodEatResolver : private FoodResolutionSettings
 
 	// Multithreadding
 	std::vector<std::function<void()>> detection_jobs_;
-	BarrierThreadPool thread_pool_{ threads };
+	BarrierThreadPool thread_pool_;
 
 	BarrierThreadPool quick_collision_thread_pool_;
 	std::vector<std::function<void()>> quick_collision_jobs_;
@@ -110,10 +111,13 @@ public:
 	FoodEatResolver(
 		o_vector<Food>* food_vector, o_vector<Body>* body_vector, o_vector<Cell>* cell_vector,
 		unsigned thread_count, unsigned reserve_per_thread, sf::FloatRect world_bounds)
-		: food_vector_(food_vector), body_vector_(body_vector), cell_vector_(cell_vector),
+		: thread_count_(thread_count), food_vector_(food_vector), body_vector_(body_vector), cell_vector_(cell_vector),
 		spatial_grid_(cells_x, cells_y, cell_max_capacity, world_bounds.size.x, world_bounds.size.y),
 		world_bounds_(world_bounds), thread_pool_(thread_count), quick_collision_thread_pool_(thread_count)
 	{
+		if (thread_count_ == 0)
+			throw std::invalid_argument("FoodEatResolver requires at least one thread");
+
 		init_bite_resolutions(reserve_per_thread);
 		init_jobs();
 	}
@@ -124,17 +128,17 @@ public:
 			return;
 
 		detection_jobs_.clear();
-		detection_jobs_.reserve(threads);
+		detection_jobs_.reserve(thread_count_);
 
 		// For each of the threads
-		for (int t = 0; t < (int)threads; ++t)
+		for (int t = 0; t < (int)thread_count_; ++t)
 		{
 			detection_jobs_.emplace_back([this, t] {
 				const int total_cells = current_total_cells_;
 				if (total_cells == 0)
 					return;
 
-				const int chunk = std::max(1, (total_cells + (int)threads - 1) / (int)threads);
+				const int chunk = std::max(1, (total_cells + (int)thread_count_ - 1) / (int)thread_count_);
 				const int begin = t * chunk;
 				if (begin >= total_cells)
 					return;
@@ -160,16 +164,16 @@ public:
 			return;
 
 		quick_collision_jobs_.clear();
-		quick_collision_jobs_.reserve(threads);
+		quick_collision_jobs_.reserve(thread_count_);
 
-		for (int t = 0; t < (int)threads; ++t)
+		for (int t = 0; t < (int)thread_count_; ++t)
 		{
 			quick_collision_jobs_.emplace_back([this, t] {
 				const int total_cells = current_total_cells_;
 				if (total_cells == 0)
 					return;
 
-				const int chunk = std::max(1, (total_cells + (int)threads - 1) / (int)threads);
+				const int chunk = std::max(1, (total_cells + (int)thread_count_ - 1) / (int)thread_count_);
 				const int begin = t * chunk;
 				if (begin >= total_cells)
 					return;
@@ -222,7 +226,7 @@ public:
 private:
 	void init_jobs()
 	{
-		for (int t = 0; t < threads; ++t)
+		for (int t = 0; t < (int)thread_count_; ++t)
 		{
 			detection_jobs_.emplace_back([this, t] {
 				drain(next_work_, (uint32_t)current_total_cells_, 64, [&](uint32_t k) {
@@ -246,7 +250,7 @@ private:
 
 	void init_bite_resolutions(int reserve_per_thread)
 	{
-		bite_resolutions_.resize(threads, BiteResolution(reserve_per_thread));
+		bite_resolutions_.resize(thread_count_, BiteResolution(reserve_per_thread));
 	}
 
 

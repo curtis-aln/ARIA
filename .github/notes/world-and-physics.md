@@ -9,7 +9,7 @@
 - `src/world/world.h` — `World` owns body storage, both managers, resolvers, `EnvState`, and `WorldRenderer`.
 - `src/world/ext/world_updating.cpp` — `World::tick_sim` update order and body integration/bounds.
 - `src/world/collision_resolver/` — `CollisionResolver` builds candidate pairs and resolves body contacts.
-- `src/world/food_eat_resolver/` — `FoodEatResolver` detects food bites and stages per-thread `BiteResolution`s.
+- `src/world/food_eat_resolver/` — `FoodEatResolver` uses the configured worker count, detects bites in parallel, stages per-worker `BiteResolution`s, then applies nutrient changes serially.
 - `src/environment/env_zone.h` — `EnvZone` and fixed-capacity, trivially copyable `EnvState`.
 - `src/environment/env_forces.h` — `zone_acceleration` and shared force application.
 - `src/world/world_border.h` — `WorldBorder`, used for world bounds and spawn areas.
@@ -31,5 +31,6 @@
 
 - `body_id_` is an index into the shared `World::bodies_` pool; keep entity/body creation and removal paired.
 - Resolver jobs run in parallel over shared pools; stage boundaries and joins must remain intact before later phases mutate those pools.
+- `FoodEatResolver` rebuilds its detection and quick-resolution jobs on first use as fixed per-worker cell ranges; the constructor's initial shared-counter jobs are replaced.
 - Environment `EnvZone` behavior is split between `zone_acceleration` and `World::update_environment`; new zone kinds may need both paths.
 - Grid sizing and detailed performance limits are configuration-dependent; behavior under all setting combinations is unverified.
