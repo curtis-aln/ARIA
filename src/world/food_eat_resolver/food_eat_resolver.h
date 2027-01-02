@@ -8,6 +8,7 @@ first-claim behavior stays stable.
 
 #include "../../Utils/thread_pool.h" // Multithreadding
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <entities/body/body.h>
 #include <entities/cell/cell.h>
@@ -44,6 +45,7 @@ class FoodEatResolver : private FoodResolutionSettings
 		std::uint64_t invalid_or_inactive_food_ids = 0;
 		std::uint64_t depleted_food = 0;
 		std::uint64_t too_far = 0;
+		std::uint64_t axis_aligned_rejections = 0;
 		std::uint64_t below_min_force = 0;
 		std::uint64_t bites_staged = 0;
 
@@ -56,6 +58,7 @@ class FoodEatResolver : private FoodResolutionSettings
 			invalid_or_inactive_food_ids += other.invalid_or_inactive_food_ids;
 			depleted_food += other.depleted_food;
 			too_far += other.too_far;
+			axis_aligned_rejections += other.axis_aligned_rejections;
 			below_min_force += other.below_min_force;
 			bites_staged += other.bites_staged;
 			return *this;
@@ -159,8 +162,16 @@ class FoodEatResolver : private FoodResolutionSettings
 
 			Body* food_body = body_vector_->at(food->body_id_);
 			const float rel_rad = food_body->get_radius() + body->get_radius();
-			const float dist_sq = (food_body->get_pos() - body->get_pos()).lengthSquared();
+			const sf::Vector2f delta = food_body->get_pos() - body->get_pos();
+			const float axis_limit = rel_rad + 1.f;
+			if (std::abs(delta.x) >= axis_limit || std::abs(delta.y) >= axis_limit)
+			{
+				++stats.too_far;
+				++stats.axis_aligned_rejections;
+				continue;
+			}
 
+			const float dist_sq = delta.lengthSquared();
 			if (dist_sq >= rel_rad * rel_rad + 1.f)
 			{
 				++stats.too_far;
@@ -239,6 +250,7 @@ public:
 			<< ", invalid_or_inactive_food_ids=" << fresh.invalid_or_inactive_food_ids
 			<< ", depleted_food=" << fresh.depleted_food
 			<< ", too_far=" << fresh.too_far
+			<< ", axis_aligned_rejections=" << fresh.axis_aligned_rejections
 			<< ", below_min_force=" << fresh.below_min_force
 			<< ", bites_staged=" << fresh.bites_staged << '\n'
 			<< "[food diagnostics] cached searches=" << cached.searches
@@ -249,6 +261,7 @@ public:
 			<< ", invalid_or_inactive_food_ids=" << cached.invalid_or_inactive_food_ids
 			<< ", depleted_food=" << cached.depleted_food
 			<< ", too_far=" << cached.too_far
+			<< ", axis_aligned_rejections=" << cached.axis_aligned_rejections
 			<< ", below_min_force=" << cached.below_min_force
 			<< ", bites_staged=" << cached.bites_staged << '\n'
 			<< "[food diagnostics] grid_builds=" << food_grid_builds_
