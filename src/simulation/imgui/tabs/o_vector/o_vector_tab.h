@@ -84,7 +84,7 @@ static void section(const char* title)
 // Forward-declare the four object types so we can hold typed debug refs.
 struct Cell;
 struct Food;
-struct Body;
+class Body;
 struct Spring;
 
 class OVecDebugTab : public ITab

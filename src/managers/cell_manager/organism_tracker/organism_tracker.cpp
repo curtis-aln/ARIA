@@ -1,4 +1,7 @@
 #include "organism_tracker.h"
+#include <entities/body/body.h>
+
+ProtozoaTracker::~ProtozoaTracker() = default;
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +16,7 @@ void ProtozoaTracker::update_primitive(
     const o_vector<Tendon>& all_springs,
     const o_vector<Body>& all_bodies)
 {
-    if (selected_id == -1 || selected_id >= all_cells.size())
+    if (selected_id < 0 || static_cast<unsigned>(selected_id) >= all_cells.size())
     {
         deactivate();
         return;
@@ -314,7 +317,7 @@ void ProtozoaTracker::update_neighbourhood_stats(const SimpleSpatialGrid* food_g
     const cell_idx food_index = food_grid->hash(position.x, position.y);
     food_grid->find_from_index(food_index, &container);
 
-    for (std::size_t i = 0; i < static_cast<std::size_t>(container.count); ++i)
+    for (decltype(container.count) i = 0; i < container.count; ++i)
     {
         const obj_idx food_id = container[i];
         const Food* food = food_vector.at(food_id);
@@ -329,7 +332,7 @@ void ProtozoaTracker::update_neighbourhood_stats(const SimpleSpatialGrid* food_g
     const cell_idx cell_index = cell_grid->hash(position.x, position.y);
     cell_grid->find_from_index(cell_index, &container);
 
-    for (std::size_t i = 0; i < static_cast<std::size_t>(container.count) && cells_in_neighbourhood < neighbours_max; ++i)
+    for (decltype(container.count) i = 0; i < container.count && cells_in_neighbourhood < neighbours_max; ++i)
     {
         const obj_idx cell_id = container[i];
         nearby_cell_positions[cells_in_neighbourhood++] = render_data.positions[cell_id];

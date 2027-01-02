@@ -95,7 +95,11 @@ void CellManager::update(int iterations)
 	check_for_extinction_event();
 
 	// --------------- statistics ---------------
-	update_statistics();
+	// This threshold affects cell-death behavior, so advance it every tick.
+	statistics_.min_speed += delta_min_speed;
+	constexpr int aggregate_statistics_interval = 30;
+	if (iterations == 1 || iterations % aggregate_statistics_interval == 0)
+		update_statistics();
 }
 
 void CellManager::update_cells()
@@ -214,6 +218,10 @@ void CellManager::try_connect_newborn_cell(Cell* cell)
 
 void CellManager::update_tendons(bool immune)
 {
+	tendons_for_physics_.clear();
+	tendon_update_immune_ = immune;
+
+	// Organic updates mutate shared endpoint cells, so preserve tendon order.
 	for (Tendon* tendon : all_tendons_)
 	{
 		if (tendon->is_tendon_broken()) continue;
@@ -224,29 +232,63 @@ void CellManager::update_tendons(bool immune)
 		bool true_immune = immune || !toggles_.tendon_stress_integrity_damage;
 		tendon->update_organics(*cell_a, *cell_b, !true_immune, toggles_.work_done_energy);
 
-		// otherwise we update the tendon physics and organics
-		Body* body_a = bodies_->at(cell_a->body_id_);
-		Body* body_b = bodies_->at(cell_b->body_id_);
-
-		bool disable_length_breakage = immune || !toggles_.tendon_too_long_breakage;
-		bool disable_force_breakage = immune || !toggles_.tendon_too_much_force_breakage;
-
-		const float ma = body_a->get_mass(), mb = body_b->get_mass();
-		const float reduced_mass = (ma * mb) / (ma + mb);
-
-		const physics_stats stats{
-			.extension_fraction = tendon->extension_ratio,
-			.spring_constant = tendon->get_spring_constant(),
-			.damping = tendon->genome.get<TendonGenome::Damping>(),
-			.min_rest_length = (body_a->get_radius() + body_b->get_radius()) * 1.02f, // 2% margin so rest state isn't sitting on the collision boundary
-			.reduced_mass = reduced_mass };
-
-		tendon->update_physics({ body_a->get_pos(), body_a->get_vel(), body_b->get_pos(), body_b->get_vel() },
-			{ disable_length_breakage, disable_force_breakage }, stats);
-
-		body_a->apply_force(tendon->movement_vector);
-		body_b->apply_force(-tendon->movement_vector);
+		// Newly broken tendons still receive physics this tick, as before.
+		tendons_for_physics_.push_back({
+			tendon,
+			bodies_->at(cell_a->body_id_),
+			bodies_->at(cell_b->body_id_)
+		});
 	}
+
+	if (tendons_for_physics_.empty())
+		return;
+
+	current_total_tendons_ = static_cast<int>(tendons_for_physics_.size());
+	if (WorldSettings::updating_threads > 1)
+	{
+		ensure_update_jobs_built();
+		ensure_tendon_physics_jobs_built();
+		thread_pool_.set_jobs(tendon_physics_jobs_);
+		thread_pool_.run_and_wait();
+		thread_pool_.set_jobs(updating_bodies_);
+	}
+	else
+	{
+		for (const TendonUpdateWork& work : tendons_for_physics_)
+			update_tendon_physics(work);
+	}
+
+	for (const TendonUpdateWork& work : tendons_for_physics_)
+	{
+		// Endpoint bodies may be shared, so accumulate forces in tendon order.
+		work.body_a->apply_force(work.tendon->movement_vector);
+		work.body_b->apply_force(-work.tendon->movement_vector);
+	}
+}
+
+void CellManager::update_tendon_physics(const TendonUpdateWork& work)
+{
+	Tendon* tendon = work.tendon;
+	Body* body_a = work.body_a;
+	Body* body_b = work.body_b;
+
+	const float ma = body_a->get_mass(), mb = body_b->get_mass();
+	const float reduced_mass = (ma * mb) / (ma + mb);
+
+	const physics_stats stats{
+		.extension_fraction = tendon->extension_ratio,
+		.spring_constant = tendon->get_spring_constant(),
+		.damping = tendon->genome.get<TendonGenome::Damping>(),
+		.min_rest_length = (body_a->get_radius() + body_b->get_radius()) * 1.02f,
+		.reduced_mass = reduced_mass };
+	const physics_toggles physics_options{
+		.disable_length_breakage = tendon_update_immune_ || !toggles_.tendon_too_long_breakage,
+		.disable_force_breakage = tendon_update_immune_ || !toggles_.tendon_too_much_force_breakage
+	};
+
+	tendon->update_physics(
+		{ body_a->get_pos(), body_a->get_vel(), body_b->get_pos(), body_b->get_vel() },
+		physics_options, stats);
 }
 
 

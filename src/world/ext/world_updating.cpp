@@ -12,9 +12,8 @@
 #include <simulation/context/sim_snapshot.h>
 #include <utility>
 
-// This function is called by the simulation thread to update the world state
-// write_snapshot is written to so the renderer knows what to draw
-void World::update(SimSnapshot& write_snapshot, const InputState& input)
+// This function is called by the simulation thread to update the world state.
+void World::update(SimSnapshot* write_snapshot, const InputState& input)
 {
 	ARIA_ASSERT_ROLE(Sim);
 
@@ -43,7 +42,10 @@ void World::update(SimSnapshot& write_snapshot, const InputState& input)
 
 	drag_selected_cell_logic(input);
 	cell_manager_.update_protozoa_tracker();
-	fill_snapshot(write_snapshot, input);
+	if (write_snapshot)
+		fill_snapshot(*write_snapshot, input);
+	else
+		fill_selection_snapshot(nullptr);
 }
 
 void World::apply_input(const InputState& input)
@@ -80,7 +82,7 @@ void World::tick_sim()
 
 	food_manager_.update(tick_count_);
 	cell_manager_.update(tick_count_);
-	food_eat_resolver_.resolve(tick_count_);
+	food_eat_resolver_.resolve();
 
 	update_environment();
 
@@ -123,7 +125,7 @@ void World::ensure_update_jobs_built()
 
 	updating_bodies_.clear();
 	updating_bodies_.reserve(updating_threads);
-	std::cout << "Building update jobs for " << updating_threads << " threads." << std::endl;
+	std::cout << "[startup] Building body update jobs for " << updating_threads << " threads...\n";
 
 	for (int t = 0; t < (int)updating_threads; ++t)
 	{
@@ -136,6 +138,7 @@ void World::ensure_update_jobs_built()
 
 	thread_pool_.set_jobs(updating_bodies_);   // only ever called once
 	update_jobs_built_ = true;
+	std::cout << "[startup] Body update jobs ready.\n";
 }
 
 

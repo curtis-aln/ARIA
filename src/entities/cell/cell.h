@@ -116,9 +116,6 @@ public:
 	float cumulative_collision_damage_ = 0.f;
 	float cumulative_tendon_damage_ = 0.f;
 
-	std::array<uint32_t, 8> nearby_food_ids_{};
-	int nearby_food_ids_size_ = 0;
-
 	// This keeps track of how many connections this cell has made as a newborn so we can limit it
 	uint8_t new_connections_made = 0;
 

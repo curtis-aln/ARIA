@@ -1,4 +1,5 @@
 #include "collision_resolver.h"
+#include <entities/body/body.h>
 
 void CollisionResolver::init_collision_jobs()
 {
@@ -20,7 +21,6 @@ void CollisionResolver::init_collision_jobs()
 					const BodyId idx = obj->nearby_ids_[j];
 					if (idx <= obj->id_ || idx >= (BodyId)collision_bodies_->raw_object_store_.size())
 						continue;
-
 					Body* other = collision_bodies_->at(idx);
 					if (!other || !other->active || other->get_mass() <= 0.f)
 						continue;

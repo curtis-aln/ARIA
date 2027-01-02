@@ -1,4 +1,5 @@
 #include "collision_resolver.h"
+#include <entities/body/body.h>
 
 // This function runs the collision detection for all grid cells in parallel using the thread pool
 void CollisionResolver::run_collision_detection()
@@ -10,6 +11,7 @@ void CollisionResolver::run_collision_detection()
 	prepare_collision_detection();
 	if (active_cells_.empty())
 		return;
+
 	collision_thread_pool_.run_and_wait();
 }
 
@@ -30,7 +32,8 @@ void CollisionResolver::primitive_detect_collisions_for_grid_cell(const int grid
 		check_collisions_for_body(self_contents[idx], tl_nearby_ids_, collision_vector, -1);
 }
 
-void CollisionResolver::detect_collisions_for_grid_cell(const int grid_cell_id, FixedSpan<uint32_t>& nearby_ids, CollisionVector& collision_vector)
+void CollisionResolver::detect_collisions_for_grid_cell(
+	const int grid_cell_id, FixedSpan<uint32_t>& nearby_ids, CollisionVector& collision_vector)
 {
 	// This function handles all the collision detection for a grid cell, it is far more computationally efficient
 	// to collect all the particles around and in this cell into nearby_id's and then for each particle in this cell, check for collisions

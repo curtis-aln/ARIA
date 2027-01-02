@@ -126,7 +126,8 @@ public:
 	explicit World(sf::RenderWindow* window = nullptr);
 
 	// ── Update ───────────────────────────────────────────────────────────────
-	void update(SimSnapshot& write_snapshot, const InputState& input);     // public
+	// A null snapshot skips render-data export while world updates still run.
+	void update(SimSnapshot* write_snapshot, const InputState& input);     // public
 
 	void ensure_update_jobs_built();
 
@@ -184,7 +185,7 @@ private:
 
 	void select_at_point(sf::Vector2f pos);
 	void clear_selection();
-	void fill_selection_snapshot(SimSnapshot& snapshot);
+	void fill_selection_snapshot(SimSnapshot* snapshot);
 
 	void fill_snapshot(SimSnapshot& snapshot, const InputState& input);
 	void apply_input(const InputState& input);

@@ -4,7 +4,7 @@
 
 Investigate why this C++23/SFML simulation reportedly uses about 10-15% total CPU on a 16-logical-processor machine, despite being described as using all 16 cores. The user's goal is 80%+ total CPU utilization, and they suspect thread overhead or poor thread allocation. Determine the actual bottleneck from measurements, then create an evidence-based solution that improves useful simulation throughput while preserving behavior and thread safety.
 
-Do not treat the user's suspected cause as established. Do not increase CPU usage by adding idle/busy work. The research below is from source inspection only: no runtime profiling or reproduction has been performed, and the reported percentages and hardware have not been independently verified.
+Do not treat the user's suspected cause as established. Do not increase CPU usage by adding idle/busy work. The source analysis and supplied Visual Studio screenshots are supplemented by one user-run Release benchmark sample below. It is a useful initial workload observation, not a repeated or fully controlled baseline; the reported process CPU time and exit code were missing from the monitor output.
 
 ## Current evidence
 
@@ -25,11 +25,11 @@ Important conditional: `WorldToggles::paused` defaults to `true` in `src/simulat
 
 ### Thread pools and scheduling
 
-There are eight distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, and `FoodManager`; two in `CollisionResolver`; two in `FoodEatResolver`; and one in `PheromoneGrid`. This is 128 persistent pool workers, plus application threads. It is **not** evidence that 128 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
+There are seven distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, `FoodManager`, and `FoodEatResolver`; two in `CollisionResolver`; and one in `PheromoneGrid`. This is 112 persistent pool workers, plus application threads. It is **not** evidence that 112 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
 
-`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver::init_jobs()` initially creates similar draining jobs, but its lazy first-use builders replace them with fixed per-worker cell ranges for both fresh detection and cached-candidate resolution. Some jobs can have little or no work, depending on population and stage.
+`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver` dynamically drains 64-cell current-position queries each tick; it records each bite's occupied-cell order and applies results serially in that order to preserve first-claim behavior.
 
-`PheromoneGrid` is constructed with the configured 16 threads. There is a source/config discrepancy to investigate: the comment in `aria_settings.toml` says power 9 means 512 (`2^n`), but `FoodManager` passes `2 << pheromone_grid_power`, which evaluates to 1024 per dimension at power 9 (1,048,576 cells, four times 512x512). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase. Confirm the intended size and its measured cost; do not assume the comment or expression is the intended behavior.
+`PheromoneGrid` is constructed with the configured 16 threads. `FoodManager` uses `1u << pheromone_grid_power`, so power 9 means 512 cells per side (262,144 cells). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase.
 
 ### Tick pipeline and visible serial work
 
@@ -37,13 +37,37 @@ There are eight distinct `BarrierThreadPool` instances, each configured for 16 w
 
 Several potentially substantial operations are visibly serial:
 
-- `CellManager::update()` in `src/managers/cell_manager/ext/updating.cpp` collects/applies connection, reproduction, and death requests, updates tendons and cell matter, and gathers statistics on the calling thread. `update_tendons()` and `update_cell_matter()` iterate their collections serially; only `update_cells()` dispatches its pool.
+- `CellManager::update()` in `src/managers/cell_manager/ext/updating.cpp` collects/applies connection, reproduction, and death requests, updates tendons and cell matter, and gathers statistics on the calling thread. Tendon organic changes and force accumulation remain serial; independent spring-physics calculations and cell updates use the existing manager pool. Cell matter updates remain serial.
 - `FoodEatResolver::food_bite_resolution()` applies bite results serially after parallel detection.
 - `CollisionResolver::handle_collision_resolutions()` processes collision vectors and pairs serially after detection work.
 - `World::update_environment()` is in the tick path; its cost depends on whether environment zones exist and how much entity data they scan.
 - `FoodManager::add_food_to_grid()` and `PheromoneGrid::add_pheromone()` deposits are performed serially. Pheromone diffusion can use its own pool.
 
-Collision and food-bite full detection are performed every 30 ticks; cached/quick detection paths are used between full detections. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
+Collision detection still uses its 30-tick refresh and cached/quick path. Food-bite detection now rebuilds and queries its grid every tick. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
+
+## User-provided Release benchmark sample
+
+### Before snapshot gating
+
+The user ran the Release simulation with 16 update threads. The application reported 28.2673 seconds of simulation time and 12,567 iterations (about 444.6 iterations per internal second), ending with 13,615 cells and 2,783 food items. The process monitor reported 29.5 seconds elapsed, a 25.0% peak sampled CPU share across 16 logical processors, and a 246 MB peak working set.
+
+The monitor printed blank process CPU time and exit code, and its displayed 0.0% average CPU is therefore not a usable measurement. The process elapsed time and simulation elapsed time differ and should not be compared as if they were the same interval. This is one run without recorded hardware/power settings, render rate, or repeated measurements, so it does not establish a performance cause or a stable before/after baseline.
+
+### After snapshot gating
+
+The user reports updating at 60 FPS and rendering at 144 FPS. The application reported 30.0335 seconds of simulation time and 15,617 iterations (about 520.0 iterations per internal second), ending with 13,664 cells and 2,888 food items. The process monitor reported 31.5 seconds elapsed, 88.1 seconds of process CPU time, 17.5% average and 22.0% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. Its exit-code field was blank.
+
+With the reported update/render rates, the renderer should usually consume a snapshot before the next update, so snapshot gating is expected to skip little work. The two runs are not a controlled comparison: the first lacks valid average CPU, the populations differ, and there are no repeated runs or recorded hardware/power settings. The increased iteration count in the second run does not establish a gain from snapshot gating.
+
+Step 2a gates render-snapshot assembly and publication on whether the previous frame is unread; world updates and selection tracking still run on every update. Step 2b refreshes aggregate cell statistics on the first tick and every 30 ticks. `min_speed` still advances every tick because it affects cell-death behavior; UI/history aggregates may lag by up to 29 ticks, and transient peaks may be missed. Release builds passed after both changes; no post-2b runtime benchmark has been run.
+
+### After aggregate-statistics throttling
+
+The user supplied a process-only benchmark summary: 41.6 seconds elapsed, 123.4 seconds of process CPU time, 18.5% average and 24.1% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. The exit code was blank; simulation iterations and population counts were not included, so throughput and workload cannot be compared.
+
+The user-provided direct-versus-pooled run at about 13,400 cells and 14,700-17,000 bodies measured pooled body updates at 57-71 microseconds versus 115-142 microseconds direct, and pooled cell updates at 180 microseconds versus 441 microseconds direct. Food updates at about 2,930 items were effectively tied (43.9 microseconds both); around 4,180 items, pooled was slightly faster (44.9 versus 47.0 microseconds). The temporary timing probes and alternating execution were removed after this comparison; normal updates use the pools. No inline cutoff was selected.
+
+At the user's direction, pheromone-grid power 9 now creates a 512x512 grid, matching the configuration comment; the prior `2 << power` expression created 1024x1024. This reduces grid storage and full-grid work by four times while lowering spatial resolution. No user benchmark of this resolution change has been supplied yet.
 
 ## User-provided Visual Studio profiling evidence
 
@@ -55,7 +79,7 @@ The CPU Usage details list these top functions as shares of the profiler's sampl
 |---|---:|---:|---|
 | `FoodEatResolver::resolve_bites_against_candidates` | 7.13% | 6.89% | Candidate food checks and distance/force tests; cost can vary with each cell's candidate list. |
 | `CollisionResolver::init_collision_jobs` lambda | 4.78% | 4.06% | Collision work over active spatial-grid cells, dispatched through a shared chunk counter. |
-| `Tendon::sync_oscillators` | 4.14% | 3.15% | Called from tendon updates, which `CellManager` currently iterates serially. |
+| `Tendon::sync_oscillators` | 4.14% | 3.15% | Called from the order-dependent serial tendon-organics phase. |
 | `Cell::calculate_sin_output` | 3.42% | 3.11% | Per-cell work inside the parallel cell update. |
 | `CellManager::update_statistics` | 3.07% | 3.03% | Serial pass over cells, including per-cell aggregation. |
 
@@ -69,6 +93,16 @@ The profile confirms that food candidate checks and collision detection are mean
 
 The measured hot functions point to several contributors, not a single confirmed bug. The serial tendon and statistics work is visible, but their reported shares alone do not prove they limit total throughput. The profile does not establish that thread-allocation overhead is the primary cause.
 
+The tendon update now keeps order-dependent organic changes serial, parallelizes only each active tendon’s independent `Spring::update_physics` calculation using the existing `CellManager` pool, then accumulates endpoint forces serially in tendon order. This avoids concurrent writes to shared cells and bodies and does not create another pool. Release build and runtime throughput still need validation after this change.
+
+The food-eating resolver now dynamically assigns cells in small chunks to its existing worker pools. Staged bites are sorted by occupied-cell order before serial application, preserving first-claim behavior across workers. Release build and runtime throughput still need validation after this change.
+
+### Food candidate-check baseline and current query
+
+Before the current-position query change, a user-run sample recorded 1,776,420,911 candidate checks over 22,246 iterations. A later run after adding the axis-aligned rejection recorded 829,879,294 checks over 10,284 iterations, or about 80,700 checks per iteration in both runs. The latter run classified 829,670,716 too-far candidates by the axis-aligned test. These are counts, not elapsed CPU time, and the different run lengths do not establish a wall-time speedup.
+
+The current `FoodEatResolver` rebuilds its food grid each tick and queries only cells intersecting a cell's potential bite range. Its food grid retains bucket overflow and the per-thread query result is dynamically sized, replacing the former 8-ID cell cache and fixed 6-food bucket limit. This increases candidate coverage and may change which food gets eaten; serial application remains ordered by occupied-cell order. The new implementation has not yet been benchmarked against the same workload, so compare candidate checks, bites applied, and total runtime before drawing performance conclusions.
+
 ## Interpretation and hypotheses (not runtime conclusions)
 
 - If "10-15% total" means aggregate usage over 16 logical processors, it corresponds to roughly 1.6-2.4 fully busy logical-core equivalents. This conversion is conditional on the metric's denominator. A thread migrating between processors can make all per-core graphs show activity without saturating all cores simultaneously.
@@ -80,7 +114,7 @@ The measured hot functions point to several contributors, not a single confirmed
 
 ## Missing measurements
 
-The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, exact logical-processor count, actual pause/toggle state, live cell/food/matter/tendon counts, environment-zone count, tick rate, or render rate. They do not show per-stage timings, per-worker busy/wait time, context-switch counts, or a repeatable benchmark with measured throughput. The CPU timeline's average cannot be read precisely from the supplied image.
+The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, actual pause/toggle state, live matter/tendon counts, or environment-zone count. Neither the screenshots nor the two benchmark runs provides per-stage timings, per-worker busy/wait time, context-switch counts, or repeated throughput measurements. The first run's process CPU time and both runs' exit codes were blank.
 
 ## Required investigation and validation
 

@@ -48,10 +48,10 @@ void World::clear_selection()
 	selection_ = {};
 }
 
-void World::fill_selection_snapshot(SimSnapshot& snapshot)
+void World::fill_selection_snapshot(SimSnapshot* snapshot)
 {
 	// a cell selected by any route (e.g. dragging) wins
-	if (snapshot.protozoa_tracker.selected_id != -1)
+	if (cell_manager_.has_selected_protozoa())
 		selection_ = {};
 
 	const Food* food = nullptr;
@@ -82,10 +82,13 @@ void World::fill_selection_snapshot(SimSnapshot& snapshot)
 			selection_ = {};
 	}
 
-	if (food || matter)
-		body = bodies_.at(selection_.body_id);
+	if (snapshot)
+	{
+		if (food || matter)
+			body = bodies_.at(selection_.body_id);
 
-	// always write both: the snapshot buffers are reused
-	snapshot.food_tracker.update_primitive(food ? selection_.id : -1, food, body);
-	snapshot.matter_tracker.update_primitive(matter ? selection_.id : -1, matter, body);
+		// always write both: the snapshot buffers are reused
+		snapshot->food_tracker.update_primitive(food ? selection_.id : -1, food, body);
+		snapshot->matter_tracker.update_primitive(matter ? selection_.id : -1, matter, body);
+	}
 }

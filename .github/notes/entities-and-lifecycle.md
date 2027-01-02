@@ -32,5 +32,7 @@ Defines the simulation's cell, tendon, food, and physical-body data; managers cr
 - Keep `body_id_` references consistent with the shared body pool; the managers own entities, not their bodies.
 - Store `Tendon` as `Tendon`, not `Spring`; the derived biological fields would be sliced off by a base-type container.
 - Pool IDs are indices and slots may be reused; don't treat an ID as a permanent identity after removal.
-- `CellManager::update` relies on deferred requests and its reproduction-before-death-before-update ordering.
+- `CellManager::update` relies on deferred requests and its reproduction-before-death-before-update ordering. Tendon organic updates remain serial and ordered; independent spring-physics calculations run on the manager pool afterward, then forces are applied serially in tendon order.
+- Tendon physics jobs may read shared endpoint cells/bodies, but must only write their own tendon. Keep cell mutations and body-force accumulation out of those jobs.
+- Aggregate `CellManager` statistics refresh on the first tick and every 30 ticks; averages and stored peaks/tendon/matter counts can be stale by up to 29 ticks, and short-lived peaks may be missed. Snapshot cell count is refreshed live; the gameplay `min_speed` threshold and per-cell statistics still update every tick.
 - Detailed behavior for every food/cell setting combination is unverified.

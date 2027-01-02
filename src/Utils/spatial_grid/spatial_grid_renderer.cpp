@@ -80,7 +80,10 @@ void SpatialGridRenderer::render(sf::RenderTarget& target,
             // row-major order — must match hash()/track_stats() or we read the
             // occupancy of the wrong cell entirely.
             const cell_idx idx_1d = calcZOrder(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
-            const int  obj_count = static_cast<int>(m_grid->cell_capacities[idx_1d]);
+            const int obj_count = static_cast<int>(m_grid->cell_capacities[idx_1d])
+                + (m_grid->overflow_enabled
+                    ? static_cast<int>(m_grid->overflow_grid[idx_1d].size())
+                    : 0);
 
             const std::string info =
                 "1D: " + std::to_string(idx_1d) + "\n"

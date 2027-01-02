@@ -7,14 +7,18 @@ Modify the Settings struct to change the grid size, cell capacity, and collision
 */
 
 #include "../../Utils/o_vec/o_vector.hpp" // Containing the particles
-#include "../../entities/body/body.h" // The particle class Themselves
 #include "../../Utils/spatial_grid/simple_spatial_grid.h" // Collision Detection
 #include "../../Utils/thread_pool.h" // Multithreadding
 
+#include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <set>
+#include <vector>
 
 #include "collision_vector.h" // To know what to resolve
+
+class Body;
 
 inline static constexpr int collision_resolution_interval = 30; // how often to run full collision detection, in iterations
 
@@ -128,7 +132,7 @@ private:
 	void primitive_detect_collisions_for_grid_cell(const int grid_cell_id, CollisionVector& collision_vector);
 	void detect_collisions_for_grid_cell(const int grid_cell_id, FixedSpan<uint32_t>& nearby_ids, CollisionVector& collision_vector);
 	void update_nearby_container(const int32_t neighbour_index_x, const int32_t neighbour_index_y, FixedSpan<uint32_t>& nearby_ids);
-	void check_collisions_for_body(const BodyId protozoa_cell_index, const FixedSpan<uint32_t>& nearby_ids, CollisionVector& collision_vector, int check_count = -1);
+	void check_collisions_for_body(const uint32_t protozoa_cell_index, const FixedSpan<uint32_t>& nearby_ids, CollisionVector& collision_vector, int check_count = -1);
 
 	void body2bodycollisiondetection(const Body* protozoa_cell, const Body* other_cell, CollisionVector& collision_vector);
 
