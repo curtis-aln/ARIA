@@ -97,14 +97,17 @@ struct SimpleSpatialGrid
 
 	alignas(64) std::vector<obj_idx>  grid{};
 	alignas(64) std::vector<uint8_t>  cell_capacities{};
+	bool overflow_enabled = false;
+	std::vector<std::vector<obj_idx>> overflow_grid{};
 	std::uint64_t dropped_objects = 0;
 	std::uint64_t full_buckets = 0;
+	std::uint64_t overflow_objects = 0;
 
 public:
 	explicit SimpleSpatialGrid(uint32_t cells_x, uint32_t cells_y, uint8_t cell_capacity,
-		float world_width, float world_height)
-		: CellsX(cells_x), CellsY(cells_y), cell_max_capacity(cell_capacity)
-		, world_width(world_width), world_height(world_height)
+		float world_width, float world_height, bool enable_overflow = false)
+		: CellsX(cells_x), CellsY(cells_y), cell_max_capacity(cell_capacity),
+		world_width(world_width), world_height(world_height), overflow_enabled(enable_overflow)
 	{
 		// Morton indexing only works correctly with power-of-2 grid dimensions.
 		// The Morton index of cell (cells_x-1, cells_y-1) may exceed cells_x*cells_y
@@ -119,6 +122,8 @@ public:
 		grid.resize(total * cell_max_capacity, 0);
 
 		cell_capacities.resize(total, 0);
+		if (overflow_enabled)
+			overflow_grid.resize(total);
 
 		update_cell_dimensions();
 	}
@@ -141,8 +146,16 @@ public:
 		const uint32_t total = mortonTableSize(CellsX, CellsY);
 		grid.assign(total * cell_max_capacity, 0);
 		cell_capacities.assign(total, 0);
+		if (overflow_enabled)
+		{
+			overflow_grid.clear();
+			overflow_grid.resize(total);
+		}
+		else
+			overflow_grid.clear();
 		dropped_objects = 0;
 		full_buckets = 0;
+		overflow_objects = 0;
 	}
 
 	// --- hash is now Morton order instead of row-major ---
@@ -166,6 +179,11 @@ public:
 			if (cap == cell_max_capacity)
 				++full_buckets;
 		}
+		else if (overflow_enabled)
+		{
+			overflow_grid[index].push_back(static_cast<obj_idx>(obj_id));
+			++overflow_objects;
+		}
 		else
 			++dropped_objects;
 
@@ -175,8 +193,12 @@ public:
 	void clear()
 	{
 		std::memset(cell_capacities.data(), 0, cell_capacities.size());
+		if (overflow_enabled)
+			for (auto& objects : overflow_grid)
+				objects.clear();
 		dropped_objects = 0;
 		full_buckets = 0;
+		overflow_objects = 0;
 	}
 
 	size_t get_total_cells() const { return CellsX * CellsY; }
@@ -213,7 +235,36 @@ public:
 
 			for (uint8_t j = 0; j < count; ++j)
 				container->add(data[j]);
+
+			if (overflow_enabled)
+				for (const obj_idx object : overflow_grid[neighbour])
+					container->add(object);
 		}
+	}
+
+	void find_in_range(float wx0, float wy0, float wx1, float wy1,
+		std::vector<obj_idx>* container) const
+	{
+		container->clear();
+
+		uint32_t cx0, cy0, cx1, cy1;
+		get_cell_range(wx0, wy0, wx1, wy1, cx0, cy0, cx1, cy1);
+
+		for (uint32_t cy = cy0; cy <= cy1; ++cy)
+			for (uint32_t cx = cx0; cx <= cx1; ++cx)
+			{
+				const cell_idx index = calcZOrder(
+					static_cast<uint16_t>(cx), static_cast<uint16_t>(cy));
+				const uint8_t count = cell_capacities[index];
+				const obj_idx* data = &grid[index * cell_max_capacity];
+				container->insert(container->end(), data, data + count);
+
+				if (overflow_enabled)
+				{
+					const auto& overflow = overflow_grid[index];
+					container->insert(container->end(), overflow.begin(), overflow.end());
+				}
+			}
 	}
 
 	void get_cell_range(float wx0, float wy0, float wx1, float wy1,
@@ -234,10 +285,13 @@ public:
 		for (uint32_t cy = 0; cy < CellsY; ++cy)
 			for (uint32_t cx = 0; cx < CellsX; ++cx)
 			{
-				const int c = cell_capacities[calcZOrder(static_cast<uint16_t>(cx), static_cast<uint16_t>(cy))];
+				const cell_idx index = calcZOrder(
+					static_cast<uint16_t>(cx), static_cast<uint16_t>(cy));
+				const int c = static_cast<int>(cell_capacities[index])
+					+ (overflow_enabled ? static_cast<int>(overflow_grid[index].size()) : 0);
 				s.total += c;
 				if (c == 0) ++s.empty;
-				if (c >= cell_max_capacity) ++s.full;
+				if (cell_capacities[index] >= cell_max_capacity) ++s.full;
 				if (c > s.max_in) s.max_in = c;
 			}
 		const float tc = static_cast<float>(get_total_cells());

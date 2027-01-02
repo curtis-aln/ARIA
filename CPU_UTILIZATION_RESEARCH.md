@@ -25,9 +25,9 @@ Important conditional: `WorldToggles::paused` defaults to `true` in `src/simulat
 
 ### Thread pools and scheduling
 
-There are eight distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, and `FoodManager`; two in `CollisionResolver`; two in `FoodEatResolver`; and one in `PheromoneGrid`. This is 128 persistent pool workers, plus application threads. It is **not** evidence that 128 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
+There are seven distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, `FoodManager`, and `FoodEatResolver`; two in `CollisionResolver`; and one in `PheromoneGrid`. This is 112 persistent pool workers, plus application threads. It is **not** evidence that 112 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
 
-`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver` now also dynamically drains 64-cell fresh-detection chunks and 128-cell cached-candidate chunks; it records each bite's occupied-cell order and applies results serially in that order to preserve first-claim behavior.
+`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver` dynamically drains 64-cell current-position queries each tick; it records each bite's occupied-cell order and applies results serially in that order to preserve first-claim behavior.
 
 `PheromoneGrid` is constructed with the configured 16 threads. `FoodManager` uses `1u << pheromone_grid_power`, so power 9 means 512 cells per side (262,144 cells). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase.
 
@@ -43,7 +43,7 @@ Several potentially substantial operations are visibly serial:
 - `World::update_environment()` is in the tick path; its cost depends on whether environment zones exist and how much entity data they scan.
 - `FoodManager::add_food_to_grid()` and `PheromoneGrid::add_pheromone()` deposits are performed serially. Pheromone diffusion can use its own pool.
 
-Collision and food-bite full detection are performed every 30 ticks; cached/quick detection paths are used between full detections. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
+Collision detection still uses its 30-tick refresh and cached/quick path. Food-bite detection now rebuilds and queries its grid every tick. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
 
 ## User-provided Release benchmark sample
 
@@ -97,11 +97,11 @@ The tendon update now keeps order-dependent organic changes serial, parallelizes
 
 The food-eating resolver now dynamically assigns cells in small chunks to its existing worker pools. Staged bites are sorted by occupied-cell order before serial application, preserving first-claim behavior across workers. Release build and runtime throughput still need validation after this change.
 
-### Food candidate-check baseline and diagnostic counters
+### Food candidate-check baseline and current query
 
-In a later user-run sample, food-grid construction took about 83 ms across 754 builds, while sampled candidate-check work was estimated at 33.4 seconds and 1,776,779,712 checks. The candidate-time estimate sums sampled worker time and is not simulation wall time; eliminating that work cannot be translated directly into an equal wall-clock speedup.
+Before the current-position query change, a user-run sample recorded 1,776,420,911 candidate checks over 22,246 iterations. A later run after adding the axis-aligned rejection recorded 829,879,294 checks over 10,284 iterations, or about 80,700 checks per iteration in both runs. The latter run classified 829,670,716 too-far candidates by the axis-aligned test. These are counts, not elapsed CPU time, and the different run lengths do not establish a wall-time speedup.
 
-The next diagnostic run reports fresh-grid and cached-list searches separately, including ineligible cells, candidate checks, inactive or depleted food, candidates outside bite range, candidates below minimum bite force, and staged bites. It also reports food IDs dropped by full grid buckets, full-bucket counts, per-cell cache truncation and omitted IDs, and bites actually applied. These counters do not change candidate selection or cache behavior. Use the same workload/settings to establish the rejection breakdown before changing the cache.
+The current `FoodEatResolver` rebuilds its food grid each tick and queries only cells intersecting a cell's potential bite range. Its food grid retains bucket overflow and the per-thread query result is dynamically sized, replacing the former 8-ID cell cache and fixed 6-food bucket limit. This increases candidate coverage and may change which food gets eaten; serial application remains ordered by occupied-cell order. The new implementation has not yet been benchmarked against the same workload, so compare candidate checks, bites applied, and total runtime before drawing performance conclusions.
 
 ## Interpretation and hypotheses (not runtime conclusions)
 

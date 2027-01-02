@@ -31,6 +31,6 @@
 
 - `body_id_` is an index into the shared `World::bodies_` pool; keep entity/body creation and removal paired.
 - Resolver jobs run in parallel over shared pools; stage boundaries and joins must remain intact before later phases mutate those pools.
-- `FoodEatResolver` uses atomic chunk claiming for both fresh-grid detection and cached-candidate resolution. Bite results carry occupied-cell order and are replayed serially in that order because food claims are order-dependent.
+- `FoodEatResolver` rebuilds the food grid and queries current positions each tick, using a radius-bounded range query with overflow storage. Bite results carry occupied-cell order and are replayed serially in that order because food claims are order-dependent.
 - Environment `EnvZone` behavior is split between `zone_acceleration` and `World::update_environment`; new zone kinds may need both paths.
 - `FoodManager` sizes each pheromone-grid side as `1 << food_pheromone_grid_power`; power 9 therefore means 512 cells per side. Grid-wide work scales with the square of this value.

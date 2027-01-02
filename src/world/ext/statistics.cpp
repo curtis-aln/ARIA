@@ -25,7 +25,7 @@ void World::update_statistics()
 
 SpatialGridData World::get_grid_data(SimpleSpatialGrid* grid)
 {
-	return SpatialGridData{
+	SpatialGridData data{
 		grid->CellsX,
 		grid->CellsY,
 		grid->cell_max_capacity,
@@ -34,6 +34,9 @@ SpatialGridData World::get_grid_data(SimpleSpatialGrid* grid)
 		grid->cell_width,
 		grid->cell_height,
 	};
+	data.overflow_objects = static_cast<uint32_t>(grid->overflow_objects);
+	data.dropped_objects = static_cast<uint32_t>(grid->dropped_objects);
+	return data;
 }
 
 void World::calculate_spatial_grid_statistics(SimpleSpatialGrid* grid, SpatialGridData& data)
@@ -42,14 +45,18 @@ void World::calculate_spatial_grid_statistics(SimpleSpatialGrid* grid, SpatialGr
 	data.max_in = 0;
 	data.full = 0;
 	data.empty = 0;
-	for (size_t i = 0; i < grid->get_total_cells(); ++i)
+	for (size_t i = 0; i < grid->cell_capacities.size(); ++i)
 	{
 		const uint8_t cell_capacity = grid->cell_capacities[i];
-		data.total += cell_capacity;
-		data.max_in = std::max<int>(cell_capacity, data.max_in);
+		const int overflow_count = grid->overflow_enabled
+			? static_cast<int>(grid->overflow_grid[i].size())
+			: 0;
+		const int occupancy = static_cast<int>(cell_capacity) + overflow_count;
+		data.total += occupancy;
+		data.max_in = std::max(occupancy, data.max_in);
 		if (cell_capacity == grid->cell_max_capacity)
 			data.full++;
-		if (cell_capacity == 0)
+		if (occupancy == 0)
 			data.empty++;
 	}
 	data.inv = data.total > 0 ? 1.f / static_cast<float>(data.total) : 0.f;

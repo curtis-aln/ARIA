@@ -49,8 +49,6 @@ void Cell::recreate()
 
 	repro_timer_ = 0;
 
-	nearby_food_ids_size_ = 0;
-
 	randomize();
 	tendon_genome.randomize();
 

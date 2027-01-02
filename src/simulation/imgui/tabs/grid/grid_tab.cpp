@@ -54,7 +54,7 @@ void GridTab::draw_grid_info(const char* label, const SpatialGridData& grid, con
     ImGui::Text("%dx%d  (%d cells)", grid.cells_x, grid.cells_y, total_cells);
     ImGui::Text("Cell  %.1f x %.1f px", grid.cell_width, grid.cell_height);
     ImGui::Text("World %.0f x %.0f", grid.world_width, grid.world_height);
-    ImGui::Text("Cap   %zu obj/cell", grid.cell_max_capacity);
+    ImGui::Text("Base cap %zu obj/cell", grid.cell_max_capacity);
 
     if (!tracking) { ImGui::Spacing(); ImGui::TextDisabled("(tracking disabled)"); return; }
 
@@ -65,8 +65,11 @@ void GridTab::draw_grid_info(const char* label, const SpatialGridData& grid, con
         grid.cell_max_capacity > 0 ? grid.max_in * 100.f / static_cast<float>(grid.cell_max_capacity) : 0.f);
     ImGui::Text("Full     %d  (%.1f%%)", grid.full, grid.full * 100.f * grid.inv);
     ImGui::Text("Empty    %d  (%.1f%%)", grid.empty, grid.empty * 100.f * grid.inv);
+    ImGui::Text("Overflow %u  Dropped %u", grid.overflow_objects, grid.dropped_objects);
 
-    if (grid.full > 0)
+    if (grid.dropped_objects > 0)
         ImGui::TextColored({ 1.f, 0.4f, 0.4f, 1.f },
-            "[!] %d at cap — objects may drop", grid.full);
+            "[!] %u objects dropped", grid.dropped_objects);
+    else if (grid.overflow_objects > 0)
+        ImGui::TextDisabled("%u overflow objects stored", grid.overflow_objects);
 }
