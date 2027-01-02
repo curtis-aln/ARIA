@@ -27,17 +27,18 @@ class PoolDispatchProbe
         std::uint64_t max_nanoseconds = 0;
     };
 
-    static constexpr std::array<std::size_t, 14> upper_bounds_{
-        0, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384
+    static constexpr std::array<std::size_t, 11> upper_bounds_{
+        0, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 100000
     };
-    static constexpr std::array<std::string_view, 15> bucket_names_{
-        "0", "1-4", "5-8", "9-16", "17-32", "33-64", "65-128", "129-256",
-        "257-512", "513-1024", "1025-2048", "2049-4096", "4097-8192",
-        "8193-16384", ">16384"
+    static constexpr std::array<std::string_view, 12> bucket_names_{
+        "0", "1-256", "257-512", "513-1024", "1025-2048", "2049-4096",
+        "4097-8192", "8193-16384", "16385-32768", "32769-65536",
+        "65537-100000", ">100000"
     };
 
     const char* name_;
-    std::array<Bucket, 15> buckets_{};
+    std::array<std::array<Bucket, 2>, 12> buckets_{};
+    bool next_direct_ = false;
 
     static std::size_t bucket_for(const std::size_t items)
     {
@@ -54,12 +55,22 @@ class PoolDispatchProbe
 public:
     explicit PoolDispatchProbe(const char* name) : name_(name) {}
 
-    void record(const std::size_t items, const std::chrono::steady_clock::time_point started)
+    bool use_direct_next()
+    {
+        const bool use_direct = next_direct_;
+        next_direct_ = !next_direct_;
+        return use_direct;
+    }
+
+    void record(
+        const std::size_t items,
+        const std::chrono::steady_clock::time_point started,
+        const bool direct)
     {
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - started).count();
         const auto nanoseconds = static_cast<std::uint64_t>(elapsed);
-        Bucket& bucket = buckets_[bucket_for(items)];
+        Bucket& bucket = buckets_[bucket_for(items)][direct ? 1 : 0];
 
         ++bucket.calls;
         bucket.total_items += static_cast<std::uint64_t>(items);
@@ -72,18 +83,23 @@ public:
     {
         for (std::size_t i = 0; i < buckets_.size(); ++i)
         {
-            const Bucket& bucket = buckets_[i];
-            if (bucket.calls == 0)
-                continue;
+            for (std::size_t mode = 0; mode < buckets_[i].size(); ++mode)
+            {
+                const Bucket& bucket = buckets_[i][mode];
+                if (bucket.calls == 0)
+                    continue;
 
-            const double calls = static_cast<double>(bucket.calls);
-            std::cout << "[pool timing] " << name_ << " items=" << bucket_names_[i]
-                << " calls=" << bucket.calls
-                << " avg_items=" << static_cast<double>(bucket.total_items) / calls
-                << " avg_us=" << static_cast<double>(bucket.total_nanoseconds) / calls / 1000.0
-                << " min_us=" << static_cast<double>(bucket.min_nanoseconds) / 1000.0
-                << " max_us=" << static_cast<double>(bucket.max_nanoseconds) / 1000.0
-                << '\n';
+                const double calls = static_cast<double>(bucket.calls);
+                std::cout << "[pool timing] " << name_
+                    << " mode=" << (mode == 0 ? "pooled" : "direct")
+                    << " items=" << bucket_names_[i]
+                    << " calls=" << bucket.calls
+                    << " avg_items=" << static_cast<double>(bucket.total_items) / calls
+                    << " avg_us=" << static_cast<double>(bucket.total_nanoseconds) / calls / 1000.0
+                    << " min_us=" << static_cast<double>(bucket.min_nanoseconds) / 1000.0
+                    << " max_us=" << static_cast<double>(bucket.max_nanoseconds) / 1000.0
+                    << '\n';
+            }
         }
     }
 };

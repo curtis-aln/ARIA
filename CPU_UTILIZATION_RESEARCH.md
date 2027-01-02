@@ -65,7 +65,7 @@ Step 2a gates render-snapshot assembly and publication on whether the previous f
 
 The user supplied a process-only benchmark summary: 41.6 seconds elapsed, 123.4 seconds of process CPU time, 18.5% average and 24.1% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. The exit code was blank; simulation iterations and population counts were not included, so throughput and workload cannot be compared.
 
-The step 3 diagnostic build records total work-item count and wall duration around the fixed-range cell, food, and body-update pool dispatches. The report groups samples by work-count range and is emitted when the owning subsystem is destroyed. It measures dispatch plus work/barrier time, not wake-up cost in isolation; no inline cutoff or shared pool is selected yet.
+The step 3 diagnostic build alternates each fixed-range cell, food, and body-update dispatch between running the same jobs sequentially on the simulation thread and dispatching them to the pool. It reports per-mode timings in work-count buckets through 100,000 items when the owning subsystem is destroyed. This compares the two complete execution paths rather than isolating wake-up cost; no inline cutoff or shared pool is selected yet. Compare runs at small, medium, and large populations before choosing cutoffs.
 
 ## User-provided Visual Studio profiling evidence
 
