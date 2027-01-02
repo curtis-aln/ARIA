@@ -16,7 +16,6 @@
 #include <array>
 #include <cstdint>
 #include <deque>
-#include <entities/body/body.h>
 #include <entities/matter/CellMatter.h>
 #include <functional>
 #include <SFML/Graphics/Color.hpp>
@@ -31,6 +30,7 @@
 #include <world/world_settings.h>
 
 struct OrganismBlueprint;
+class Body;
 
 struct CellBodyPair
 {

@@ -17,6 +17,8 @@
 #include "../../../entities/spring/tendon.h"
 #include "Utils/o_vec/o_vector.hpp"
 
+class Body;
+
 inline constexpr int neighbours_max = 100;
 
 
@@ -97,6 +99,7 @@ public:
     float ready_to_reproduce_percentage = 0.f;
 
     ProtozoaTracker() = default;
+    ~ProtozoaTracker();
 
     // ---- public API -----------------------------------------------------------------------
 
