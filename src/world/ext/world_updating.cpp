@@ -125,7 +125,7 @@ void World::ensure_update_jobs_built()
 
 	updating_bodies_.clear();
 	updating_bodies_.reserve(updating_threads);
-	std::cout << "Building update jobs for " << updating_threads << " threads." << std::endl;
+	std::cout << "[startup] Building body update jobs for " << updating_threads << " threads...\n";
 
 	for (int t = 0; t < (int)updating_threads; ++t)
 	{
@@ -138,6 +138,7 @@ void World::ensure_update_jobs_built()
 
 	thread_pool_.set_jobs(updating_bodies_);   // only ever called once
 	update_jobs_built_ = true;
+	std::cout << "[startup] Body update jobs ready.\n";
 }
 
 

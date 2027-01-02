@@ -42,7 +42,8 @@ namespace
 
 void Simulation::init_imGUI()
 {
-	if (!ImGui::SFML::Init(m_window_, false))   // no built-in font: FontManager builds the atlas
+	const bool imgui_initialized = ImGui::SFML::Init(m_window_, false);   // no built-in font: FontManager builds the atlas
+	if (!imgui_initialized)
 		std::cerr << "[ERROR]: Failed to initialize ImGui-SFML\n";
 
 	apply_aria_theme();
@@ -55,7 +56,8 @@ void Simulation::init_imGUI()
 
 	ImPlot::CreateContext();
 	apply_aria_implot_theme();
-	std::cout << "ImGUI initialised\n";
+	if (imgui_initialized)
+		std::cout << "[startup] ImGui initialized.\n";
 }
 
 

@@ -1,56 +1,33 @@
 #include "collision_resolver.h"
+#include <entities/body/body.h>
 
 void CollisionResolver::init_collision_jobs()
 {
 	for (int t = 0; t < thread_count_; ++t)
 	{
 		collision_jobs_.emplace_back([this, t] {
-			WorkerTiming& timing = worker_timings_[t];
-			const auto start = std::chrono::steady_clock::now();
 			drain(next_work_, (uint32_t)active_cells_.size(), batch_size_, [&](uint32_t i) {
-				++timing.full_cells;
-				primitive_detect_collisions_for_grid_cell(active_cells_[i], collision_indexes_[t], t);
+				primitive_detect_collisions_for_grid_cell(active_cells_[i], collision_indexes_[t]);
 				});
-			timing.full_worker_ns += static_cast<std::uint64_t>(
-				std::chrono::duration_cast<std::chrono::nanoseconds>(
-					std::chrono::steady_clock::now() - start).count());
 			});
 
 		quick_collision_jobs_.emplace_back([this, t] {
-			WorkerTiming& timing = worker_timings_[t];
-			const auto start = std::chrono::steady_clock::now();
 			drain(next_work_, (uint32_t)current_total_cells_, 64, [&](uint32_t k) {
-				++timing.quick_bodies;
 				const BodyId id = collision_bodies_->occupied_list[k];
 				Body* obj = collision_bodies_->at(id);
-				record_body_displacement(obj, t);
 
 				for (uint8_t j = 0; j < obj->nearby_ids_size_; ++j)
 				{
-					++timing.quick_cached_ids;
 					const BodyId idx = obj->nearby_ids_[j];
-					if (idx <= obj->id_)
+					if (idx <= obj->id_ || idx >= (BodyId)collision_bodies_->raw_object_store_.size())
 						continue;
-					if (idx >= (BodyId)collision_bodies_->raw_object_store_.size())
-					{
-						++timing.quick_rejected_ids;
-						continue;
-					}
-
 					Body* other = collision_bodies_->at(idx);
 					if (!other || !other->active || other->get_mass() <= 0.f)
-					{
-						++timing.quick_rejected_ids;
 						continue;
-					}
 
-					++timing.quick_pair_checks;
 					body2bodycollisiondetection(obj, other, collision_indexes_[t]);
 				}
 				});
-			timing.quick_worker_ns += static_cast<std::uint64_t>(
-				std::chrono::duration_cast<std::chrono::nanoseconds>(
-					std::chrono::steady_clock::now() - start).count());
 			});
 	}
 

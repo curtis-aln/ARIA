@@ -6,8 +6,8 @@ CellManager::CellManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_
 {
 	tendons_for_physics_.reserve(max_cells);
 
-	std::cout << "[cell_manager | info.cpp] Initializing CellManager with max_cells: " << max_cells 
-		<< "and initial protozoa: " << CellManagerSettings::initial_protozoa << "\n";
+	std::cout << "[startup] Creating CellManager (max cells: " << max_cells
+		<< ", initial protozoa: " << CellManagerSettings::initial_protozoa << ")...\n";
 
 	// Initialize the cell manager with the given window, world bounds, and body vector
 	create_new_protozoa(CellManagerSettings::initial_protozoa, world_bounds);
@@ -27,7 +27,7 @@ CellManager::CellManager(sf::RenderWindow* window, WorldBorder* world_bounds, o_
 		std::cerr << "[ERROR]: CellManager initialized with null window pointer.\n";
 	}
 
-	std::cout << "[INFO]: CellManager initialized with protozoa: " << all_cells_.size() << "\n";
+	std::cout << "[startup] CellManager ready with " << all_cells_.size() << " cells.\n";
 }
 
 
@@ -40,6 +40,7 @@ void CellManager::ensure_update_jobs_built()
 
 	updating_bodies_.clear();
 	updating_bodies_.reserve(updating_threads);
+	std::cout << "[startup] Building cell update jobs for " << updating_threads << " threads...\n";
 
 	// For each of the threads
 	for (int t = 0; t < (int)updating_threads; ++t)
@@ -65,6 +66,7 @@ void CellManager::ensure_update_jobs_built()
 
 	thread_pool_.set_jobs(updating_bodies_);   // only ever called this once
 	update_jobs_built_ = true;
+	std::cout << "[startup] Cell update jobs ready.\n";
 }
 
 void CellManager::ensure_tendon_physics_jobs_built()

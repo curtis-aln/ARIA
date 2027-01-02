@@ -1,7 +1,8 @@
 #pragma once
 
 #include "genome_base.h"
-#include "../body/body.h"
+
+class Body;
 
 
 inline constexpr size_t CellExtraGenes = 19;
@@ -40,11 +41,7 @@ public:
 
 	// Mass is the only gene that drives body state. Call this after construction,
 	// mutate, copy, crossover or sexually_reproduce.
-	void apply_initial_mass_to_body(Body* body) const
-	{
-		body->set_mass(get<InitialMass>());
-		body->set_radius();
-	}
+	void apply_initial_mass_to_body(Body* body) const;
 
 private:
 	// Must stay in the same order as the CellGene enum

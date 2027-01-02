@@ -171,13 +171,21 @@ void load_settings(const std::string& path)
         return;
     }
 
-    std::cout << "[settings.cpp] Successfully loaded settings from: " << full_path << '\n';
+    std::cout << "[settings] Parsed " << full_path.string() << '\n';
 
-	load_simulation_settings(tbl); std::cout << "[settings.cpp] Loaded simulation settings.\n";
-	load_world_settings(tbl); std::cout << "[settings.cpp] Loaded world settings.\n";
-	load_cell_settings(tbl); std::cout << "[settings.cpp] Loaded cell settings.\n";
-	load_spring_settings(tbl); std::cout << "[settings.cpp] Loaded spring settings.\n";
-	load_food_settings(tbl); std::cout << "[settings.cpp] Loaded food settings.\n";
-	load_cell_manager_settings(tbl); std::cout << "[settings.cpp] Loaded cell manager settings.\n";
-	load_food_manager_settings(tbl); std::cout << "[settings.cpp] Loaded food manager settings.\n";
+    std::cout << "[settings] Loading simulation settings...\n";
+	load_simulation_settings(tbl);
+    std::cout << "[settings] Loading world settings...\n";
+	load_world_settings(tbl);
+    std::cout << "[settings] Loading cell settings...\n";
+	load_cell_settings(tbl);
+    std::cout << "[settings] Loading spring settings...\n";
+	load_spring_settings(tbl);
+    std::cout << "[settings] Loading food settings...\n";
+	load_food_settings(tbl);
+    std::cout << "[settings] Loading cell manager settings...\n";
+	load_cell_manager_settings(tbl);
+    std::cout << "[settings] Loading food manager settings...\n";
+	load_food_manager_settings(tbl);
+    std::cout << "[settings] All settings loaded.\n";
 }

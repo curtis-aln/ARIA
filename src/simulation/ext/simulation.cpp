@@ -82,7 +82,7 @@ float Simulation::backdrop_dt(const SimSnapshot& snap, const float dt)
 
 void Simulation::run_simulation()
 {
-	std::cout << "[simulation.cpp] Simulation running...\n";
+	std::cout << "[simulation] Starting run loop...\n";
 
 	t_role = ThreadRole::Render;
 	publish_input();
@@ -102,6 +102,7 @@ void Simulation::run_simulation()
 			}
 			catch (...) { m_sim_error_ = std::current_exception(); running = false; }
 		});
+	std::cout << "[simulation] Update thread started.\n";
 
 	while (running)
 	{
@@ -360,7 +361,7 @@ Simulation::Simulation() : m_world_(&m_window_)
 	updating_clock_.set_target_fps(sim_state_.max_frame_rate_updating);
 	rendering_clock_.set_target_fps(render_state_.max_frame_rate_rendering);
 
-	std::cout << "[simulation.cpp] Program Finished initialising. running. . .\n";
+	std::cout << "[startup] Simulation components ready.\n";
 }
 
 void Simulation::set_icon()
