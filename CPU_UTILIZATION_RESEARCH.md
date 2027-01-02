@@ -1,0 +1,103 @@
+# ARIA CPU utilization: source-based research brief
+
+## Assignment for the next AI
+
+Investigate why this C++23/SFML simulation reportedly uses about 10-15% total CPU on a 16-logical-processor machine, despite being described as using all 16 cores. The user's goal is 80%+ total CPU utilization, and they suspect thread overhead or poor thread allocation. Determine the actual bottleneck from measurements, then create an evidence-based solution that improves useful simulation throughput while preserving behavior and thread safety.
+
+Do not treat the user's suspected cause as established. Do not increase CPU usage by adding idle/busy work. The research below is from source inspection only: no runtime profiling or reproduction has been performed, and the reported percentages and hardware have not been independently verified.
+
+## Current evidence
+
+### Configuration and run state
+
+`aria_settings.toml` currently specifies:
+
+- `world.updating_threads = 16`
+- `simulation.max_fps_updating = 0` (uncapped) and `max_fps_rendering = 144`
+- `world.tick_sim_multiplier = 1`
+- `world.food_pheromone_grid_power = 9`
+- `cell_manager.initial_protozoa = 2000`, `food_manager.initial_food = 2500`
+- configured maxima include 20,000 cells and 25,000 food items
+
+`CustomClock::limit_frame_rate()` in `src/Utils/custom_clock.h` does not sleep when the target rate is nonpositive. `Simulation::manage_updating_frame_rate()` calls it each update, so the configured update rate does not cap a running simulation. The render loop is still capped at 144 FPS.
+
+Important conditional: `WorldToggles::paused` defaults to `true` in `src/simulation/context/toggles/world_toggles.h`. `World::should_tick_sim()` in `src/world/ext/world_updating.cpp` returns true only for a single-frame step or when not paused. When paused, `World::update()` skips `tick_sim()` and its simulation pools, although update/render-loop work can continue. Check the actual pause state during any reproduction; a paused workload is not a valid test of simulation parallelism.
+
+### Thread pools and scheduling
+
+There are eight distinct `BarrierThreadPool` instances, each configured for 16 workers by the current settings: one each in `World`, `CellManager`, and `FoodManager`; two in `CollisionResolver`; two in `FoodEatResolver`; and one in `PheromoneGrid`. This is 128 persistent pool workers, plus application threads. It is **not** evidence that 128 workers run concurrently: `World::tick_sim()` invokes subsystem phases sequentially, and workers sleep between jobs.
+
+`BarrierThreadPool` in `src/Utils/thread_pool.h` wakes its workers through per-worker semaphores and waits for all configured jobs to finish. It is a blocking barrier, not a shared global pool. World body updates, cell updates, and food updates partition work into fixed per-worker ranges. `CollisionResolver` detection jobs use a shared atomic work index to drain chunks. `FoodEatResolver::init_jobs()` initially creates similar draining jobs, but its lazy first-use builders replace them with fixed per-worker cell ranges for both fresh detection and cached-candidate resolution. Some jobs can have little or no work, depending on population and stage.
+
+`PheromoneGrid` is constructed with the configured 16 threads. There is a source/config discrepancy to investigate: the comment in `aria_settings.toml` says power 9 means 512 (`2^n`), but `FoodManager` passes `2 << pheromone_grid_power`, which evaluates to 1024 per dimension at power 9 (1,048,576 cells, four times 512x512). Its diffusion/bake work uses its pool only when the grid reaches `parallel_min_cells` (65,536). `FoodManager::fill_pheromone_grid()` gates this work on the pheromone toggle and update phase. Confirm the intended size and its measured cost; do not assume the comment or expression is the intended behavior.
+
+### Tick pipeline and visible serial work
+
+`World::tick_sim()` in `src/world/ext/world_updating.cpp` runs these phases in order: food update, cell update, food-eating resolution, environment update, body update/collision handling, then optional statistics. Parallelism in one phase does not overlap the next phase.
+
+Several potentially substantial operations are visibly serial:
+
+- `CellManager::update()` in `src/managers/cell_manager/ext/updating.cpp` collects/applies connection, reproduction, and death requests, updates tendons and cell matter, and gathers statistics on the calling thread. `update_tendons()` and `update_cell_matter()` iterate their collections serially; only `update_cells()` dispatches its pool.
+- `FoodEatResolver::food_bite_resolution()` applies bite results serially after parallel detection.
+- `CollisionResolver::handle_collision_resolutions()` processes collision vectors and pairs serially after detection work.
+- `World::update_environment()` is in the tick path; its cost depends on whether environment zones exist and how much entity data they scan.
+- `FoodManager::add_food_to_grid()` and `PheromoneGrid::add_pheromone()` deposits are performed serially. Pheromone diffusion can use its own pool.
+
+Collision and food-bite full detection are performed every 30 ticks; cached/quick detection paths are used between full detections. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
+
+## User-provided Visual Studio profiling evidence
+
+The supplied screenshots show a Visual Studio Diagnostic Tools session in `x64-Release`, about 1 minute 20 seconds long. The CPU timeline ("% of all processors") is uneven and generally well below full utilization, with short spikes and near-zero intervals. The screenshot does not provide an average, exact processor count, app pause state, or a reliable time-to-workload mapping, so it cannot establish why utilization falls or what the run's throughput was.
+
+The CPU Usage details list these top functions as shares of the profiler's sampled process CPU, not percentages of total machine capacity:
+
+| Function | Total CPU | Self CPU | Source interpretation |
+|---|---:|---:|---|
+| `FoodEatResolver::resolve_bites_against_candidates` | 7.13% | 6.89% | Candidate food checks and distance/force tests; cost can vary with each cell's candidate list. |
+| `CollisionResolver::init_collision_jobs` lambda | 4.78% | 4.06% | Collision work over active spatial-grid cells, dispatched through a shared chunk counter. |
+| `Tendon::sync_oscillators` | 4.14% | 3.15% | Called from tendon updates, which `CellManager` currently iterates serially. |
+| `Cell::calculate_sin_output` | 3.42% | 3.11% | Per-cell work inside the parallel cell update. |
+| `CellManager::update_statistics` | 3.07% | 3.03% | Serial pass over cells, including per-cell aggregation. |
+
+Another hot-path view attributes 46.60% total CPU (0.29% self) to the `BarrierThreadPool` worker lambda and 29.27% to the `Simulation::run_simulation` lambda. These are inclusive call-tree shares and must not be added together or read as whole-machine utilization. The worker lambda's low self share indicates its body is mostly a wrapper around job execution, not evidence that pool dispatch itself consumes 46.6% CPU. The profiler's category view reports 29.0% Kernel; this warrants checking waits/synchronization, but the category alone does not identify their cause.
+
+A native-memory snapshot lists 128 `BarrierThreadPool::Worker` objects, matching the source-derived count of 128 pool workers for this configuration. Process memory appears near 423 MB after initial loading. Two native-heap snapshots about 35 seconds apart show +797 allocations and about +530 KB; two points do not establish a leak or identify which allocations remain live.
+
+### What this adds to the workload-imbalance hypothesis
+
+The profile confirms that food candidate checks and collision detection are meaningful parts of sampled CPU time, and both can do more work in dense regions. Collision detection dynamically drains chunks of active grid cells, which can rebalance uneven work but still leave a costly final chunk. Food-eating's active first-use jobs instead assign fixed ranges of cells to workers, so unequal candidate counts across ranges could leave a long tail. `CellManager::update_cells()` also uses static cell ranges. The profile does not show per-worker timings or prove that density causes imbalance in any of these paths. Record per-thread job duration and per-cell candidate/pair counts to test that hypothesis.
+
+The measured hot functions point to several contributors, not a single confirmed bug. The serial tendon and statistics work is visible, but their reported shares alone do not prove they limit total throughput. The profile does not establish that thread-allocation overhead is the primary cause.
+
+## Interpretation and hypotheses (not runtime conclusions)
+
+- If "10-15% total" means aggregate usage over 16 logical processors, it corresponds to roughly 1.6-2.4 fully busy logical-core equivalents. This conversion is conditional on the metric's denominator. A thread migrating between processors can make all per-core graphs show activity without saturating all cores simultaneously.
+- The default-paused state is the first condition to rule out. A paused run skips the tick pipeline, so it cannot demonstrate whether its 16-worker pools scale.
+- If the simulation is unpaused, the serial phases and blocking stage barriers are plausible limits on parallel speedup. Source structure establishes that serial work exists, but not how much wall time it consumes.
+- Eight separate pools may add thread-count, wake-up, synchronization, and scheduling overhead. The workers are persistent and semaphore-blocked, so thread creation alone is not evidence for sustained CPU consumption or the reported utilization.
+- Some entity operations may be memory-bandwidth- or contention-limited. No counters or profiles currently establish this.
+- "80%+ CPU" is not itself proof of a faster simulation. Compare useful throughput (ticks/second and frame latency) as well as aggregate CPU; do not make workers busy merely to reach a percentage.
+
+## Missing measurements
+
+The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, exact logical-processor count, actual pause/toggle state, live cell/food/matter/tendon counts, environment-zone count, tick rate, or render rate. They do not show per-stage timings, per-worker busy/wait time, context-switch counts, or a repeatable benchmark with measured throughput. The CPU timeline's average cannot be read precisely from the supplied image.
+
+## Required investigation and validation
+
+1. Reproduce in a Release build; record CPU model, logical-processor count, Windows power mode, exact settings, pause/toggle state, live populations, and whether the metric is process or system CPU.
+2. Measure a repeatable warmed-up interval in both paused and actively ticking states. Record aggregate CPU, per-core activity, ticks/second, render FPS, and frame-time distribution.
+3. Follow up on the supplied top-function profile: time `World::tick_sim()` by stage, separate serial work from each `run_and_wait()`, and measure per-worker busy/wait time. For cell ranges and spatial-grid chunks, record work counts (candidate foods, collision pairs, tendons/cells processed) and job duration; repeat at representative densities and entity counts.
+4. Use the measurements to identify the dominant cause before changing scheduling or allocation. Then implement the smallest behavior-preserving fix and compare it against the same baseline. Report both utilization and useful throughput; verify simulation correctness and thread safety.
+5. Treat 80% as the user's stated utilization goal, not an instruction to waste CPU. If the measured workload cannot use that much CPU without reducing throughput or changing the workload, explain the evidence rather than claiming success.
+
+## Source map for follow-up
+
+- Configuration: `aria_settings.toml`
+- Frame pacing and simulation thread: `src/simulation/ext/simulation.cpp`, `src/Utils/custom_clock.h`
+- Pool implementation: `src/Utils/thread_pool.h`
+- Ordered simulation stages and body updates: `src/world/ext/world_updating.cpp`, `src/world/world.h`
+- Cell serial/parallel work: `src/managers/cell_manager/ext/updating.cpp`, `src/managers/cell_manager/cell_manager.h`
+- Food and pheromone work: `src/managers/food_manager/ext/FoodManager.cpp`, `src/managers/food_manager/ext/FoodManager_update.cpp`, `src/Utils/pheromones/pheromone_grid.cpp`
+- Collision resolution: `src/world/collision_resolver/`
+- Food-eating resolution: `src/world/food_eat_resolver/food_eat_resolver.h`
+- Pause/collision defaults: `src/simulation/context/toggles/world_toggles.h`
