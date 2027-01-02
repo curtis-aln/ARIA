@@ -1,12 +1,92 @@
 #pragma once
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <vector>
 #include <thread>
 #include <atomic>
 #include <semaphore>
 
+#include <iostream>
+#include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
+
+class PoolDispatchProbe
+{
+    struct Bucket
+    {
+        std::uint64_t calls = 0;
+        std::uint64_t total_items = 0;
+        std::uint64_t total_nanoseconds = 0;
+        std::uint64_t min_nanoseconds = std::numeric_limits<std::uint64_t>::max();
+        std::uint64_t max_nanoseconds = 0;
+    };
+
+    static constexpr std::array<std::size_t, 14> upper_bounds_{
+        0, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384
+    };
+    static constexpr std::array<std::string_view, 15> bucket_names_{
+        "0", "1-4", "5-8", "9-16", "17-32", "33-64", "65-128", "129-256",
+        "257-512", "513-1024", "1025-2048", "2049-4096", "4097-8192",
+        "8193-16384", ">16384"
+    };
+
+    const char* name_;
+    std::array<Bucket, 15> buckets_{};
+
+    static std::size_t bucket_for(const std::size_t items)
+    {
+        if (items == 0)
+            return 0;
+
+        for (std::size_t i = 1; i < upper_bounds_.size(); ++i)
+            if (items <= upper_bounds_[i])
+                return i;
+
+        return upper_bounds_.size();
+    }
+
+public:
+    explicit PoolDispatchProbe(const char* name) : name_(name) {}
+
+    void record(const std::size_t items, const std::chrono::steady_clock::time_point started)
+    {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - started).count();
+        const auto nanoseconds = static_cast<std::uint64_t>(elapsed);
+        Bucket& bucket = buckets_[bucket_for(items)];
+
+        ++bucket.calls;
+        bucket.total_items += static_cast<std::uint64_t>(items);
+        bucket.total_nanoseconds += nanoseconds;
+        bucket.min_nanoseconds = std::min(bucket.min_nanoseconds, nanoseconds);
+        bucket.max_nanoseconds = std::max(bucket.max_nanoseconds, nanoseconds);
+    }
+
+    ~PoolDispatchProbe()
+    {
+        for (std::size_t i = 0; i < buckets_.size(); ++i)
+        {
+            const Bucket& bucket = buckets_[i];
+            if (bucket.calls == 0)
+                continue;
+
+            const double calls = static_cast<double>(bucket.calls);
+            std::cout << "[pool timing] " << name_ << " items=" << bucket_names_[i]
+                << " calls=" << bucket.calls
+                << " avg_items=" << static_cast<double>(bucket.total_items) / calls
+                << " avg_us=" << static_cast<double>(bucket.total_nanoseconds) / calls / 1000.0
+                << " min_us=" << static_cast<double>(bucket.min_nanoseconds) / 1000.0
+                << " max_us=" << static_cast<double>(bucket.max_nanoseconds) / 1000.0
+                << '\n';
+        }
+    }
+};
 
 class BarrierThreadPool
 {

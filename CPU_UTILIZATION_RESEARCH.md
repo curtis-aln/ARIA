@@ -61,6 +61,12 @@ With the reported update/render rates, the renderer should usually consume a sna
 
 Step 2a gates render-snapshot assembly and publication on whether the previous frame is unread; world updates and selection tracking still run on every update. Step 2b refreshes aggregate cell statistics on the first tick and every 30 ticks. `min_speed` still advances every tick because it affects cell-death behavior; UI/history aggregates may lag by up to 29 ticks, and transient peaks may be missed. Release builds passed after both changes; no post-2b runtime benchmark has been run.
 
+### After aggregate-statistics throttling
+
+The user supplied a process-only benchmark summary: 41.6 seconds elapsed, 123.4 seconds of process CPU time, 18.5% average and 24.1% peak sampled CPU across 16 logical processors, and a 246 MB peak working set. The exit code was blank; simulation iterations and population counts were not included, so throughput and workload cannot be compared.
+
+The step 3 diagnostic build records total work-item count and wall duration around the fixed-range cell, food, and body-update pool dispatches. The report groups samples by work-count range and is emitted when the owning subsystem is destroyed. It measures dispatch plus work/barrier time, not wake-up cost in isolation; no inline cutoff or shared pool is selected yet.
+
 ## User-provided Visual Studio profiling evidence
 
 The supplied screenshots show a Visual Studio Diagnostic Tools session in `x64-Release`, about 1 minute 20 seconds long. The CPU timeline ("% of all processors") is uneven and generally well below full utilization, with short spikes and near-zero intervals. The screenshot does not provide an average, exact processor count, app pause state, or a reliable time-to-workload mapping, so it cannot establish why utilization falls or what the run's throughput was.

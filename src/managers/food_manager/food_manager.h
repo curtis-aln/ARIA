@@ -56,6 +56,7 @@ class FoodManager : public FoodManagerSettings
 
 	// Multithreadding the update of the food
 	BarrierThreadPool thread_pool_{ (int)WorldSettings::updating_threads };
+	PoolDispatchProbe update_pool_probe_{ "FoodManager::update_food" };
 	std::vector<std::function<void()>> updating_bodies_;
 	bool update_jobs_built_ = false;
 	unsigned  current_total_food_ = 0;

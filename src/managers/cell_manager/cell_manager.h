@@ -126,6 +126,7 @@ class CellManager : protected CellManagerSettings
 
 	std::vector<std::function<void()>> updating_bodies_;
 	BarrierThreadPool thread_pool_{ (int)WorldSettings::updating_threads };
+	PoolDispatchProbe update_pool_probe_{ "CellManager::update_cells" };
 	bool update_jobs_built_ = false;
 	int  current_total_cells_ = 0;
 

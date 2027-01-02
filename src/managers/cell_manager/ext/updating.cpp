@@ -106,7 +106,9 @@ void CellManager::update_cells()
 {
 	current_total_cells_ = all_cells_.occupied_count;
 	ensure_update_jobs_built();
+	const auto started = std::chrono::steady_clock::now();
 	thread_pool_.run_and_wait();
+	update_pool_probe_.record(static_cast<std::size_t>(current_total_cells_), started);
 }
 
 void CellManager::update_cell_matter()
