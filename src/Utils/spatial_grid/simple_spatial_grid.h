@@ -97,6 +97,8 @@ struct SimpleSpatialGrid
 
 	alignas(64) std::vector<obj_idx>  grid{};
 	alignas(64) std::vector<uint8_t>  cell_capacities{};
+	std::uint64_t dropped_objects = 0;
+	std::uint64_t full_buckets = 0;
 
 public:
 	explicit SimpleSpatialGrid(uint32_t cells_x, uint32_t cells_y, uint8_t cell_capacity,
@@ -139,6 +141,8 @@ public:
 		const uint32_t total = mortonTableSize(CellsX, CellsY);
 		grid.assign(total * cell_max_capacity, 0);
 		cell_capacities.assign(total, 0);
+		dropped_objects = 0;
+		full_buckets = 0;
 	}
 
 	// --- hash is now Morton order instead of row-major ---
@@ -159,7 +163,11 @@ public:
 		if (cap < cell_max_capacity)
 		{
 			grid[index * cell_max_capacity + cap++] = static_cast<obj_idx>(obj_id);
+			if (cap == cell_max_capacity)
+				++full_buckets;
 		}
+		else
+			++dropped_objects;
 
 		return index;
 	}
@@ -167,6 +175,8 @@ public:
 	void clear()
 	{
 		std::memset(cell_capacities.data(), 0, cell_capacities.size());
+		dropped_objects = 0;
+		full_buckets = 0;
 	}
 
 	size_t get_total_cells() const { return CellsX * CellsY; }

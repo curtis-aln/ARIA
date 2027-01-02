@@ -97,6 +97,12 @@ The tendon update now keeps order-dependent organic changes serial, parallelizes
 
 The food-eating resolver now dynamically assigns cells in small chunks to its existing worker pools. Staged bites are sorted by occupied-cell order before serial application, preserving first-claim behavior across workers. Release build and runtime throughput still need validation after this change.
 
+### Food candidate-check baseline and diagnostic counters
+
+In a later user-run sample, food-grid construction took about 83 ms across 754 builds, while sampled candidate-check work was estimated at 33.4 seconds and 1,776,779,712 checks. The candidate-time estimate sums sampled worker time and is not simulation wall time; eliminating that work cannot be translated directly into an equal wall-clock speedup.
+
+The next diagnostic run reports fresh-grid and cached-list searches separately, including ineligible cells, candidate checks, inactive or depleted food, candidates outside bite range, candidates below minimum bite force, and staged bites. It also reports food IDs dropped by full grid buckets, full-bucket counts, per-cell cache truncation and omitted IDs, and bites actually applied. These counters do not change candidate selection or cache behavior. Use the same workload/settings to establish the rejection breakdown before changing the cache.
+
 ## Interpretation and hypotheses (not runtime conclusions)
 
 - If "10-15% total" means aggregate usage over 16 logical processors, it corresponds to roughly 1.6-2.4 fully busy logical-core equivalents. This conversion is conditional on the metric's denominator. A thread migrating between processors can make all per-core graphs show activity without saturating all cores simultaneously.
