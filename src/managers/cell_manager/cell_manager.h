@@ -160,6 +160,7 @@ public:
 	void update_position_container(RenderData& rend_data, const sf::FloatRect& visible_bounds, const bool show_only_newborns, const bool show_cells, const bool show_matter);
 	
 	void update_protozoa_tracker();
+	bool has_selected_protozoa() const { return protozoa_tracker_.selected_id != -1; }
 	void fill_snapshot(SimSnapshot& snapshot, sf::FloatRect& visible_bounds) const;
 
 	// user input & mouse handling

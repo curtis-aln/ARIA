@@ -12,9 +12,8 @@
 #include <simulation/context/sim_snapshot.h>
 #include <utility>
 
-// This function is called by the simulation thread to update the world state
-// write_snapshot is written to so the renderer knows what to draw
-void World::update(SimSnapshot& write_snapshot, const InputState& input)
+// This function is called by the simulation thread to update the world state.
+void World::update(SimSnapshot* write_snapshot, const InputState& input)
 {
 	ARIA_ASSERT_ROLE(Sim);
 
@@ -43,7 +42,10 @@ void World::update(SimSnapshot& write_snapshot, const InputState& input)
 
 	drag_selected_cell_logic(input);
 	cell_manager_.update_protozoa_tracker();
-	fill_snapshot(write_snapshot, input);
+	if (write_snapshot)
+		fill_snapshot(*write_snapshot, input);
+	else
+		fill_selection_snapshot(nullptr);
 }
 
 void World::apply_input(const InputState& input)

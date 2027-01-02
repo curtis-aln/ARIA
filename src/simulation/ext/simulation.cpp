@@ -130,10 +130,16 @@ void Simulation::update_one_frame()
 	resolve_modifications();
 
 	const InputState input = m_input_.load();
-	SimSnapshot& snap = m_sim_buffer_.get_write_buffer();
+	SimSnapshot* snap = nullptr;
+	if (!m_sim_buffer_.has_new_frame())
+		snap = &m_sim_buffer_.get_write_buffer();
+
 	m_world_.update(snap, input);
-	fill_snapshot(snap, input);
-	m_sim_buffer_.publish();
+	if (snap)
+	{
+		fill_snapshot(*snap, input);
+		m_sim_buffer_.publish();
+	}
 
 	if (m_world_.get_cell_manager()->extinction_event)
 		running = false;

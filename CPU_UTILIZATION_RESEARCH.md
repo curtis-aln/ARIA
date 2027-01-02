@@ -4,7 +4,7 @@
 
 Investigate why this C++23/SFML simulation reportedly uses about 10-15% total CPU on a 16-logical-processor machine, despite being described as using all 16 cores. The user's goal is 80%+ total CPU utilization, and they suspect thread overhead or poor thread allocation. Determine the actual bottleneck from measurements, then create an evidence-based solution that improves useful simulation throughput while preserving behavior and thread safety.
 
-Do not treat the user's suspected cause as established. Do not increase CPU usage by adding idle/busy work. The research below is from source inspection only: no runtime profiling or reproduction has been performed, and the reported percentages and hardware have not been independently verified.
+Do not treat the user's suspected cause as established. Do not increase CPU usage by adding idle/busy work. The source analysis and supplied Visual Studio screenshots are supplemented by one user-run Release benchmark sample below. It is a useful initial workload observation, not a repeated or fully controlled baseline; the reported process CPU time and exit code were missing from the monitor output.
 
 ## Current evidence
 
@@ -45,6 +45,14 @@ Several potentially substantial operations are visibly serial:
 
 Collision and food-bite full detection are performed every 30 ticks; cached/quick detection paths are used between full detections. Collision handling is enabled by default (`WorldToggles::toggle_collisions = true`); other toggles and actual entity counts must be recorded for a valid profile.
 
+## User-provided Release benchmark sample
+
+The user ran the Release simulation with 16 update threads. The application reported 28.2673 seconds of simulation time and 12,567 iterations (about 444.6 iterations per internal second), ending with 13,615 cells and 2,783 food items. The process monitor reported 29.5 seconds elapsed, a 25.0% peak sampled CPU share across 16 logical processors, and a 246 MB peak working set.
+
+The monitor printed blank process CPU time and exit code, and its displayed 0.0% average CPU is therefore not a usable measurement. The process elapsed time and simulation elapsed time differ and should not be compared as if they were the same interval. This is one run without recorded hardware/power settings, render rate, or repeated measurements, so it does not establish a performance cause or a stable before/after baseline.
+
+Step 2a now gates render-snapshot assembly and publication on whether the previous frame is unread; world updates and selection tracking still run on every update. The Release build succeeded, but no post-change run has been measured, so the performance effect is unknown.
+
 ## User-provided Visual Studio profiling evidence
 
 The supplied screenshots show a Visual Studio Diagnostic Tools session in `x64-Release`, about 1 minute 20 seconds long. The CPU timeline ("% of all processors") is uneven and generally well below full utilization, with short spikes and near-zero intervals. The screenshot does not provide an average, exact processor count, app pause state, or a reliable time-to-workload mapping, so it cannot establish why utilization falls or what the run's throughput was.
@@ -80,7 +88,7 @@ The measured hot functions point to several contributors, not a single confirmed
 
 ## Missing measurements
 
-The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, exact logical-processor count, actual pause/toggle state, live cell/food/matter/tendon counts, environment-zone count, tick rate, or render rate. They do not show per-stage timings, per-worker busy/wait time, context-switch counts, or a repeatable benchmark with measured throughput. The CPU timeline's average cannot be read precisely from the supplied image.
+The screenshots identify an `x64-Release` Visual Studio diagnostic session, but not CPU model/power mode, actual pause/toggle state, live matter/tendon counts, environment-zone count, or render rate. Neither the screenshots nor the single benchmark sample provides per-stage timings, per-worker busy/wait time, context-switch counts, or repeated throughput measurements. The benchmark's process CPU time and exit code were blank, so its average CPU result cannot be used.
 
 ## Required investigation and validation
 
